@@ -26,7 +26,7 @@ export function useAuth() {
 
     const logout = () => {
         storeLogout()
-        router.push('/login')
+        router.push('/')
     }
 
     return {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
@@ -23,9 +23,16 @@ type RegisterForm = z.infer<typeof registerSchema>
 
 export default function RegisterPage() {
     const router = useRouter()
-    const { setAuth } = useAuthStore()
+    const { setAuth, isAuthenticated, _hasHydrated } = useAuthStore()
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
+
+    // Redirect authenticated users immediately
+    useEffect(() => {
+        if (_hasHydrated && isAuthenticated) {
+            router.replace('/tasks')
+        }
+    }, [_hasHydrated, isAuthenticated, router])
 
     const {
         register,
@@ -54,8 +61,8 @@ export default function RegisterPage() {
 
             setAuth(tokenResponse.access_token, user)
 
-            // Redirect to onboarding
-            router.push('/onboarding')
+            // Redirect to tasks
+            router.push('/tasks')
         } catch (err: any) {
             if (err.response?.data?.detail) {
                 setError(err.response.data.detail)
@@ -65,6 +72,15 @@ export default function RegisterPage() {
         } finally {
             setIsLoading(false)
         }
+    }
+
+    // Show loading while hydrating or if already authenticated
+    if (!_hasHydrated || isAuthenticated) {
+        return (
+            <main className="min-h-screen flex items-center justify-center">
+                <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+            </main>
+        )
     }
 
     return (

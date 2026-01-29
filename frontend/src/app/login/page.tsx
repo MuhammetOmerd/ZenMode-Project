@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
@@ -18,9 +18,16 @@ type LoginForm = z.infer<typeof loginSchema>
 
 export default function LoginPage() {
     const router = useRouter()
-    const { setAuth } = useAuthStore()
+    const { setAuth, isAuthenticated, _hasHydrated } = useAuthStore()
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
+
+    // Redirect authenticated users immediately
+    useEffect(() => {
+        if (_hasHydrated && isAuthenticated) {
+            router.replace('/tasks')
+        }
+    }, [_hasHydrated, isAuthenticated, router])
 
     const {
         register,
@@ -38,11 +45,11 @@ export default function LoginPage() {
             // Login and get token
             const tokenResponse = await authApi.login(data.email, data.password)
 
-            // Get user info
+            // Temporarily set token for the /me call
             localStorage.setItem('token', tokenResponse.access_token)
             const user = await authApi.me()
 
-            // Save to store
+            // Save to store (also persists to localStorage)
             setAuth(tokenResponse.access_token, user)
 
             // Redirect to dashboard
@@ -58,6 +65,15 @@ export default function LoginPage() {
         } finally {
             setIsLoading(false)
         }
+    }
+
+    // Show loading while hydrating or if already authenticated
+    if (!_hasHydrated || isAuthenticated) {
+        return (
+            <main className="min-h-screen flex items-center justify-center">
+                <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+            </main>
+        )
     }
 
     return (

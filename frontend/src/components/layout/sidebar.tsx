@@ -30,7 +30,7 @@ export function Sidebar() {
 
     const handleLogout = () => {
         logout()
-        router.push('/login')
+        router.push('/')
     }
 
     return (
@@ -47,8 +47,8 @@ export function Sidebar() {
                             key={item.href}
                             href={item.href}
                             className={`flex items-center gap-3 px-4 py-3 rounded-lg transition ${isActive
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
+                                ? 'bg-primary text-primary-foreground'
+                                : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
                                 }`}
                         >
                             <item.icon size={20} />
