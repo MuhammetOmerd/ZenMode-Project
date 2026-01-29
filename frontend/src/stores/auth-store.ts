@@ -13,9 +13,11 @@ interface AuthState {
     token: string | null
     user: User | null
     isAuthenticated: boolean
+    _hasHydrated: boolean
     setAuth: (token: string, user: User) => void
     logout: () => void
     updateUser: (user: Partial<User>) => void
+    setHasHydrated: (state: boolean) => void
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -24,6 +26,7 @@ export const useAuthStore = create<AuthState>()(
             token: null,
             user: null,
             isAuthenticated: false,
+            _hasHydrated: false,
 
             setAuth: (token, user) => {
                 if (typeof window !== 'undefined') {
@@ -35,6 +38,7 @@ export const useAuthStore = create<AuthState>()(
             logout: () => {
                 if (typeof window !== 'undefined') {
                     localStorage.removeItem('token')
+                    localStorage.removeItem('zenteam-auth')
                 }
                 set({ token: null, user: null, isAuthenticated: false })
             },
@@ -45,6 +49,10 @@ export const useAuthStore = create<AuthState>()(
                     set({ user: { ...currentUser, ...userData } })
                 }
             },
+
+            setHasHydrated: (state) => {
+                set({ _hasHydrated: state })
+            },
         }),
         {
             name: 'zenteam-auth',
@@ -54,6 +62,9 @@ export const useAuthStore = create<AuthState>()(
                 user: state.user,
                 isAuthenticated: state.isAuthenticated,
             }),
+            onRehydrateStorage: () => (state) => {
+                state?.setHasHydrated(true)
+            },
         }
     )
 )

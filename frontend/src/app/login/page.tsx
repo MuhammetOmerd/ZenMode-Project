@@ -46,7 +46,7 @@ export default function LoginPage() {
             setAuth(tokenResponse.access_token, user)
 
             // Redirect to dashboard
-            router.push('/')
+            router.push('/tasks')
         } catch (err: any) {
             if (err.response?.status === 401) {
                 setError('Email veya şifre hatalı')

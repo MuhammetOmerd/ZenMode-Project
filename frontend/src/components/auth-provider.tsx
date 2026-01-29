@@ -5,65 +5,65 @@ import { useRouter, usePathname } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth-store'
 import { authApi } from '@/lib/api'
 
-// Public routes that don't require authentication
-const publicRoutes = ['/login', '/register']
+// Public routes - accessible without authentication
+const publicRoutes = ['/', '/login', '/register']
 
-// Routes that should redirect to dashboard if already authenticated
-const authRoutes = ['/login', '/register']
+// Auth only routes - if logged in, redirect to /tasks
+const authOnlyRoutes = ['/login', '/register']
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const router = useRouter()
     const pathname = usePathname()
-    const { isAuthenticated, setAuth, logout } = useAuthStore()
-    const [isLoading, setIsLoading] = useState(true)
+    const { isAuthenticated, setAuth, logout, _hasHydrated, token } = useAuthStore()
+    const [isVerifying, setIsVerifying] = useState(true)
 
+    // Wait for hydration and verify token
     useEffect(() => {
-        const checkAuth = async () => {
-            // Only run on client side
-            if (typeof window === 'undefined') {
-                setIsLoading(false)
-                return
-            }
+        if (!_hasHydrated) return
 
-            const storedToken = localStorage.getItem('token')
+        const verifyAuth = async () => {
+            const storedToken = token || (typeof window !== 'undefined' ? localStorage.getItem('token') : null)
 
-            if (storedToken && !isAuthenticated) {
+            if (storedToken) {
                 try {
                     const user = await authApi.me()
                     setAuth(storedToken, user)
                 } catch (error) {
-                    // Token invalid, clear it
-                    localStorage.removeItem('token')
+                    // Token invalid - clear everything
                     logout()
                 }
             }
 
-            setIsLoading(false)
+            setIsVerifying(false)
         }
 
-        checkAuth()
-    }, []) // Run only once on mount
+        verifyAuth()
+    }, [_hasHydrated])
 
+    // Handle redirects after verification
     useEffect(() => {
-        if (!isLoading) {
-            const isPublicRoute = publicRoutes.includes(pathname)
-            const isAuthRoute = authRoutes.includes(pathname)
+        if (!_hasHydrated || isVerifying) return
 
-            // Redirect to login if not authenticated and trying to access protected route
-            if (!isAuthenticated && !isPublicRoute) {
-                router.push('/login')
-            }
+        const isPublic = publicRoutes.includes(pathname)
+        const isAuthOnly = authOnlyRoutes.includes(pathname)
 
-            // Redirect to dashboard if authenticated and trying to access auth routes
-            if (isAuthenticated && isAuthRoute) {
-                router.push('/')
-            }
+        // If not authenticated and trying to access protected route
+        if (!isAuthenticated && !isPublic) {
+            router.replace('/login')
+            return
         }
-    }, [isAuthenticated, pathname, router, isLoading])
 
-    if (isLoading) {
+        // If authenticated and on login/register, go to tasks
+        if (isAuthenticated && isAuthOnly) {
+            router.replace('/tasks')
+            return
+        }
+    }, [isAuthenticated, pathname, _hasHydrated, isVerifying, router])
+
+    // Show loading while hydrating or verifying
+    if (!_hasHydrated || isVerifying) {
         return (
-            <div className="min-h-screen flex items-center justify-center">
+            <div className="min-h-screen flex items-center justify-center bg-background">
                 <div className="text-center">
                     <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
                     <p className="mt-2 text-muted-foreground">Yükleniyor...</p>

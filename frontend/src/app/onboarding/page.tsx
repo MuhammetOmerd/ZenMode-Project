@@ -57,7 +57,7 @@ export default function OnboardingPage() {
             await new Promise(resolve => setTimeout(resolve, 500))
 
             // Redirect to dashboard
-            router.push('/')
+            router.push('/tasks')
         } catch (error) {
             console.error('Onboarding error:', error)
         } finally {
