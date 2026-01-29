@@ -1,4 +1,65 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { authApi } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
+
+const loginSchema = z.object({
+    email: z.string().email('Geçerli bir email adresi girin'),
+    password: z.string().min(6, 'Şifre en az 6 karakter olmalı'),
+})
+
+type LoginForm = z.infer<typeof loginSchema>
+
 export default function LoginPage() {
+    const router = useRouter()
+    const { setAuth } = useAuthStore()
+    const [error, setError] = useState<string | null>(null)
+    const [isLoading, setIsLoading] = useState(false)
+
+    const {
+        register,
+        handleSubmit,
+        formState: { errors },
+    } = useForm<LoginForm>({
+        resolver: zodResolver(loginSchema),
+    })
+
+    const onSubmit = async (data: LoginForm) => {
+        setIsLoading(true)
+        setError(null)
+
+        try {
+            // Login and get token
+            const tokenResponse = await authApi.login(data.email, data.password)
+
+            // Get user info
+            localStorage.setItem('token', tokenResponse.access_token)
+            const user = await authApi.me()
+
+            // Save to store
+            setAuth(tokenResponse.access_token, user)
+
+            // Redirect to dashboard
+            router.push('/')
+        } catch (err: any) {
+            if (err.response?.status === 401) {
+                setError('Email veya şifre hatalı')
+            } else if (err.response?.data?.detail) {
+                setError(err.response.data.detail)
+            } else {
+                setError('Bir hata oluştu. Lütfen tekrar deneyin.')
+            }
+        } finally {
+            setIsLoading(false)
+        }
+    }
+
     return (
         <main className="min-h-screen flex items-center justify-center p-8">
             <div className="w-full max-w-md space-y-8">
@@ -7,32 +68,55 @@ export default function LoginPage() {
                     <p className="text-muted-foreground mt-2">ZenTeam hesabınıza giriş yapın</p>
                 </div>
 
-                {/* TODO: Login form will be implemented */}
                 <div className="bg-secondary/50 p-8 rounded-lg border border-border">
-                    <form className="space-y-4">
+                    {error && (
+                        <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+                            {error}
+                        </div>
+                    )}
+
+                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                         <div>
                             <label className="block text-sm font-medium mb-2">Email</label>
                             <input
                                 type="email"
-                                className="w-full p-3 bg-background border border-border rounded-lg"
+                                {...register('email')}
+                                className="w-full p-3 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                 placeholder="email@example.com"
+                                disabled={isLoading}
                             />
+                            {errors.email && (
+                                <p className="mt-1 text-sm text-red-400">{errors.email.message}</p>
+                            )}
                         </div>
                         <div>
                             <label className="block text-sm font-medium mb-2">Şifre</label>
                             <input
                                 type="password"
-                                className="w-full p-3 bg-background border border-border rounded-lg"
+                                {...register('password')}
+                                className="w-full p-3 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                 placeholder="••••••••"
+                                disabled={isLoading}
                             />
+                            {errors.password && (
+                                <p className="mt-1 text-sm text-red-400">{errors.password.message}</p>
+                            )}
                         </div>
                         <button
                             type="submit"
-                            className="w-full py-3 bg-primary text-primary-foreground rounded-lg font-medium"
+                            disabled={isLoading}
+                            className="w-full py-3 bg-primary text-primary-foreground rounded-lg font-medium hover:opacity-90 transition disabled:opacity-50"
                         >
-                            Giriş Yap
+                            {isLoading ? 'Giriş yapılıyor...' : 'Giriş Yap'}
                         </button>
                     </form>
+
+                    <p className="mt-4 text-center text-sm text-muted-foreground">
+                        Hesabınız yok mu?{' '}
+                        <Link href="/register" className="text-primary hover:underline">
+                            Kayıt Ol
+                        </Link>
+                    </p>
                 </div>
             </div>
         </main>
