@@ -4,76 +4,57 @@
 
 ## Hızlı Başlangıç
 
-### Gereksinimler
-
-- Docker & Docker Compose
-- Git
-
-### Kurulum
-
 ```bash
-# Repository'yi klonla
+# Klonla ve başlat
 git clone <repo-url>
 cd zenteam
-
-# .env dosyasını oluştur
 cp .env.example .env
-# .env dosyasındaki değerleri düzenle (özellikle OPENAI_API_KEY)
-
-# Docker ile başlat
 docker-compose up --build
 ```
 
-### Erişim
+Açılınca:
 
 - Frontend: <http://localhost:3000>
-- Backend API: <http://localhost:8000>
 - API Docs: <http://localhost:8000/docs>
+
+> **Not**: Migration'lar otomatik çalışır, ekstra komut gerekmez.
+
+## Geliştirme Komutları
+
+```bash
+make dev          # Başlat
+make stop         # Durdur
+make logs         # Logları gör
+make migrate-new msg="migration_name"  # Yeni migration
+make shell        # Backend shell
+```
+
+## Yeni Migration Oluşturma
+
+Model değişikliği yaptıktan sonra:
+
+```bash
+docker-compose exec backend alembic revision --autogenerate -m "açıklama"
+docker-compose restart backend
+```
 
 ## Proje Yapısı
 
 ```
 zenteam/
-├── backend/          # FastAPI Backend
-├── frontend/         # Next.js Frontend  
+├── backend/          # FastAPI
+│   ├── app/
+│   │   ├── api/v1/   # API routes
+│   │   ├── models/   # Database models
+│   │   └── schemas/  # Pydantic schemas
+│   └── alembic/      # Migrations
+├── frontend/         # Next.js
+│   └── src/app/      # Pages
 ├── docs/             # Dokümantasyon
-├── docker-compose.yml
-├── Makefile         # Kolay komutlar
-└── VERSION.md       # Versiyon kontrolü
+└── docker-compose.yml
 ```
-
-## Geliştirme
-
-```bash
-# Development mode
-make dev
-
-# Logları görüntüle
-make logs
-
-# Migration oluştur
-make migrate-new msg="migration_name"
-
-# Migration uygula
-make migrate
-
-# Backend shell
-make shell
-```
-
-## Modüller
-
-1. **Gün Sonu Değerlendirme** - AI destekli günlük rapor analizi
-2. **Görev Ataması** - AI ile skill matching
-3. **Ekip Profilleri** - Performans analizi
-4. **Risk Simülatörü** - Proaktif risk tahmini
-5. **Ödül Sistemi** - Gamification
 
 ## Dokümantasyon
 
 - [Geliştirme Yol Haritası](docs/ROADMAP.md)
 - [Versiyon Geçmişi](VERSION.md)
-
-## Lisans
-
-Proprietary - All rights reserved
