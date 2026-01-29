@@ -8,8 +8,8 @@ import { authApi } from '@/lib/api'
 // Public routes - accessible without authentication
 const publicRoutes = ['/', '/login', '/register']
 
-// Auth only routes - if logged in, redirect to /tasks
-const authOnlyRoutes = ['/login', '/register']
+// Auth only routes - if logged in, redirect to /dashboard
+const authOnlyRoutes = ['/', '/login', '/register']
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const router = useRouter()
@@ -53,9 +53,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return
         }
 
-        // If authenticated and on login/register, go to tasks
+        // If authenticated and on auth-only routes (landing/login/register), go to dashboard
         if (isAuthenticated && isAuthOnly) {
-            router.replace('/tasks')
+            router.replace('/dashboard')
             return
         }
     }, [isAuthenticated, pathname, _hasHydrated, isVerifying, router])

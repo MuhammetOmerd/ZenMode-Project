@@ -24,7 +24,7 @@ api.interceptors.response.use(
     (error) => {
         if (error.response?.status === 401) {
             localStorage.removeItem('token')
-            window.location.href = '/login'
+            // Redirect is handled by AuthProvider
         }
         return Promise.reject(error)
     }

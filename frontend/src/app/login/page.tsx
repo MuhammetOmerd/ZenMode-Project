@@ -25,7 +25,7 @@ export default function LoginPage() {
     // Redirect authenticated users immediately
     useEffect(() => {
         if (_hasHydrated && isAuthenticated) {
-            router.replace('/tasks')
+            router.replace('/dashboard')
         }
     }, [_hasHydrated, isAuthenticated, router])
 
@@ -53,7 +53,7 @@ export default function LoginPage() {
             setAuth(tokenResponse.access_token, user)
 
             // Redirect to dashboard
-            router.push('/tasks')
+            router.push('/dashboard')
         } catch (err: any) {
             if (err.response?.status === 401) {
                 setError('Email veya şifre hatalı')
