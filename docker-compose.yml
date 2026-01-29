@@ -1,0 +1,108 @@
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: zenteam-db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: ${DB_USER:-zenteam}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-zenteam123}
+      POSTGRES_DB: ${DB_NAME:-zenteam}
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DB_USER:-zenteam}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - zenteam-network
+
+  # Redis Cache & Queue Broker
+  redis:
+    image: redis:7-alpine
+    container_name: zenteam-redis
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - zenteam-network
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: zenteam-backend
+    volumes:
+      - ./backend:/app
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-zenteam}:${DB_PASSWORD:-zenteam123}@db:5432/${DB_NAME:-zenteam}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-super-secret-key-change-in-production}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEBUG: ${DEBUG:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    networks:
+      - zenteam-network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Celery Worker
+  celery:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: zenteam-celery
+    volumes:
+      - ./backend:/app
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-zenteam}:${DB_PASSWORD:-zenteam123}@db:5432/${DB_NAME:-zenteam}
+      REDIS_URL: redis://redis:6379/0
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      - backend
+      - redis
+    networks:
+      - zenteam-network
+    command: celery -A app.workers.celery_app worker -l info
+
+  # Next.js Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: zenteam-frontend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - zenteam-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+
+networks:
+  zenteam-network:
+    driver: bridge
