@@ -17,7 +17,7 @@ class ZenTeamException(Exception):
         self.status_code = status_code
         self.details = details
         super().__init__(self.message)
-
+# minor commit
 
 class AuthenticationError(ZenTeamException):
     """Authentication related errors."""
