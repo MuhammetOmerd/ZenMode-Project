@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { authApi } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
-
+//ilgi cekici yorum satiri
 const loginSchema = z.object({
     email: z.string().email('Geçerli bir email adresi girin'),
     password: z.string().min(6, 'Şifre en az 6 karakter olmalı'),

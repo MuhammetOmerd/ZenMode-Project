@@ -18,7 +18,7 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if settings.DEBUG else None,
     )
 
-    # CORS middleware
+    # CORS middleware (Buranın ismini begenmedım)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:3000", "http://frontend:3000"],
@@ -39,3 +39,6 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
+
+
