@@ -17,7 +17,7 @@ import { useAuthStore } from '@/stores/auth-store'
 const navItems = [
     { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { href: '/tasks', icon: CheckSquare, label: 'Görevler' },
-    { href: '/daily-report', icon: FileText, label: 'Günlük Rapor' },
+    { href: '/daily-evaluation', icon: FileText, label: 'Gün Sonu Değerlendirme' },
     { href: '/team', icon: Users, label: 'Takım' },
     { href: '/risks', icon: AlertTriangle, label: 'Risk Analizi' },
     { href: '/rewards', icon: Trophy, label: 'Ödüller' },
