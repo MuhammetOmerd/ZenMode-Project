@@ -10,7 +10,8 @@ import {
     AlertTriangle,
     Trophy,
     Settings,
-    LogOut
+    LogOut,
+    BrainCircuit
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -21,6 +22,7 @@ const navItems = [
     { href: '/team', icon: Users, label: 'Takım' },
     { href: '/risks', icon: AlertTriangle, label: 'Risk Analizi' },
     { href: '/rewards', icon: Trophy, label: 'Ödüller' },
+    { href: '/teamai-hub', icon: BrainCircuit, label: 'TeamAI Hub' },
 ]
 
 export function Sidebar() {
