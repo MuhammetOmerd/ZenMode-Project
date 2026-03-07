@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Network, Activity, ShieldAlert, Settings, BrainCircuit, X, Users } from 'lucide-react';
+import Link from 'next/link';
+import { LayoutDashboard, Settings, BrainCircuit, X, Users, ChevronLeft } from 'lucide-react';
 import { PageId } from '../App';
 
 interface SidebarProps {
@@ -12,9 +13,6 @@ export default function Sidebar({ currentPage, setCurrentPage }: SidebarProps) {
 
   const pages = [
     { id: 'dashboard', name: 'Ana Panel', icon: LayoutDashboard },
-    { id: 'workflow', name: 'İş Akışı & Bağımlılık', icon: Network },
-    { id: 'health-matrix', name: 'Sağlık Matrisi', icon: Activity },
-    { id: 'risk-dashboard', name: 'Risk Simülasyonu', icon: ShieldAlert },
     { id: 'team', name: 'Takım Yönetimi', icon: Users },
   ] as const;
 
@@ -50,7 +48,14 @@ export default function Sidebar({ currentPage, setCurrentPage }: SidebarProps) {
         </div>
       </div>
 
-      <div className="p-4 border-t border-zinc-200/80">
+      <div className="p-4 border-t border-zinc-200/80 space-y-1">
+        <Link
+          href="/dashboard"
+          className="w-full flex items-center gap-3 px-3 py-2 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/50 rounded-lg transition-all duration-200 group border border-transparent"
+        >
+          <ChevronLeft size={16} strokeWidth={1.5} className="text-zinc-400 group-hover:text-zinc-600" />
+          <span className="font-medium text-[13px]">Back to ZenTeam</span>
+        </Link>
         <button onClick={() => setIsSettingsOpen(true)} className="w-full flex items-center gap-3 px-3 py-2 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/50 rounded-lg transition-colors border border-transparent">
           <Settings size={16} strokeWidth={1.5} />
           <span className="font-medium text-[13px]">Ayarlar</span>

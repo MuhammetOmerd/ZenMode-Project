@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { MoreHorizontal, MessageSquare, Paperclip, BrainCircuit, CheckCircle2, Zap, Plus, AlertTriangle, ArrowUpRight, Activity, ShieldAlert, Network, Clock, Loader2, Trash2, ArrowRight, ArrowUp, ArrowDown, Minus, SortAsc, Search } from 'lucide-react';
 import { PageId } from '../App';
 import { useMultiApi } from '../hooks/useApi';
@@ -37,6 +38,7 @@ function DropdownMenu({ items, onClose }: { items: { label: string; icon?: React
 }
 
 export default function Dashboard({ setCurrentPage }: DashboardProps) {
+  const router = useRouter();
   const { data, loading, error, refetch } = useMultiApi({
     columns: tasksApi.getColumns,
     tasks: tasksApi.getAll,
@@ -123,7 +125,7 @@ export default function Dashboard({ setCurrentPage }: DashboardProps) {
       {/* Top Summaries Section */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5 shrink-0">
         {/* Health Matrix Summary */}
-        <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between group cursor-pointer hover:border-emerald-300 transition-colors" onClick={() => setCurrentPage('health-matrix')}>
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between group cursor-pointer hover:border-emerald-300 transition-colors" onClick={() => router.push('/health-matrix')}>
           <div className="flex items-center gap-4">
             <div className="bg-emerald-50 p-2.5 rounded-xl border border-emerald-100 text-emerald-600">
               <Activity size={20} strokeWidth={2} />
@@ -142,7 +144,7 @@ export default function Dashboard({ setCurrentPage }: DashboardProps) {
         </div>
 
         {/* Workflow Summary */}
-        <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between group cursor-pointer hover:border-blue-300 transition-colors" onClick={() => setCurrentPage('workflow')}>
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between group cursor-pointer hover:border-blue-300 transition-colors" onClick={() => router.push('/workflow')}>
           <div className="flex items-center gap-4">
             <div className="bg-blue-50 p-2.5 rounded-xl border border-blue-100 text-blue-600">
               <Network size={20} strokeWidth={2} />
@@ -161,7 +163,7 @@ export default function Dashboard({ setCurrentPage }: DashboardProps) {
         </div>
 
         {/* Risk Summary */}
-        <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between group cursor-pointer hover:border-amber-300 transition-colors" onClick={() => setCurrentPage('risk-dashboard')}>
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between group cursor-pointer hover:border-amber-300 transition-colors" onClick={() => router.push('/risks')}>
           <div className="flex items-center gap-4">
             <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-100 text-amber-600">
               <ShieldAlert size={20} strokeWidth={2} />
