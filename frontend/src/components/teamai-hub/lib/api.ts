@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = '/teamai-api';
 
 async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
     const res = await fetch(`${API_BASE}${endpoint}`, {

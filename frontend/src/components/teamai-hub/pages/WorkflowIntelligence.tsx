@@ -75,12 +75,41 @@ export default function WorkflowIntelligence() {
     );
   }
 
-  // Helper: compute SVG path between two nodes
+  const NODE_W = 220, NODE_H = 120;
+
+  // Port positions for a node (top, right, bottom, left)
+  const getPorts = (n: WorkflowNode) => ({
+    top: { x: n.position_x + NODE_W / 2, y: n.position_y },
+    right: { x: n.position_x + NODE_W, y: n.position_y + NODE_H / 2 },
+    bottom: { x: n.position_x + NODE_W / 2, y: n.position_y + NODE_H },
+    left: { x: n.position_x, y: n.position_y + NODE_H / 2 },
+  });
+
+  // Find the closest port pair between two nodes
+  const bestPorts = (from: WorkflowNode, to: WorkflowNode) => {
+    const fp = getPorts(from), tp = getPorts(to);
+    const sides = ['top', 'right', 'bottom', 'left'] as const;
+    let best = { from: fp.right, to: tp.left, fromSide: 'right' as string, toSide: 'left' as string, dist: Infinity };
+    for (const fs of sides) {
+      for (const ts of sides) {
+        const d = Math.hypot(fp[fs].x - tp[ts].x, fp[fs].y - tp[ts].y);
+        if (d < best.dist) best = { from: fp[fs], to: tp[ts], fromSide: fs, toSide: ts, dist: d };
+      }
+    }
+    return best;
+  };
+
+  // Smart SVG path with control points that follow port direction
   const computePath = (from: WorkflowNode, to: WorkflowNode) => {
-    const fx = from.position_x + 100, fy = from.position_y + 50;
-    const tx = to.position_x + 100, ty = to.position_y + 50;
-    const cx = (fx + tx) / 2;
-    return `M ${fx} ${fy} C ${cx} ${fy}, ${cx} ${ty}, ${tx} ${ty}`;
+    const b = bestPorts(from, to);
+    const OFFSET = 50;
+    const dirOffset: Record<string, { x: number; y: number }> = {
+      top: { x: 0, y: -OFFSET }, right: { x: OFFSET, y: 0 },
+      bottom: { x: 0, y: OFFSET }, left: { x: -OFFSET, y: 0 },
+    };
+    const c1 = { x: b.from.x + dirOffset[b.fromSide].x, y: b.from.y + dirOffset[b.fromSide].y };
+    const c2 = { x: b.to.x + dirOffset[b.toSide].x, y: b.to.y + dirOffset[b.toSide].y };
+    return `M ${b.from.x} ${b.from.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${b.to.x} ${b.to.y}`;
   };
 
   // Drag handlers
@@ -286,13 +315,16 @@ export default function WorkflowIntelligence() {
       onDoubleClick={handleCanvasDblClick}
       onClick={() => setContextMenu(null)}
     >
-      {/* Background Grid */}
+      {/* Background Grid — draw.io style */}
       <div
-        className="absolute opacity-[0.03] pointer-events-none"
+        className="absolute pointer-events-none"
         style={{
-          backgroundImage: 'radial-gradient(#000 1px, transparent 1px)',
-          backgroundSize: `${24 * canvas.zoom}px ${24 * canvas.zoom}px`,
-          backgroundPosition: `${canvas.panX}px ${canvas.panY}px`,
+          backgroundImage: `
+            linear-gradient(to right, rgba(0,0,0,0.04) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(0,0,0,0.04) 1px, transparent 1px)
+          `,
+          backgroundSize: `${20 * canvas.zoom}px ${20 * canvas.zoom}px`,
+          backgroundPosition: `${canvas.panX % (20 * canvas.zoom)}px ${canvas.panY % (20 * canvas.zoom)}px`,
           inset: 0,
         }}
       />
@@ -301,37 +333,48 @@ export default function WorkflowIntelligence() {
       <div data-canvas-bg="true" className="absolute inset-0" style={{ zIndex: 0 }} />
 
       {/* Toolbar */}
-      <div className="absolute top-4 left-4 flex items-center gap-1 z-20 bg-white border border-zinc-200/80 rounded-xl shadow-lg p-1">
+      <div className="absolute top-4 left-4 flex items-center gap-0.5 z-20 bg-white/95 backdrop-blur-md border border-zinc-200/80 rounded-xl shadow-lg p-1.5">
         <button
           onClick={() => { setArrowMode(false); setArrowSource(null); }}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${!arrowMode ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+          className={`flex items-center gap-1.5 h-8 px-3 rounded-lg text-[11px] font-semibold transition-all ${!arrowMode ? 'bg-zinc-900 text-white shadow-sm' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700'}`}
           title="Seç & Taşı"
         >
-          <MousePointer size={14} />
+          <MousePointer size={13} />
+          Seç
         </button>
         <button
           onClick={() => setArrowMode(!arrowMode)}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${arrowMode ? 'bg-blue-600 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
-          title="Ok Çiz"
+          className={`flex items-center gap-1.5 h-8 px-3 rounded-lg text-[11px] font-semibold transition-all ${arrowMode ? 'bg-blue-600 text-white shadow-sm' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700'}`}
+          title="Bağlantı Çiz"
         >
-          <Link2 size={14} />
+          <Link2 size={13} />
+          Bağla
         </button>
-        <div className="w-px h-5 bg-zinc-200 mx-0.5" />
+        <div className="w-px h-6 bg-zinc-200 mx-1" />
         <button
-          onClick={() => { setNewNodePos({ x: 400, y: 300 }); setShowNewNodeDialog(true); }}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 transition-colors"
+          onClick={() => { setNewNodePos({ x: (-canvas.panX + 400) / canvas.zoom, y: (-canvas.panY + 300) / canvas.zoom }); setShowNewNodeDialog(true); }}
+          className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[11px] font-semibold text-zinc-500 hover:bg-emerald-50 hover:text-emerald-600 transition-all"
           title="Yeni Node Ekle"
         >
-          <Plus size={14} />
+          <Plus size={13} />
+          Ekle
+        </button>
+        <div className="w-px h-6 bg-zinc-200 mx-1" />
+        <button
+          onClick={canvas.resetView}
+          className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[11px] font-semibold text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 transition-all"
+          title="Sığdır"
+        >
+          <Maximize size={13} />
         </button>
       </div>
 
       {/* Arrow mode indicator */}
       {arrowMode && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-blue-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2">
-          <Link2 size={12} />
-          {arrowSource ? 'Hedef node\'a tıklayın' : 'Kaynak node\'a tıklayın'}
-          <button onClick={() => { setArrowMode(false); setArrowSource(null); }} className="ml-1 hover:bg-blue-700 rounded p-0.5"><X size={12} /></button>
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-blue-600 text-white text-[11px] font-semibold px-4 py-2 rounded-xl shadow-lg flex items-center gap-2.5 backdrop-blur-md">
+          <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+          {arrowSource ? 'Hedef node\'un portuna tıklayın' : 'Kaynak node\'un portuna tıklayın'}
+          <button onClick={() => { setArrowMode(false); setArrowSource(null); }} className="ml-1 hover:bg-blue-700 rounded-lg p-1 transition-colors"><X size={12} /></button>
         </div>
       )}
 
@@ -348,11 +391,11 @@ export default function WorkflowIntelligence() {
         {/* SVG dependency lines */}
         <svg className="absolute inset-0 w-full h-full" style={{ zIndex: 5 }}>
           <defs>
-            <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
-              <polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6" />
+            <marker id="arrowhead" markerWidth="12" markerHeight="8" refX="11" refY="4" orient="auto">
+              <path d="M 0 0 L 12 4 L 0 8 Z" fill="#3b82f6" />
             </marker>
-            <marker id="arrowhead-red" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
-              <polygon points="0 0, 10 3.5, 0 7" fill="#ef4444" />
+            <marker id="arrowhead-red" markerWidth="12" markerHeight="8" refX="11" refY="4" orient="auto">
+              <path d="M 0 0 L 12 4 L 0 8 Z" fill="#ef4444" />
             </marker>
           </defs>
           {localDeps.map(dep => {
@@ -379,7 +422,8 @@ export default function WorkflowIntelligence() {
           {arrowMode && arrowSource && (() => {
             const src = localNodes.find(n => n.id === arrowSource);
             if (!src) return null;
-            const sx = src.position_x + 100, sy = src.position_y + 50;
+            const ports = getPorts(src);
+            const sx = ports.right.x, sy = ports.right.y;
             return <line x1={sx} y1={sy} x2={arrowMouse.x} y2={arrowMouse.y} stroke="#3b82f6" strokeWidth="2" strokeDasharray="6 4" markerEnd="url(#arrowhead)" />;
           })()}
         </svg>
@@ -397,65 +441,88 @@ export default function WorkflowIntelligence() {
               onPointerDown={(e) => handleNodePointerDown(e, node.id)}
               onDoubleClick={(e) => { e.stopPropagation(); startEditing(node); }}
               onContextMenu={(e) => handleNodeContextMenu(e, node.id)}
-              className={`absolute w-[200px] bg-white border-2 ${getNodeBorderColor(node.status)} p-4 rounded-xl shadow-sm pointer-events-auto
+              className={`absolute group bg-white border-2 ${getNodeBorderColor(node.status)} rounded-2xl shadow-sm pointer-events-auto
                 ${isBlocked ? 'ring-4 ring-red-500/10' : ''}
                 ${isInProgress ? 'ring-4 ring-blue-500/10' : ''}
                 ${isPending ? 'opacity-70' : ''}
                 ${isArrowSrc ? 'ring-4 ring-blue-500/30 border-blue-500' : ''}
-                ${dragNodeId === node.id ? 'shadow-xl scale-105 z-50' : 'hover:-translate-y-0.5'}
-                transition-all duration-150 cursor-grab active:cursor-grabbing
+                ${dragNodeId === node.id ? 'shadow-2xl scale-[1.03] z-50' : 'hover:shadow-lg hover:-translate-y-0.5'}
+                transition-all duration-200 cursor-grab active:cursor-grabbing
               `}
-              style={{ top: `${node.position_y}px`, left: `${node.position_x}px`, zIndex: dragNodeId === node.id ? 50 : 10 }}
+              style={{ top: `${node.position_y}px`, left: `${node.position_x}px`, width: `${NODE_W}px`, zIndex: dragNodeId === node.id ? 50 : 10 }}
             >
-              {/* Drag handle indicator */}
-              <div className="absolute -top-1 left-1/2 -translate-x-1/2 opacity-0 hover:opacity-50 transition-opacity">
-                <GripVertical size={12} className="text-zinc-400" />
-              </div>
+              {/* Connection Ports */}
+              {(['top', 'right', 'bottom', 'left'] as const).map(side => {
+                const pos: Record<string, React.CSSProperties> = {
+                  top: { top: -5, left: '50%', transform: 'translateX(-50%)' },
+                  right: { top: '50%', right: -5, transform: 'translateY(-50%)' },
+                  bottom: { bottom: -5, left: '50%', transform: 'translateX(-50%)' },
+                  left: { top: '50%', left: -5, transform: 'translateY(-50%)' },
+                };
+                return (
+                  <div
+                    key={side}
+                    className={`absolute w-[10px] h-[10px] rounded-full border-2 border-blue-400 bg-white z-20
+                      opacity-0 group-hover:opacity-100 hover:!opacity-100 hover:scale-150 hover:bg-blue-500 hover:border-blue-500
+                      transition-all duration-150 ${arrowMode ? '!opacity-100 cursor-crosshair' : 'cursor-pointer'}
+                      ${isArrowSrc ? '!opacity-100 bg-blue-400' : ''}
+                    `}
+                    style={pos[side]}
+                    onClick={(e) => { e.stopPropagation(); handleArrowClick(node.id); }}
+                  />
+                );
+              })}
 
-              {isEditing ? (
-                /* Inline Edit Form */
-                <div className="space-y-2" onClick={e => e.stopPropagation()}>
-                  <input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[13px] font-semibold text-zinc-900 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="İsim" />
-                  <input value={editForm.team} onChange={e => setEditForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[11px] text-zinc-600 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
-                  <div className="flex gap-1">
-                    <input type="number" min={0} max={100} value={editForm.progress} onChange={e => setEditForm(p => ({ ...p, progress: +e.target.value }))} className="w-16 text-[11px] border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                    <select value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} className="flex-1 text-[11px] border border-zinc-200 rounded-lg px-1 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                      <option value="pending">Bekliyor</option>
-                      <option value="in-progress">Devam Ediyor</option>
-                      <option value="completed">Tamamlandı</option>
-                      <option value="blocked">Engellendi</option>
-                    </select>
-                  </div>
-                  <textarea value={editForm.note} onChange={e => setEditForm(p => ({ ...p, note: e.target.value }))} className="w-full text-[11px] text-zinc-600 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" rows={2} placeholder="Not ekle..." />
-                  <div className="flex gap-1">
-                    <button onClick={saveEditing} className="flex-1 py-1 bg-blue-600 text-white text-[10px] font-semibold rounded-lg hover:bg-blue-700 flex items-center justify-center gap-1"><Save size={10} /> Kaydet</button>
-                    <button onClick={() => setEditingNodeId(null)} className="px-2 py-1 bg-zinc-100 text-zinc-600 text-[10px] font-semibold rounded-lg hover:bg-zinc-200"><X size={10} /></button>
-                  </div>
+              <div className="p-4">
+                <div className="absolute -top-1 left-1/2 -translate-x-1/2 opacity-0 hover:opacity-50 transition-opacity">
+                  <GripVertical size={12} className="text-zinc-400" />
                 </div>
-              ) : (
-                /* Normal display */
-                <>
-                  <div className="flex justify-between items-start mb-2">
-                    <span className={`text-[10px] font-bold ${getPhaseTextColor(node.status)} uppercase tracking-wider`}>{node.phase_label}</span>
-                    <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-zinc-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-zinc-400" /></button>
-                  </div>
-                  <h4 className="text-[14px] font-semibold text-zinc-900 mb-1">{node.name}</h4>
-                  <p className="text-[11px] text-zinc-500 mb-3">{node.team} &bull; {node.progress}%</p>
-                  <div className="h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
-                    <div className={`h-full ${getNodeBarColor(node.status)} rounded-full transition-all`} style={{ width: `${node.progress}%` }} />
-                  </div>
-                  {(node as any).note && (
-                    <div className="mt-2 p-1.5 bg-amber-50 border border-amber-100 rounded-md">
-                      <p className="text-[10px] text-amber-700 leading-snug flex items-start gap-1"><StickyNote size={10} className="shrink-0 mt-0.5" /> {(node as any).note}</p>
+
+                {isEditing ? (
+                  /* Inline Edit Form */
+                  <div className="space-y-2" onClick={e => e.stopPropagation()}>
+                    <input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[13px] font-semibold text-zinc-900 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="İsim" />
+                    <input value={editForm.team} onChange={e => setEditForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[11px] text-zinc-600 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
+                    <div className="flex gap-1">
+                      <input type="number" min={0} max={100} value={editForm.progress} onChange={e => setEditForm(p => ({ ...p, progress: +e.target.value }))} className="w-16 text-[11px] border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      <select value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} className="flex-1 text-[11px] border border-zinc-200 rounded-lg px-1 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="pending">Bekliyor</option>
+                        <option value="in-progress">Devam Ediyor</option>
+                        <option value="completed">Tamamlandı</option>
+                        <option value="blocked">Engellendi</option>
+                      </select>
                     </div>
-                  )}
-                  {isBlocked && (
-                    <p className="text-[10px] font-semibold text-red-600 flex items-center gap-1 mt-2">
-                      <AlertTriangle size={10} /> Güvenlik tarafından engellendi
-                    </p>
-                  )}
-                </>
-              )}
+                    <textarea value={editForm.note} onChange={e => setEditForm(p => ({ ...p, note: e.target.value }))} className="w-full text-[11px] text-zinc-600 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" rows={2} placeholder="Not ekle..." />
+                    <div className="flex gap-1">
+                      <button onClick={saveEditing} className="flex-1 py-1 bg-blue-600 text-white text-[10px] font-semibold rounded-lg hover:bg-blue-700 flex items-center justify-center gap-1"><Save size={10} /> Kaydet</button>
+                      <button onClick={() => setEditingNodeId(null)} className="px-2 py-1 bg-zinc-100 text-zinc-600 text-[10px] font-semibold rounded-lg hover:bg-zinc-200"><X size={10} /></button>
+                    </div>
+                  </div>
+                ) : (
+                  /* Normal display */
+                  <>
+                    <div className="flex justify-between items-start mb-2">
+                      <span className={`text-[10px] font-bold ${getPhaseTextColor(node.status)} uppercase tracking-wider`}>{node.phase_label}</span>
+                      <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-zinc-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-zinc-400" /></button>
+                    </div>
+                    <h4 className="text-[14px] font-semibold text-zinc-900 mb-1">{node.name}</h4>
+                    <p className="text-[11px] text-zinc-500 mb-3">{node.team} &bull; {node.progress}%</p>
+                    <div className="h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
+                      <div className={`h-full ${getNodeBarColor(node.status)} rounded-full transition-all`} style={{ width: `${node.progress}%` }} />
+                    </div>
+                    {(node as any).note && (
+                      <div className="mt-2 p-1.5 bg-amber-50 border border-amber-100 rounded-md">
+                        <p className="text-[10px] text-amber-700 leading-snug flex items-start gap-1"><StickyNote size={10} className="shrink-0 mt-0.5" /> {(node as any).note}</p>
+                      </div>
+                    )}
+                    {isBlocked && (
+                      <p className="text-[10px] font-semibold text-red-600 flex items-center gap-1 mt-2">
+                        <AlertTriangle size={10} /> Güvenlik tarafından engellendi
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           );
         })}
@@ -565,31 +632,27 @@ export default function WorkflowIntelligence() {
       })()}
 
       {/* Legend */}
-      <div className="absolute bottom-6 right-6 bg-white border border-zinc-200/80 p-4 rounded-xl shadow-lg z-20">
+      <div className="absolute bottom-6 right-6 bg-white/95 backdrop-blur-md border border-zinc-200/80 p-4 rounded-xl shadow-lg z-20">
         <h5 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-3">Harita Lejantı</h5>
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-[12px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Tamamlandı</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Devam Ediyor</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-red-500" /> Engellendi / Kritik Yol</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-zinc-700"><span className="w-4 h-px bg-zinc-400" /> Bağımlılık Bağlantısı</div>
+          <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Tamamlandı</div>
+          <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Devam Ediyor</div>
+          <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-red-500" /> Engellendi</div>
+          <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-700"><div className="w-[10px] h-[10px] rounded-full border-2 border-blue-400 bg-white" /> Bağlantı Portu</div>
         </div>
         <div className="mt-3 pt-3 border-t border-zinc-100">
-          <p className="text-[10px] text-zinc-400 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
+          <p className="text-[10px] text-zinc-400 leading-relaxed">Çift tık: Düzenle<br />Sağ tık: Sil<br />Port tıkla: Bağla</p>
         </div>
       </div>
 
       {/* Zoom Controls */}
-      <div className="absolute bottom-6 right-[220px] flex items-center gap-1 z-20 bg-white border border-zinc-200/80 rounded-xl shadow-lg p-1">
-        <button onClick={canvas.zoomOut} className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors">
-          <ZoomOut size={16} />
+      <div className="absolute bottom-6 right-[200px] flex items-center gap-1 z-20 bg-white/95 backdrop-blur-md border border-zinc-200/80 rounded-xl shadow-lg p-1.5">
+        <button onClick={canvas.zoomOut} className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition-colors">
+          <ZoomOut size={15} />
         </button>
-        <span className="text-[11px] font-semibold text-zinc-700 w-12 text-center tabular-nums">{canvas.zoomPercent}%</span>
-        <button onClick={canvas.zoomIn} className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors">
-          <ZoomIn size={16} />
-        </button>
-        <div className="w-px h-5 bg-zinc-200 mx-0.5" />
-        <button onClick={canvas.resetView} className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors" title="Görünümü Sıfırla">
-          <Maximize size={14} />
+        <span className="text-[11px] font-bold text-zinc-700 w-12 text-center tabular-nums">{canvas.zoomPercent}%</span>
+        <button onClick={canvas.zoomIn} className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition-colors">
+          <ZoomIn size={15} />
         </button>
       </div>
     </div>
