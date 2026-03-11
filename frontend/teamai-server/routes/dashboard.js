@@ -4,7 +4,20 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 
 const router = Router();
 
-router.get('/summary', asyncHandler(async (_req, res) => {
+// ─── Simple in-memory cache ───────────────────────────────────
+let summaryCache = null;
+let cacheTimestamp = 0;
+const CACHE_TTL_MS = 10 * 1000; // 10 seconds
+
+function invalidateCache() {
+    summaryCache = null;
+    cacheTimestamp = 0;
+}
+
+// Hook: other routes can call this to invalidate cache after mutations
+export { invalidateCache };
+
+function buildSummary() {
     const healthStats = getTable('health_stats');
     const bottlenecks = getTable('bottlenecks');
     const riskStats = getTable('risk_stats');
@@ -26,7 +39,15 @@ router.get('/summary', asyncHandler(async (_req, res) => {
     const inProgressTasks = tasks.filter(t => t.column_id === 'in-progress').length;
     const unreadNotifications = notifications.filter(n => n.is_read === 0).length;
 
-    res.json({
+    // Priority breakdown
+    const highPriority = tasks.filter(t => t.priority === 'high' && t.column_id !== 'done').length;
+    const recentlyCompleted = tasks
+        .filter(t => t.column_id === 'done' && t.updated_at)
+        .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
+        .slice(0, 3)
+        .map(t => ({ id: t.id, title: t.title, updated_at: t.updated_at }));
+
+    return {
         health: {
             score: healthRow?.value || '0',
             trend: healthRow?.trend || '0%',
@@ -45,12 +66,26 @@ router.get('/summary', asyncHandler(async (_req, res) => {
             total: totalTasks,
             done: doneTasks,
             inProgress: inProgressTasks,
+            highPriority,
             completionRate: totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0,
+            recentlyCompleted,
         },
         totalDelayDays: totalDelay?.value || '0',
         userXp: xp?.value || '0',
         unreadNotifications,
-    });
+        cached: false,
+    };
+}
+
+router.get('/summary', asyncHandler(async (_req, res) => {
+    const now = Date.now();
+    if (summaryCache && (now - cacheTimestamp) < CACHE_TTL_MS) {
+        return res.json({ ...summaryCache, cached: true });
+    }
+
+    summaryCache = buildSummary();
+    cacheTimestamp = now;
+    res.json(summaryCache);
 }));
 
 export default router;

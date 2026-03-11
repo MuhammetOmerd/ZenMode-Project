@@ -25,7 +25,7 @@
     {
       "id": "TSK-101",
       "title": "Kullanıcı Kimlik Doğrulama API Entegrasyonu",
-      "column_id": "done",
+      "column_id": "in-progress",
       "points": 150,
       "tags": "[\"Backend\",\"Güvenlik\"]",
       "assignee_avatar": "https://i.pravatar.cc/150?u=dev1",
@@ -36,12 +36,12 @@
       "progress": 65,
       "priority": "high",
       "created_at": "2026-03-11 00:53:52",
-      "updated_at": "2026-03-11 01:30:31"
+      "updated_at": "2026-03-11T17:38:35.849Z"
     },
     {
       "id": "TSK-102",
       "title": "Dashboard UI Yenilemesi",
-      "column_id": "todo",
+      "column_id": "in-progress",
       "points": 80,
       "tags": "[\"Frontend\",\"Tasarım\"]",
       "assignee_avatar": "https://i.pravatar.cc/150?u=dev2",
@@ -52,7 +52,7 @@
       "progress": null,
       "priority": "medium",
       "created_at": "2026-03-11 00:53:52",
-      "updated_at": "2026-03-11T02:59:24.549Z"
+      "updated_at": "2026-03-11T17:38:23.199Z"
     },
     {
       "id": "TSK-103",
@@ -854,5 +854,6 @@
       "value": "12",
       "label": "Toplam Biriken Gecikme (İş Günü)"
     }
-  ]
+  ],
+  "activity_log": []
 }

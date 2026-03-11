@@ -8,13 +8,36 @@ async function fetchApi(endpoint, options) {
     if (!res.ok) {
         throw new Error(`API error: ${res.status} ${res.statusText}`);
     }
+    // Handle file downloads (blob responses)
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('text/plain') || contentType.includes('text/csv')) {
+        return res.text();
+    }
     return res.json();
+}
+
+// Helper for file download
+async function downloadFile(endpoint, filename) {
+    const res = await fetch(`${API_BASE}${endpoint}`);
+    if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 
 // --- API modules ---
 
 export const tasksApi = {
-    getAll: () => fetchApi('/tasks'),
+    getAll: (params) => {
+        const qs = params ? '?' + new URLSearchParams(params).toString() : '';
+        return fetchApi(`/tasks${qs}`);
+    },
     getColumns: () => fetchApi('/columns'),
     getStats: () => fetchApi('/tasks/stats'),
     getById: (id) => fetchApi(`/tasks/${id}`),
@@ -22,6 +45,7 @@ export const tasksApi = {
     update: (id, data) => fetchApi(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     move: (id, column_id) => fetchApi(`/tasks/${id}/move`, { method: 'PATCH', body: JSON.stringify({ column_id }) }),
     delete: (id) => fetchApi(`/tasks/${id}`, { method: 'DELETE' }),
+    batch: (data) => fetchApi('/tasks/batch', { method: 'POST', body: JSON.stringify(data) }),
 };
 
 export const workflowApi = {
@@ -63,12 +87,33 @@ export const usersApi = {
 };
 
 export const notificationsApi = {
-    getAll: () => fetchApi('/notifications'),
+    getAll: (includeDynamic = false) => fetchApi(`/notifications${includeDynamic ? '?include_dynamic=true' : ''}`),
     getUnreadCount: () => fetchApi('/notifications/unread-count'),
     markAsRead: (id) => fetchApi(`/notifications/${id}/read`, { method: 'PATCH' }),
     markAllAsRead: () => fetchApi('/notifications/read-all', { method: 'PATCH' }),
+    create: (data) => fetchApi('/notifications', { method: 'POST', body: JSON.stringify(data) }),
+    delete: (id) => fetchApi(`/notifications/${id}`, { method: 'DELETE' }),
 };
 
 export const dashboardApi = {
     getSummary: () => fetchApi('/dashboard/summary'),
+};
+
+export const searchApi = {
+    search: (query, type = 'all') => fetchApi(`/search?q=${encodeURIComponent(query)}&type=${type}`),
+};
+
+export const activityApi = {
+    getAll: (params) => {
+        const qs = params ? '?' + new URLSearchParams(params).toString() : '';
+        return fetchApi(`/activity${qs}`);
+    },
+    log: (data) => fetchApi('/activity', { method: 'POST', body: JSON.stringify(data) }),
+    clear: () => fetchApi('/activity', { method: 'DELETE' }),
+};
+
+export const exportApi = {
+    downloadDashboard: () => downloadFile('/export/dashboard', `teamai-rapor-${new Date().toISOString().slice(0, 10)}.txt`),
+    downloadJSON: () => downloadFile('/export/json', `teamai-export-${new Date().toISOString().slice(0, 10)}.json`),
+    downloadCSV: () => downloadFile('/export/csv', `teamai-tasks-${new Date().toISOString().slice(0, 10)}.csv`),
 };

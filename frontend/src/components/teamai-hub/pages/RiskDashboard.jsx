@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { Download, Play, CheckCircle2, Zap, AlertTriangle, Heart, ArrowRight, Plus, TrendingUp, BarChart3, Loader2, X, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useMultiApi } from '../hooks/useApi';
-import { riskApi } from '../lib/api';
+import { riskApi, exportApi } from '../lib/api';
 import { useToast } from '../components/Toast';
 
 const iconMap = {
@@ -192,18 +192,13 @@ export default function RiskDashboard() {
     refetch();
   }, [refetch]);
 
-  const handleExport = () => {
-    const stats = data.stats || [];
-    const scenarios = data.scenarios || [];
-
-    const content = `TEAMAI HUB - RİSK SİMÜLASYON RAPORU\n\nMETRİKLER:\n${stats.map(s => `- ${s.title}: ${s.value} ${s.unit}`).join('\n')}\n\nSENARYOLAR:\n${scenarios.map(s => `- ${s.name} (Güven: ${s.confidence}%): ${s.cost_diff}`).join('\n')}\n\nTarih: ${new Date().toLocaleString('tr-TR')}`;
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'risk-raporu.txt';
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExport = async () => {
+    try {
+      await exportApi.downloadDashboard();
+      showToast('Rapor indirildi.', 'success');
+    } catch {
+      showToast('Dışa aktarma sırasında hata oluştu.', 'error');
+    }
   };
 
   const handleApplyScenario = (id) => {
@@ -273,7 +268,7 @@ export default function RiskDashboard() {
           <p className="text-slate-400 text-sm">Kurumsal proje yaşam döngüleri için yapay zeka destekli tahmine dayalı modelleme.</p>
         </div>
         <div className="flex gap-3">
-          <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2 bg-[#111827] border border-slate-700/50 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-slate-800 hover:text-slate-50 transition-all shadow-sm">
+          <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2 bg-[#111827] border border-slate-700/50 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-slate-800 hover:text-slate-50 transition-all shadow-sm btn-press">
             <Download size={14} strokeWidth={2} /> Dışa Aktar
           </button>
           <button
@@ -345,11 +340,11 @@ export default function RiskDashboard() {
             </div>
           </div>
           <div className="h-56 flex items-end gap-3">
-            {timeline.map((item) => (
+            {timeline.map((item, idx) => (
               <div key={item.id} className="flex-1 flex flex-col justify-end group relative h-full">
                 <div
-                  className={`w-full rounded-t-md transition-all duration-500 ${item.is_current ? 'bg-blue-600' : 'bg-slate-800 group-hover:bg-slate-700'}`}
-                  style={{ height: `${timelineFilter === 'weekly' ? Math.min(100, item.value * 1.5) : item.value}%` }}
+                  className={`w-full rounded-t-md transition-all duration-500 animate-bar-grow ${item.is_current ? 'bg-blue-600' : 'bg-slate-800 group-hover:bg-slate-700'}`}
+                  style={{ height: `${timelineFilter === 'weekly' ? Math.min(100, item.value * 1.5) : item.value}%`, animationDelay: `${idx * 0.06}s` }}
                 ></div>
                 {item.is_current === 1 && <div className="absolute -top-7 left-1/2 -translate-x-1/2 text-[10px] font-bold text-slate-50 bg-slate-800 px-2 py-1 rounded-full border border-slate-700/50">MEVCUT</div>}
               </div>

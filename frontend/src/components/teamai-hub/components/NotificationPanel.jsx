@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
     X, Bell, CheckCheck, Clock, AlertTriangle,
     Info, Shield, MessageSquare, TrendingUp,
@@ -135,12 +136,11 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }) {
             onCountUpdate();
         } catch { }
     };
-
-    if (!isOpen) return null;
-
-    const filtered = selectedCategory === 'all'
-        ? notifications
-        : notifications.filter((n) => n.type === selectedCategory);
+    const filtered = isOpen
+        ? (selectedCategory === 'all'
+            ? notifications
+            : notifications.filter((n) => n.type === selectedCategory))
+        : [];
 
     const unreadTotal = notifications.filter((n) => !n.is_read).length;
 
@@ -152,14 +152,25 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }) {
     const grouped = groupByDate(filtered);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-start justify-end" style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}>
-            <div
-                ref={panelRef}
-                className="h-full w-full max-w-[900px] flex shadow-2xl"
-                style={{
-                    animation: 'slideInRight 0.3s ease-out',
-                }}
-            >
+        <AnimatePresence>
+            {isOpen && (
+                <motion.div
+                    key="notif-overlay"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="fixed inset-0 z-50 flex items-start justify-end"
+                    style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}
+                >
+                    <motion.div
+                        ref={panelRef}
+                        initial={{ x: '100%' }}
+                        animate={{ x: 0 }}
+                        exit={{ x: '100%' }}
+                        transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+                        className="h-full w-full max-w-[900px] flex shadow-2xl"
+                    >
                 {/* ─── Left Sidebar ─── */}
                 <div className="w-56 shrink-0 flex flex-col" style={{ background: '#0f1420' }}>
                     <div className="p-5 pb-1">
@@ -184,7 +195,7 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }) {
                                     <Icon size={15} strokeWidth={1.5} />
                                     <span className="flex-1 text-left truncate">{cat.label}</span>
                                     {count > 0 && (
-                                        <span className={`min-w-[20px] h-5 flex items-center justify-center rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-red-500/100/20 text-red-400'
+                                        <span className={`min-w-[20px] h-5 flex items-center justify-center rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-red-500/20 text-red-400'
                                             }`}>
                                             {count}
                                         </span>
@@ -246,8 +257,11 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }) {
                                         <div className="flex-1 h-px bg-white/5" />
                                     </div>
                                     <div className="space-y-2">
-                                        {items.map((notification) => (
-                                            <button
+                                        {items.map((notification, nIdx) => (
+                                            <motion.button
+                                                initial={{ opacity: 0, x: 20 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                transition={{ duration: 0.2, delay: nIdx * 0.04 }}
                                                 key={notification.id}
                                                 onClick={() => !notification.is_read && handleMarkAsRead(notification.id)}
                                                 className={`w-full text-left group rounded-xl p-4 transition-all duration-200 border ${notification.is_read
@@ -267,7 +281,7 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }) {
                                                             <div className="flex items-center gap-2 shrink-0">
                                                                 <span className="text-[11px] text-gray-600">{timeAgo(notification.created_at)}</span>
                                                                 {!notification.is_read && (
-                                                                    <span className="w-2 h-2 bg-blue-500/100 rounded-full shrink-0" />
+                                                                    <span className="w-2 h-2 bg-blue-500 rounded-full shrink-0" />
                                                                 )}
                                                             </div>
                                                         </div>
@@ -280,7 +294,7 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }) {
                                                         </p>
                                                     </div>
                                                 </div>
-                                            </button>
+                                            </motion.button>
                                         ))}
                                     </div>
                                 </div>
@@ -294,14 +308,9 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }) {
                         )}
                     </div>
                 </div>
-            </div>
-
-            <style>{`
-        @keyframes slideInRight {
-          from { transform: translateX(100%); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-      `}</style>
-        </div>
+                    </motion.div>
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 }

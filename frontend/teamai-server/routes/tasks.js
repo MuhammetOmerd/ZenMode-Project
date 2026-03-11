@@ -34,7 +34,7 @@ router.get('/tasks/stats', asyncHandler(async (_req, res) => {
 }));
 
 router.get('/tasks', asyncHandler(async (req, res) => {
-    const { column_id, priority, search, page, limit } = req.query;
+    const { column_id, priority, search, assignee, sort_by, sort_order, page, limit } = req.query;
     let tasks = getTable('tasks');
 
     if (column_id) {
@@ -43,15 +43,40 @@ router.get('/tasks', asyncHandler(async (req, res) => {
     if (priority) {
         tasks = tasks.filter(t => t.priority === priority);
     }
+    if (assignee) {
+        const a = assignee.toLowerCase();
+        tasks = tasks.filter(t => (t.assignee_avatar || '').toLowerCase().includes(a));
+    }
     if (search) {
         const s = search.toLowerCase();
-        tasks = tasks.filter(t => t.title && t.title.toLowerCase().includes(s));
+        tasks = tasks.filter(t => {
+            const title = (t.title || '').toLowerCase();
+            const tags = typeof t.tags === 'string'
+                ? JSON.parse(t.tags || '[]').join(' ').toLowerCase()
+                : (t.tags || []).join(' ').toLowerCase();
+            return title.includes(s) || tags.includes(s);
+        });
     }
 
-    const parsed = tasks.map(t => ({
+    let parsed = tasks.map(t => ({
         ...t,
         tags: typeof t.tags === 'string' ? JSON.parse(t.tags || '[]') : (t.tags || []),
-    })).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    }));
+
+    // Sorting
+    const order = sort_order === 'asc' ? 1 : -1;
+    if (sort_by === 'priority') {
+        const prio = { high: 3, medium: 2, low: 1 };
+        parsed.sort((a, b) => ((prio[a.priority] || 0) - (prio[b.priority] || 0)) * order);
+    } else if (sort_by === 'created_at') {
+        parsed.sort((a, b) => (new Date(a.created_at || 0) - new Date(b.created_at || 0)) * order);
+    } else if (sort_by === 'progress') {
+        parsed.sort((a, b) => ((a.progress || 0) - (b.progress || 0)) * order);
+    } else if (sort_by === 'points') {
+        parsed.sort((a, b) => ((a.points || 0) - (b.points || 0)) * order);
+    } else {
+        parsed.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    }
 
     if (page) {
         const pageNum = Math.max(1, parseInt(page) || 1);
@@ -200,6 +225,68 @@ router.delete('/tasks/:id', asyncHandler(async (req, res) => {
     tasks.splice(idx, 1);
     saveData();
     res.json({ success: true, message: 'Görev silindi.' });
+}));
+
+// ─── Batch Operations ──────────────────────────────────────────
+// POST /api/tasks/batch
+router.post('/tasks/batch', validateBody([
+    { field: 'action', required: true, type: 'string', enum: ['move', 'delete', 'update_priority'] },
+    { field: 'task_ids', required: true, type: 'array', min: 1 },
+]), asyncHandler(async (req, res) => {
+    const { action, task_ids, column_id, priority } = req.body;
+    const tasks = getTable('tasks');
+    const results = { success: 0, failed: 0, errors: [] };
+
+    for (const taskId of task_ids) {
+        const idx = tasks.findIndex(t => t.id === taskId);
+        if (idx === -1) {
+            results.failed++;
+            results.errors.push(`Görev '${taskId}' bulunamadı.`);
+            continue;
+        }
+
+        switch (action) {
+            case 'move':
+                if (!column_id) {
+                    results.failed++;
+                    results.errors.push(`'column_id' gerekli.`);
+                    continue;
+                }
+                const columns = getTable('columns');
+                if (!columns.find(c => c.id === column_id)) {
+                    results.failed++;
+                    results.errors.push(`Geçersiz kolon: '${column_id}'`);
+                    continue;
+                }
+                tasks[idx].column_id = column_id;
+                tasks[idx].updated_at = new Date().toISOString();
+                results.success++;
+                break;
+
+            case 'delete':
+                tasks.splice(idx, 1);
+                results.success++;
+                break;
+
+            case 'update_priority':
+                if (!priority || !['low', 'medium', 'high'].includes(priority)) {
+                    results.failed++;
+                    results.errors.push(`Geçersiz öncelik: '${priority}'`);
+                    continue;
+                }
+                tasks[idx].priority = priority;
+                tasks[idx].updated_at = new Date().toISOString();
+                results.success++;
+                break;
+        }
+    }
+
+    saveData();
+    res.json({
+        success: true,
+        message: `${results.success} görev işlendi, ${results.failed} hata.`,
+        ...results,
+    });
 }));
 
 export default router;

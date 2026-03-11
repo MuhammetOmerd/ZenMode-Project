@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, TrendingUp, Zap, Loader2, X } from 'lucide-react';
 import { useMultiApi } from '../hooks/useApi';
 import { healthApi, dashboardApi } from '../lib/api';
@@ -141,10 +142,16 @@ export default function HealthMatrix() {
 
       {/* Top Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        {stats.map((stat) => {
+        {stats.map((stat, idx) => {
           const IconComp = iconMap[stat.icon] || Heart;
           return (
-            <div key={stat.key} className="bg-[#111827] p-5 rounded-2xl border border-slate-700/50 shadow-lg shadow-black/20 hover:shadow-xl shadow-black/30 transition-shadow duration-300">
+            <motion.div
+              key={stat.key}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: idx * 0.08 }}
+              className="bg-[#111827] p-5 rounded-2xl border border-slate-700/50 shadow-lg shadow-black/20 card-hover cursor-default"
+            >
               <div className="flex justify-between items-start mb-4">
                 <div className="bg-slate-800 p-2 rounded-lg border border-slate-700/50"><IconComp size={16} className="text-slate-300" strokeWidth={2} /></div>
                 <span className={`text-[11px] font-semibold flex items-center gap-1 ${stat.is_alert ? 'text-amber-500' : 'text-emerald-500'}`}>
@@ -153,7 +160,7 @@ export default function HealthMatrix() {
               </div>
               <p className="text-[12px] font-medium text-slate-400 mb-1">{stat.title}</p>
               <div className="text-2xl font-semibold tracking-tight text-slate-50">{stat.value}<span className="text-sm text-slate-500 font-medium ml-0.5">{stat.sub_text}</span></div>
-            </div>
+            </motion.div>
           );
         })}
       </div>

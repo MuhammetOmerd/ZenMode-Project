@@ -19,6 +19,9 @@ import userRoutes from './routes/users.js';
 import notificationRoutes from './routes/notifications.js';
 import aiRoutes from './routes/ai.js';
 import dashboardRoutes from './routes/dashboard.js';
+import searchRoutes from './routes/search.js';
+import activityRoutes from './routes/activity.js';
+import exportRoutes from './routes/export.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -91,6 +94,9 @@ app.use('/api/users', userRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/search', searchRoutes);
+app.use('/api/activity', activityRoutes);
+app.use('/api/export', exportRoutes);
 
 // --- Health check ---
 app.get('/api/health-check', (_req, res) => {

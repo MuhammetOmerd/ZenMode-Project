@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../components/Toast';
 import { MoreHorizontal, MessageSquare, Paperclip, BrainCircuit, CheckCircle2, Zap, Plus, AlertTriangle, ArrowUpRight, Activity, ShieldAlert, Network, Clock, Loader2, Trash2, ArrowRight, ArrowUp, ArrowDown, Minus, SortAsc, Search } from 'lucide-react';
 import { useMultiApi } from '../hooks/useApi';
-import { tasksApi, dashboardApi } from '../lib/api';
+import { tasksApi, dashboardApi, exportApi } from '../lib/api';
 import NewTaskModal from '../components/NewTaskModal';
 import TaskDetailModal from '../components/TaskDetailModal';
 
@@ -101,6 +101,15 @@ export default function Dashboard({ setCurrentPage }) {
 
   const handleDeleteTask = async (taskId) => {
     try { await tasksApi.delete(taskId); refetch(); } catch { }
+  };
+
+  const handleExportDashboard = async () => {
+    try {
+      await exportApi.downloadDashboard();
+      showToast('Rapor indirildi.', 'success');
+    } catch {
+      showToast('Dışa aktarma hatası.', 'error');
+    }
   };
 
   const handleMoveTask = async (taskId, columnId) => {
