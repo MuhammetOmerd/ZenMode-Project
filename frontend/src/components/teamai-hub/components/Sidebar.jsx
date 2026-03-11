@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Network, Activity, ShieldAlert, Settings, BrainCircuit, X, Users } from 'lucide-react';
+import { LayoutDashboard, Network, Activity, ShieldAlert, Settings, BrainCircuit, X, Users, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 
 
 export default function Sidebar({ currentPage, setCurrentPage }) {
@@ -45,7 +46,11 @@ export default function Sidebar({ currentPage, setCurrentPage }) {
         </div>
       </div>
 
-      <div className="p-4 border-t border-slate-700/50">
+      <div className="p-4 border-t border-slate-700/50 space-y-1">
+        <Link href="/" className="w-full flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors border border-transparent group">
+          <ArrowLeft size={16} strokeWidth={1.5} className="group-hover:-translate-x-1 transition-transform" />
+          <span className="font-medium text-[13px]">ZenTeam'e Dön</span>
+        </Link>
         <button onClick={() => setIsSettingsOpen(true)} className="w-full flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-slate-50 hover:bg-[#0d1321] rounded-lg transition-colors border border-transparent">
           <Settings size={16} strokeWidth={1.5} />
           <span className="font-medium text-[13px]">Ayarlar</span>

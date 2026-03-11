@@ -3,9 +3,10 @@ import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal
 import { useMultiApi } from '../hooks/useApi';
 import { workflowApi, dashboardApi, tasksApi } from '../lib/api';
 import { useCanvas } from '../hooks/useCanvas';
-
+import { useToast } from '../components/Toast';
 
 export default function WorkflowIntelligence() {
+  const { showToast } = useToast();
   const [selectedNode, setSelectedNode] = useState(null);
   const [activeTab, setActiveTab] = useState('dependency-map');
   const [simulationRunning, setSimulationRunning] = useState(false);
@@ -132,8 +133,12 @@ export default function WorkflowIntelligence() {
         const pathData = computePath(from, to);
         const dep = await workflowApi.createDependency({ from_node_id: arrowSource, to_node_id: nodeId, stroke_color: '#3b82f6', path_data: pathData });
         setLocalDeps(prev => [...prev, dep]);
+        showToast('Bağımlılık başarıyla eklendi.', 'success');
       }
-    } catch (err) { console.error('Bağımlılık oluşturulamadı:', err); }
+    } catch (err) {
+      console.error('Bağımlılık oluşturulamadı:', err);
+      showToast('Bağımlılık eklenirken hata oluştu.', 'error');
+    }
     setArrowSource(null);
   };
 
@@ -148,7 +153,11 @@ export default function WorkflowIntelligence() {
     try {
       const updated = await workflowApi.updateNode(editingNodeId, editForm);
       setLocalNodes(prev => prev.map(n => n.id === editingNodeId ? { ...n, ...updated } : n));
-    } catch (err) { console.error(err); }
+      showToast('Değişiklikler kaydedildi.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Kaydedilirken hata oluştu.', 'error');
+    }
     setEditingNodeId(null);
   };
 
@@ -158,7 +167,11 @@ export default function WorkflowIntelligence() {
     try {
       const node = await workflowApi.createNode({ id, name: newNodeForm.name || 'Yeni Node', phase: newNodeForm.phase, phase_label: `Faz ${newNodeForm.phase}`, team: newNodeForm.team || 'Atanmamış', position_x: Math.round(newNodePos.x), position_y: Math.round(newNodePos.y), status: 'pending', progress: 0 });
       setLocalNodes(prev => [...prev, node]);
-    } catch (err) { console.error(err); }
+      showToast('Kutup (Node) başarıyla oluşturuldu.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Kutup oluşturulamadı.', 'error');
+    }
     setShowNewNodeDialog(false);
     setNewNodeForm({ name: '', team: '', phase: 1 });
   };
@@ -169,7 +182,11 @@ export default function WorkflowIntelligence() {
       await workflowApi.deleteNode(nodeId);
       setLocalNodes(prev => prev.filter(n => n.id !== nodeId));
       setLocalDeps(prev => prev.filter(d => d.from_node_id !== nodeId && d.to_node_id !== nodeId));
-    } catch (err) { console.error(err); }
+      showToast('Kutup başarıyla silindi.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Silinirken hata oluştu.', 'error');
+    }
     setContextMenu(null);
   };
 
@@ -177,7 +194,11 @@ export default function WorkflowIntelligence() {
     try {
       await workflowApi.deleteDependency(depId);
       setLocalDeps(prev => prev.filter(d => d.id !== depId));
-    } catch (err) { console.error(err); }
+      showToast('Bağımlılık silindi.', 'info');
+    } catch (err) {
+      console.error(err);
+      showToast('Silinirken hata oluştu.', 'error');
+    }
     setContextMenu(null);
   };
 

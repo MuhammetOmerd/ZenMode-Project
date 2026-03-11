@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { Download, Play, CheckCircle2, Zap, AlertTriangle, Heart, ArrowRight, Plus, TrendingUp, BarChart3, Loader2, X, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useMultiApi } from '../hooks/useApi';
 import { riskApi } from '../lib/api';
+import { useToast } from '../components/Toast';
 
 const iconMap = {
   CheckCircle2, Zap, AlertTriangle, Heart,
@@ -153,6 +154,7 @@ function SimulationResultModal({ result, onClose }) {
 
 // ─── Main Dashboard ─────────────────────────────────────────────
 export default function RiskDashboard() {
+  const { showToast } = useToast();
   const { data, loading, error, refetch } = useMultiApi({
     stats: riskApi.getStats,
     timeline: riskApi.getTimeline,
@@ -172,15 +174,18 @@ export default function RiskDashboard() {
 
   const handleRunSimulation = useCallback(async () => {
     setSimulating(true);
+    showToast('Risk simülasyonu başlatıldı...', 'info');
     try {
       const result = await riskApi.runSimulation();
       setSimResult(result);
+      showToast('Simülasyon başarıyla tamamlandı.', 'success');
     } catch (err) {
       console.error('Simulation failed:', err);
+      showToast('Simülasyon sırasında bir hata oluştu.', 'error');
     } finally {
       setSimulating(false);
     }
-  }, []);
+  }, [showToast]);
 
   const handleCloseModal = useCallback(() => {
     setSimResult(null);
@@ -206,6 +211,7 @@ export default function RiskDashboard() {
     setTimeout(() => {
       setApplyingScenarioId(null);
       setLocalActiveScenarioIds(prev => new Set(prev).add(id));
+      showToast('Senaryo başarıyla uygulandı.', 'success');
     }, 800);
   };
 

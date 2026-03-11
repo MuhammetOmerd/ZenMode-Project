@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { useToast } from '../components/Toast';
 import { MoreHorizontal, MessageSquare, Paperclip, BrainCircuit, CheckCircle2, Zap, Plus, AlertTriangle, ArrowUpRight, Activity, ShieldAlert, Network, Clock, Loader2, Trash2, ArrowRight, ArrowUp, ArrowDown, Minus, SortAsc, Search } from 'lucide-react';
 import { useMultiApi } from '../hooks/useApi';
 import { tasksApi, dashboardApi } from '../lib/api';
@@ -32,6 +34,7 @@ function DropdownMenu({ items, onClose }) {
 }
 
 export default function Dashboard({ setCurrentPage }) {
+  const { showToast } = useToast();
   const { data, loading, error, refetch } = useMultiApi({
     columns: tasksApi.getColumns,
     tasks: tasksApi.getAll,
@@ -113,7 +116,12 @@ export default function Dashboard({ setCurrentPage }) {
   }
 
   return (
-    <div className="h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <motion.div
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      className="h-full flex flex-col"
+    >
 
       {/* Top Summaries Section */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5 shrink-0">
@@ -240,7 +248,23 @@ export default function Dashboard({ setCurrentPage }) {
           {columns.map(col => {
             const colTasks = sortTasks(tasks.filter(t => t.column_id === col.id), col.id);
             return (
-              <div key={col.id} className="w-[320px] shrink-0 flex flex-col bg-[#0d1321] rounded-2xl border border-slate-700/40 p-3">
+              <div
+                key={col.id}
+                className="w-[320px] shrink-0 flex flex-col bg-[#0d1321] rounded-2xl border border-slate-700/40 p-3 transition-colors"
+                onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-blue-500/50'); }}
+                onDragLeave={(e) => { e.currentTarget.classList.remove('border-blue-500/50'); }}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  e.currentTarget.classList.remove('border-blue-500/50');
+                  const taskId = e.dataTransfer.getData('taskId');
+                  if (!taskId) return;
+                  const task = allTasks.find(t => t.id === taskId);
+                  if (task && task.column_id !== col.id) {
+                    await handleMoveTask(taskId, col.id);
+                    showToast('Görev başarıyla taşındı.', 'success');
+                  }
+                }}
+              >
                 <div className="flex items-center justify-between mb-3 px-1">
                   <div className="flex items-center gap-2">
                     <h3 className="text-[13px] font-semibold text-slate-50">{col.title}</h3>
@@ -272,7 +296,16 @@ export default function Dashboard({ setCurrentPage }) {
 
                 <div className="flex-1 overflow-y-auto space-y-3 pr-1 custom-scrollbar">
                   {colTasks.map(task => (
-                    <div key={task.id} onClick={() => setSelectedTask(task)} className="bg-[#111827] border border-slate-700/50 rounded-xl p-3.5 shadow-lg shadow-black/20 hover:shadow-xl shadow-black/30 hover:border-slate-600 transition-all cursor-pointer group">
+                    <div
+                      key={task.id}
+                      onClick={() => setSelectedTask(task)}
+                      draggable={true}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('taskId', task.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      className="bg-[#111827] border border-slate-700/50 rounded-xl p-3.5 shadow-lg shadow-black/20 hover:shadow-xl shadow-black/30 hover:border-slate-600 transition-all cursor-grab active:cursor-grabbing group"
+                    >
                       <div className="flex justify-between items-start mb-2.5">
                         <div className="flex gap-1.5 flex-wrap">
                           {task.tags.map(tag => (
@@ -395,6 +428,6 @@ export default function Dashboard({ setCurrentPage }) {
         onUpdated={() => { setSelectedTask(null); refetch(); }}
         columns={columns}
       />
-    </div>
+    </motion.div>
   );
 }
