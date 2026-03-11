@@ -65,8 +65,37 @@ export default function HealthMatrix() {
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <Loader2 className="animate-spin text-slate-500" size={32} />
+      <div className="space-y-8">
+        <div className="flex justify-between items-end">
+          <div className="flex items-center gap-3">
+            <div className="skeleton h-7 w-48" />
+            <div className="skeleton h-5 w-32 rounded-full" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {[0,1,2,3].map(i => (
+            <div key={i} className="bg-[#111827] p-5 rounded-2xl border border-slate-700/50">
+              <div className="skeleton h-8 w-8 rounded-lg mb-4" />
+              <div className="skeleton h-3 w-24 mb-2" />
+              <div className="skeleton h-6 w-16" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="bg-[#111827] p-6 rounded-2xl border border-slate-700/50">
+            <div className="skeleton h-5 w-32 mb-8" />
+            {[0,1,2,3].map(i => (
+              <div key={i} className="mb-5">
+                <div className="skeleton h-3 w-full mb-2" />
+                <div className="skeleton h-1.5 w-full" />
+              </div>
+            ))}
+          </div>
+          <div className="lg:col-span-2 bg-[#0a0f1e] p-6 rounded-2xl border border-slate-700/50">
+            <div className="skeleton h-5 w-48 mb-6" />
+            <div className="skeleton h-48 w-full rounded-xl" />
+          </div>
+        </div>
       </div>
     );
   }

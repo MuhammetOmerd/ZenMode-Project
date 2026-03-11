@@ -217,8 +217,23 @@ export default function RiskDashboard() {
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <Loader2 className="animate-spin text-slate-500" size={32} />
+      <div className="space-y-8">
+        <div className="flex justify-between items-end">
+          <div className="space-y-2">
+            <div className="skeleton h-4 w-32" />
+            <div className="skeleton h-7 w-64" />
+            <div className="skeleton h-4 w-80" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {[0,1,2,3].map(i => (
+            <div key={i} className="bg-[#111827] p-5 rounded-2xl border border-slate-700/50">
+              <div className="skeleton h-4 w-28 mb-3" />
+              <div className="skeleton h-6 w-16 mb-2" />
+              <div className="skeleton h-3 w-20" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -353,8 +368,18 @@ export default function RiskDashboard() {
           </h3>
           <div className="grid grid-cols-4 gap-1.5 mb-4 flex-1">
             {heatmap.map((cell) => (
-              <div key={cell.id} className={`rounded-md flex items-center justify-center text-[11px] font-medium transition-transform hover:scale-105 cursor-pointer ${cell.color_class}`}>
+              <div
+                key={cell.id}
+                className={`rounded-md flex items-center justify-center text-[11px] font-medium transition-all hover:scale-110 hover:z-10 cursor-pointer relative group ${cell.color_class}`}
+              >
                 {cell.value.toFixed(1)}
+                {/* Tooltip — only visible on hover */}
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 pointer-events-none z-50">
+                  <div className="bg-[#0a0f1e] border border-slate-700 rounded-lg px-3 py-1.5 shadow-2xl text-center whitespace-nowrap">
+                    <p className="text-[10px] font-bold text-slate-50">{cell.value >= 4.0 ? 'Yüksek Risk' : cell.value >= 2.0 ? 'Orta Risk' : 'Düşük Risk'}</p>
+                    <p className="text-[9px] text-slate-400">Skor: {cell.value.toFixed(1)}</p>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
@@ -399,7 +424,7 @@ export default function RiskDashboard() {
                       <td className={`py-4 font-medium ${sc.type === 'optimistic' ? 'text-emerald-600' : sc.type === 'pessimistic' ? 'text-amber-600' : 'text-slate-500'}`}>{sc.cost_diff}</td>
                       <td className="py-4">
                         <div className="w-24 h-1.5 bg-[#0a0f1e] border border-slate-700/50 rounded-full overflow-hidden">
-                          <div className={`h-full ${sc.dot_color} rounded-full`} style={{ width: `${sc.confidence}%` }}></div>
+                          <div className={`h-full ${sc.dot_color} rounded-full animate-progress`} style={{ width: `${sc.confidence}%` }}></div>
                         </div>
                       </td>
                       <td className="py-4 text-right">

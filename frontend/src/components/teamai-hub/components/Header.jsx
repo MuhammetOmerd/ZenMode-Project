@@ -49,7 +49,7 @@ export default function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []); return (
     <>
-      <header className="h-16 bg-white/80 backdrop-blur-md border-b border-slate-700/50 flex items-center justify-between px-8 sticky top-0 z-10 shrink-0">
+      <header className="h-16 bg-[#0a0f1e]/80 backdrop-blur-md border-b border-slate-700/50 flex items-center justify-between px-8 sticky top-0 z-10 shrink-0">
         <div
           className="flex-1 max-w-md relative group cursor-pointer"
           onClick={() => setIsSearchOpen(true)}
@@ -77,7 +77,7 @@ export default function Header() {
           >
             <Bell size={18} strokeWidth={1.5} />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 bg-red-500/100 rounded-full border-2 border-white flex items-center justify-center text-[9px] font-bold text-white px-0.5">
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 bg-red-500 rounded-full border-2 border-[#0a0f1e] flex items-center justify-center text-[9px] font-bold text-white px-0.5">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}

@@ -1,11 +1,38 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../components/Toast';
 import { MoreHorizontal, MessageSquare, Paperclip, BrainCircuit, CheckCircle2, Zap, Plus, AlertTriangle, ArrowUpRight, Activity, ShieldAlert, Network, Clock, Loader2, Trash2, ArrowRight, ArrowUp, ArrowDown, Minus, SortAsc, Search } from 'lucide-react';
 import { useMultiApi } from '../hooks/useApi';
 import { tasksApi, dashboardApi } from '../lib/api';
 import NewTaskModal from '../components/NewTaskModal';
 import TaskDetailModal from '../components/TaskDetailModal';
+
+// ─── CountUp Animation Hook ───────────────────────────────────
+function useCountUp(target, duration = 1200) {
+  const [count, setCount] = useState(0);
+  const numTarget = typeof target === 'string' ? parseFloat(target.replace(/[^0-9.]/g, '')) : target;
+
+  useEffect(() => {
+    if (isNaN(numTarget) || numTarget === 0) { setCount(0); return; }
+    let start = 0;
+    const startTime = performance.now();
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+      setCount(Math.round(eased * numTarget));
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, [numTarget, duration]);
+
+  return count;
+}
+
+function CountUpValue({ value, suffix = '' }) {
+  const num = useCountUp(value);
+  return <>{num}{suffix}</>;
+}
 
 // ─── Dropdown Menu Component ──────────────────────────────────
 function DropdownMenu({ items, onClose }) {
@@ -97,8 +124,36 @@ export default function Dashboard({ setCurrentPage }) {
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <Loader2 className="animate-spin text-slate-500" size={32} />
+      <div className="h-full flex flex-col">
+        {/* Skeleton top summaries */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5 shrink-0">
+          {[0,1,2].map(i => (
+            <div key={i} className="bg-[#111827] p-4 rounded-2xl border border-slate-700/50">
+              <div className="flex items-center gap-4">
+                <div className="skeleton w-10 h-10 rounded-xl" />
+                <div className="flex-1 space-y-2">
+                  <div className="skeleton h-3 w-24" />
+                  <div className="skeleton h-5 w-16" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        {/* Skeleton kanban */}
+        <div className="flex gap-4 flex-1">
+          {[0,1,2,3].map(i => (
+            <div key={i} className="w-[320px] shrink-0 bg-[#0d1321] rounded-2xl border border-slate-700/40 p-3">
+              <div className="skeleton h-4 w-28 mb-4" />
+              {[0,1].map(j => (
+                <div key={j} className="bg-[#111827] rounded-xl p-3.5 mb-3 border border-slate-700/50">
+                  <div className="skeleton h-3 w-20 mb-3" />
+                  <div className="skeleton h-4 w-full mb-2" />
+                  <div className="skeleton h-3 w-3/4" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -134,7 +189,7 @@ export default function Dashboard({ setCurrentPage }) {
             <div>
               <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Sağlık Matrisi</p>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-xl font-bold text-slate-50">{summary?.health?.score ?? '—'}</span>
+                <span className="text-xl font-bold text-slate-50">{summary?.health?.score ? <CountUpValue value={summary.health.score} /> : '—'}</span>
                 <span className="text-[11px] font-medium text-emerald-500">{summary?.health?.trend ? `+${summary.health.trend}` : ''}</span>
               </div>
             </div>
@@ -153,7 +208,7 @@ export default function Dashboard({ setCurrentPage }) {
             <div>
               <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">İş Akışı & Bağımlılık</p>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-xl font-bold text-slate-50">{summary?.bottlenecks?.count ?? '—'}</span>
+                <span className="text-xl font-bold text-slate-50">{summary?.bottlenecks?.count !== undefined ? <CountUpValue value={summary.bottlenecks.count} /> : '—'}</span>
                 <span className="text-[11px] font-medium text-red-500">Kritik Darboğaz</span>
               </div>
             </div>
@@ -206,10 +261,10 @@ export default function Dashboard({ setCurrentPage }) {
               onClick={() => setIsTeamDropdownOpen(!isTeamDropdownOpen)}
               className="flex -space-x-2 mr-4 cursor-pointer hover:opacity-80 transition-opacity"
             >
-              <img src="https://i.pravatar.cc/150?u=dev1" className="w-8 h-8 rounded-full border-2 border-[#FBFBFD]" alt="User" />
-              <img src="https://i.pravatar.cc/150?u=dev2" className="w-8 h-8 rounded-full border-2 border-[#FBFBFD]" alt="User" />
-              <img src="https://i.pravatar.cc/150?u=dev3" className="w-8 h-8 rounded-full border-2 border-[#FBFBFD]" alt="User" />
-              <div className="w-8 h-8 rounded-full border-2 border-[#FBFBFD] bg-slate-800 flex items-center justify-center text-[10px] font-bold text-slate-400">+2</div>
+              <img src="https://i.pravatar.cc/150?u=dev1" className="w-8 h-8 rounded-full border-2 border-[#111827]" alt="User" />
+              <img src="https://i.pravatar.cc/150?u=dev2" className="w-8 h-8 rounded-full border-2 border-[#111827]" alt="User" />
+              <img src="https://i.pravatar.cc/150?u=dev3" className="w-8 h-8 rounded-full border-2 border-[#111827]" alt="User" />
+              <div className="w-8 h-8 rounded-full border-2 border-[#111827] bg-slate-800 flex items-center justify-center text-[10px] font-bold text-slate-400">+2</div>
             </div>
 
             {isTeamDropdownOpen && (
@@ -295,9 +350,13 @@ export default function Dashboard({ setCurrentPage }) {
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-3 pr-1 custom-scrollbar">
-                  {colTasks.map(task => (
-                    <div
+                  {colTasks.map((task, taskIdx) => (
+                    <motion.div
                       key={task.id}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: taskIdx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                      layout
                       onClick={() => setSelectedTask(task)}
                       draggable={true}
                       onDragStart={(e) => {
@@ -354,20 +413,20 @@ export default function Dashboard({ setCurrentPage }) {
                             <span className="text-slate-50">{task.progress}%</span>
                           </div>
                           <div className="h-1.5 w-full bg-[#0a0f1e] border border-slate-700/50 rounded-full overflow-hidden">
-                            <div className="h-full bg-blue-600 rounded-full" style={{ width: `${task.progress}%` }}></div>
+                            <div className="h-full bg-blue-600 rounded-full animate-progress" style={{ width: `${task.progress}%` }}></div>
                           </div>
                         </div>
                       )}
 
                       {task.ai_suggestion && (
-                        <div className="mb-3 p-2 bg-blue-500/5 border border-blue-100/50 rounded-lg flex items-start gap-2">
+                        <div className="mb-3 p-2 bg-blue-500/5 border border-blue-500/20 rounded-lg flex items-start gap-2">
                           <BrainCircuit size={14} className="text-blue-500 mt-0.5 shrink-0" />
                           <p className="text-[11px] text-blue-300 leading-relaxed">{task.ai_suggestion}</p>
                         </div>
                       )}
 
                       {task.ai_warning && (
-                        <div className="mb-3 p-2 bg-red-50/50 border border-red-100/50 rounded-lg flex items-start gap-2">
+                        <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start gap-2">
                           <AlertTriangle size={14} className="text-red-500 mt-0.5 shrink-0" />
                           <p className="text-[11px] text-red-300 leading-relaxed">{task.ai_warning}</p>
                         </div>
@@ -393,7 +452,7 @@ export default function Dashboard({ setCurrentPage }) {
                           )}
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
 
                   {col.id === 'done' && tasks.filter(t => t.column_id === 'done').length > 3 && (

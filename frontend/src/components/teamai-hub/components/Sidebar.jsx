@@ -34,11 +34,11 @@ export default function Sidebar({ currentPage, setCurrentPage }) {
                 key={page.id}
                 onClick={() => setCurrentPage(page.id)}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 ${isActive
-                  ? 'bg-blue-600/20 text-blue-400 shadow-sm border border-blue-500/30 font-medium'
-                  : 'text-slate-400 hover:text-slate-50 hover:bg-slate-800 border border-transparent font-medium'
+                  ? 'bg-blue-600/20 text-blue-400 shadow-sm shadow-blue-500/10 border border-blue-500/30 font-medium ring-1 ring-blue-500/10'
+                  : 'text-slate-400 hover:text-slate-50 hover:bg-slate-800 border border-transparent font-medium hover:shadow-sm hover:shadow-slate-700/20'
                   }`}
               >
-                <Icon size={16} strokeWidth={isActive ? 2 : 1.5} className={isActive ? 'text-slate-50' : 'text-slate-500'} />
+                <Icon size={16} strokeWidth={isActive ? 2 : 1.5} className={isActive ? 'text-slate-50 drop-shadow-[0_0_6px_rgba(59,130,246,0.5)]' : 'text-slate-500'} />
                 <span className="text-[13px]">{page.name}</span>
               </button>
             );
