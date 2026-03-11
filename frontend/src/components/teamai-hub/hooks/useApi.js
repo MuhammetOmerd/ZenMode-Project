@@ -3,10 +3,10 @@ import { useState, useEffect } from 'react';
 /**
  * Hook for fetching data from a single API endpoint
  */
-export function useApi<T>(fetcher: () => Promise<T>) {
-    const [data, setData] = useState<T | null>(null);
+export function useApi(fetcher) {
+    const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -19,7 +19,7 @@ export function useApi<T>(fetcher: () => Promise<T>) {
                 if (!cancelled) {
                     setData(result);
                 }
-            } catch (err: any) {
+            } catch (err) {
                 if (!cancelled) {
                     setError(err.message || 'Bir hata oluştu');
                 }
@@ -43,7 +43,7 @@ export function useApi<T>(fetcher: () => Promise<T>) {
             setError(null);
             const result = await fetcher();
             setData(result);
-        } catch (err: any) {
+        } catch (err) {
             setError(err.message || 'Bir hata oluştu');
         } finally {
             setLoading(false);
@@ -56,16 +56,14 @@ export function useApi<T>(fetcher: () => Promise<T>) {
 /**
  * Hook for fetching data from multiple API endpoints in parallel
  */
-export function useMultiApi<T extends Record<string, () => Promise<any>>>(fetchers: T) {
-    type DataType = { [K in keyof T]: Awaited<ReturnType<T[K]>> | null };
-
-    const keys = Object.keys(fetchers) as (keyof T)[];
-    const initialData = {} as DataType;
+export function useMultiApi(fetchers) {
+    const keys = Object.keys(fetchers);
+    const initialData = {};
     keys.forEach(k => { initialData[k] = null; });
 
-    const [data, setData] = useState<DataType>(initialData);
+    const [data, setData] = useState(initialData);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -80,13 +78,13 @@ export function useMultiApi<T extends Record<string, () => Promise<any>>>(fetche
                 );
 
                 if (!cancelled) {
-                    const newData = {} as DataType;
+                    const newData = {};
                     keys.forEach((k, i) => {
                         newData[k] = results[i];
                     });
                     setData(newData);
                 }
-            } catch (err: any) {
+            } catch (err) {
                 if (!cancelled) {
                     setError(err.message || 'Bir hata oluştu');
                 }
@@ -111,12 +109,12 @@ export function useMultiApi<T extends Record<string, () => Promise<any>>>(fetche
             const results = await Promise.all(
                 keys.map(k => fetchers[k]())
             );
-            const newData = {} as DataType;
+            const newData = {};
             keys.forEach((k, i) => {
                 newData[k] = results[i];
             });
             setData(newData);
-        } catch (err: any) {
+        } catch (err) {
             setError(err.message || 'Bir hata oluştu');
         } finally {
             setLoading(false);

@@ -4,17 +4,9 @@ import {
     Info, Shield, MessageSquare, TrendingUp,
     Award, Settings, ChevronRight
 } from 'lucide-react';
-import { notificationsApi, Notification } from '../lib/api';
+import { notificationsApi } from '../lib/api';
 
-type Category = 'all' | 'info' | 'warning' | 'error' | 'success' | 'alert';
-
-interface NotificationPanelProps {
-    isOpen: boolean;
-    onClose: () => void;
-    onCountUpdate: () => void;
-}
-
-const categoryConfig: { id: Category; label: string; icon: React.ElementType }[] = [
+const categoryConfig = [
     { id: 'all', label: 'Tüm Bildirimler', icon: Bell },
     { id: 'info', label: 'Bilgilendirme', icon: Info },
     { id: 'warning', label: 'Uyarılar', icon: AlertTriangle },
@@ -23,7 +15,7 @@ const categoryConfig: { id: Category; label: string; icon: React.ElementType }[]
     { id: 'alert', label: 'Hatırlatmalar', icon: Clock },
 ];
 
-function getNotificationIcon(type: string) {
+function getNotificationIcon(type) {
     switch (type) {
         case 'warning': return <AlertTriangle size={16} className="text-amber-400" />;
         case 'error': return <Shield size={16} className="text-red-400" />;
@@ -33,7 +25,7 @@ function getNotificationIcon(type: string) {
     }
 }
 
-function getIconBgColor(type: string) {
+function getIconBgColor(type) {
     switch (type) {
         case 'warning': return 'bg-amber-400/10';
         case 'error': return 'bg-red-400/10';
@@ -43,7 +35,7 @@ function getIconBgColor(type: string) {
     }
 }
 
-function timeAgo(dateStr: string): string {
+function timeAgo(dateStr) {
     const now = new Date();
     const date = new Date(dateStr);
     const diffMs = now.getTime() - date.getTime();
@@ -58,8 +50,8 @@ function timeAgo(dateStr: string): string {
     return `${diffDays} gün önce`;
 }
 
-function groupByDate(notifications: Notification[]): Record<string, Notification[]> {
-    const groups: Record<string, Notification[]> = {};
+function groupByDate(notifications) {
+    const groups = {};
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const yesterday = new Date(today);
@@ -77,18 +69,18 @@ function groupByDate(notifications: Notification[]): Record<string, Notification
     });
 
     // Ensure ordering: Bugün → Dün → Daha Eski
-    const ordered: Record<string, Notification[]> = {};
+    const ordered = {};
     if (groups['Bugün']) ordered['Bugün'] = groups['Bugün'];
     if (groups['Dün']) ordered['Dün'] = groups['Dün'];
     if (groups['Daha Eski']) ordered['Daha Eski'] = groups['Daha Eski'];
     return ordered;
 }
 
-export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: NotificationPanelProps) {
-    const [notifications, setNotifications] = useState<Notification[]>([]);
-    const [selectedCategory, setSelectedCategory] = useState<Category>('all');
+export default function NotificationPanel({ isOpen, onClose, onCountUpdate }) {
+    const [notifications, setNotifications] = useState([]);
+    const [selectedCategory, setSelectedCategory] = useState('all');
     const [loading, setLoading] = useState(false);
-    const panelRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef(null);
 
     useEffect(() => {
         if (isOpen) {
@@ -103,8 +95,8 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: No
     // Close on click outside
     useEffect(() => {
         if (!isOpen) return;
-        function handleClick(e: MouseEvent) {
-            if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        function handleClick(e) {
+            if (panelRef.current && !panelRef.current.contains(e.target)) {
                 onClose();
             }
         }
@@ -121,14 +113,14 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: No
     // Close on Escape
     useEffect(() => {
         if (!isOpen) return;
-        function handleKey(e: KeyboardEvent) {
+        function handleKey(e) {
             if (e.key === 'Escape') onClose();
         }
         document.addEventListener('keydown', handleKey);
         return () => document.removeEventListener('keydown', handleKey);
     }, [isOpen, onClose]);
 
-    const handleMarkAsRead = async (id: number) => {
+    const handleMarkAsRead = async (id) => {
         try {
             await notificationsApi.markAsRead(id);
             setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, is_read: 1 } : n));
@@ -152,7 +144,7 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: No
 
     const unreadTotal = notifications.filter((n) => !n.is_read).length;
 
-    const getCategoryCount = (cat: Category) => {
+    const getCategoryCount = (cat) => {
         if (cat === 'all') return notifications.filter(n => !n.is_read).length;
         return notifications.filter((n) => n.type === cat && !n.is_read).length;
     };
@@ -185,14 +177,14 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: No
                                     key={cat.id}
                                     onClick={() => setSelectedCategory(cat.id)}
                                     className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 ${active
-                                            ? 'bg-blue-600 text-white'
-                                            : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+                                        ? 'bg-blue-600 text-white'
+                                        : 'text-gray-400 hover:text-gray-200 hover:bg-slate-700/5'
                                         }`}
                                 >
                                     <Icon size={15} strokeWidth={1.5} />
                                     <span className="flex-1 text-left truncate">{cat.label}</span>
                                     {count > 0 && (
-                                        <span className={`min-w-[20px] h-5 flex items-center justify-center rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-red-500/20 text-red-400'
+                                        <span className={`min-w-[20px] h-5 flex items-center justify-center rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-red-500/100/20 text-red-400'
                                             }`}>
                                             {count}
                                         </span>
@@ -203,7 +195,7 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: No
                     </nav>
 
                     <div className="p-3 border-t border-white/5">
-                        <button className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] text-gray-500 hover:text-gray-300 hover:bg-white/5 transition-colors">
+                        <button className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] text-gray-500 hover:text-gray-300 hover:bg-slate-700/5 transition-colors">
                             <Settings size={15} strokeWidth={1.5} />
                             <span>Bildirim Ayarları</span>
                         </button>
@@ -227,7 +219,7 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: No
                             )}
                             <button
                                 onClick={onClose}
-                                className="text-gray-500 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/5"
+                                className="text-gray-500 hover:text-white transition-colors p-1 rounded-lg hover:bg-slate-700/5"
                             >
                                 <X size={18} />
                             </button>
@@ -259,8 +251,8 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: No
                                                 key={notification.id}
                                                 onClick={() => !notification.is_read && handleMarkAsRead(notification.id)}
                                                 className={`w-full text-left group rounded-xl p-4 transition-all duration-200 border ${notification.is_read
-                                                        ? 'bg-white/[0.02] border-white/5 hover:bg-white/[0.04]'
-                                                        : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.06]'
+                                                    ? 'bg-white/[0.02] border-white/5 hover:bg-slate-700/[0.04]'
+                                                    : 'bg-white/[0.04] border-white/10 hover:bg-slate-700/[0.06]'
                                                     }`}
                                             >
                                                 <div className="flex items-start gap-3">
@@ -275,7 +267,7 @@ export default function NotificationPanel({ isOpen, onClose, onCountUpdate }: No
                                                             <div className="flex items-center gap-2 shrink-0">
                                                                 <span className="text-[11px] text-gray-600">{timeAgo(notification.created_at)}</span>
                                                                 {!notification.is_read && (
-                                                                    <span className="w-2 h-2 bg-blue-500 rounded-full shrink-0" />
+                                                                    <span className="w-2 h-2 bg-blue-500/100 rounded-full shrink-0" />
                                                                 )}
                                                             </div>
                                                         </div>

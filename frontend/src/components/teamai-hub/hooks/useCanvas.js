@@ -1,24 +1,17 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 
-interface CanvasState {
-    zoom: number;
-    panX: number;
-    panY: number;
-}
-
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.1;
 
 export function useCanvas() {
-    const [state, setState] = useState<CanvasState>({ zoom: 1, panX: 0, panY: 0 });
-    const containerRef = useRef<HTMLDivElement>(null);
+    const [state, setState] = useState({ zoom: 1, panX: 0, panY: 0 });
+    const containerRef = useRef(null);
     const isPanningRef = useRef(false);
     const lastPosRef = useRef({ x: 0, y: 0 });
-    const panButtonRef = useRef<number | null>(null);
+    const panButtonRef = useRef(null);
 
-    // Ctrl + Scroll → Zoom
-    const handleWheel = useCallback((e: WheelEvent) => {
+    const handleWheel = useCallback((e) => {
         if (!e.ctrlKey && !e.metaKey) return;
         e.preventDefault();
         e.stopPropagation();
@@ -34,59 +27,46 @@ export function useCanvas() {
             const direction = e.deltaY < 0 ? 1 : -1;
             const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev.zoom + direction * ZOOM_STEP));
             const ratio = newZoom / prev.zoom;
-
-            // Zoom toward mouse position
             const newPanX = mouseX - (mouseX - prev.panX) * ratio;
             const newPanY = mouseY - (mouseY - prev.panY) * ratio;
-
             return { zoom: newZoom, panX: newPanX, panY: newPanY };
         });
     }, []);
 
-    // Middle mouse or Space+Left → Pan start
-    const handlePointerDown = useCallback((e: React.PointerEvent) => {
-        // Middle mouse button (1)
+    const handlePointerDown = useCallback((e) => {
         if (e.button === 1) {
             e.preventDefault();
             isPanningRef.current = true;
             panButtonRef.current = 1;
             lastPosRef.current = { x: e.clientX, y: e.clientY };
-            (e.target as HTMLElement).setPointerCapture(e.pointerId);
+            e.target.setPointerCapture(e.pointerId);
             return;
         }
-        // Left click on canvas background for panning (not on a node)
-        if (e.button === 0 && (e.target as HTMLElement).dataset.canvasBg === 'true') {
+        if (e.button === 0 && e.target.dataset.canvasBg === 'true') {
             e.preventDefault();
             isPanningRef.current = true;
             panButtonRef.current = 0;
             lastPosRef.current = { x: e.clientX, y: e.clientY };
-            (e.target as HTMLElement).setPointerCapture(e.pointerId);
+            e.target.setPointerCapture(e.pointerId);
         }
     }, []);
 
-    const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    const handlePointerMove = useCallback((e) => {
         if (!isPanningRef.current) return;
         e.preventDefault();
-
         const dx = e.clientX - lastPosRef.current.x;
         const dy = e.clientY - lastPosRef.current.y;
         lastPosRef.current = { x: e.clientX, y: e.clientY };
-
-        setState(prev => ({
-            ...prev,
-            panX: prev.panX + dx,
-            panY: prev.panY + dy,
-        }));
+        setState(prev => ({ ...prev, panX: prev.panX + dx, panY: prev.panY + dy }));
     }, []);
 
-    const handlePointerUp = useCallback((e: React.PointerEvent) => {
+    const handlePointerUp = useCallback((e) => {
         if (isPanningRef.current && (e.button === panButtonRef.current || e.button === -1)) {
             isPanningRef.current = false;
             panButtonRef.current = null;
         }
     }, []);
 
-    // Attach non-passive wheel listener
     useEffect(() => {
         const el = containerRef.current;
         if (!el) return;
