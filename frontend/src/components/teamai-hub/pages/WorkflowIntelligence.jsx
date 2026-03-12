@@ -1,33 +1,33 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3 } from 'lucide-react';
 import { useMultiApi } from '../hooks/useApi';
-import { workflowApi, dashboardApi, tasksApi, type WorkflowNode, type WorkflowDependency } from '../lib/api';
+import { workflowApi, dashboardApi, tasksApi } from '../lib/api';
 import { useCanvas } from '../hooks/useCanvas';
-
-type TabId = 'dependency-map' | 'gantt' | 'bottleneck-list' | 'ai-insights';
+import { useToast } from '../components/Toast';
 
 export default function WorkflowIntelligence() {
-  const [selectedNode, setSelectedNode] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>('dependency-map');
+  const { showToast } = useToast();
+  const [selectedNode, setSelectedNode] = useState(null);
+  const [activeTab, setActiveTab] = useState('dependency-map');
   const [simulationRunning, setSimulationRunning] = useState(false);
-  const [simulationResult, setSimulationResult] = useState<string | null>(null);
+  const [simulationResult, setSimulationResult] = useState(null);
   const canvas = useCanvas();
 
   // Interactive states
-  const [localNodes, setLocalNodes] = useState<WorkflowNode[]>([]);
-  const [localDeps, setLocalDeps] = useState<WorkflowDependency[]>([]);
-  const [dragNodeId, setDragNodeId] = useState<string | null>(null);
+  const [localNodes, setLocalNodes] = useState([]);
+  const [localDeps, setLocalDeps] = useState([]);
+  const [dragNodeId, setDragNodeId] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [editingNodeId, setEditingNodeId] = useState(null);
   const [editForm, setEditForm] = useState({ name: '', team: '', progress: 0, status: '', note: '' });
   const [arrowMode, setArrowMode] = useState(false);
-  const [arrowSource, setArrowSource] = useState<string | null>(null);
+  const [arrowSource, setArrowSource] = useState(null);
   const [arrowMouse, setArrowMouse] = useState({ x: 0, y: 0 });
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; nodeId?: string; depId?: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState(null);
   const [showNewNodeDialog, setShowNewNodeDialog] = useState(false);
   const [newNodePos, setNewNodePos] = useState({ x: 200, y: 200 });
   const [newNodeForm, setNewNodeForm] = useState({ name: '', team: '', phase: 1 });
-  const transformRef = useRef<HTMLDivElement>(null);
+  const transformRef = useRef(null);
 
   const { data, loading, error } = useMultiApi({
     nodes: workflowApi.getNodes,
@@ -58,7 +58,7 @@ export default function WorkflowIntelligence() {
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center">
-        <Loader2 className="animate-spin text-zinc-400" size={32} />
+        <Loader2 className="animate-spin text-slate-500" size={32} />
       </div>
     );
   }
@@ -68,15 +68,15 @@ export default function WorkflowIntelligence() {
       <div className="h-full flex items-center justify-center">
         <div className="text-center">
           <AlertTriangle size={32} className="text-red-400 mx-auto mb-2" />
-          <p className="text-zinc-500 text-sm">Veriler yüklenirken hata oluştu</p>
-          <p className="text-zinc-400 text-xs mt-1">{error}</p>
+          <p className="text-slate-400 text-sm">Veriler yüklenirken hata oluştu</p>
+          <p className="text-slate-500 text-xs mt-1">{error}</p>
         </div>
       </div>
     );
   }
 
   // Helper: compute SVG path between two nodes
-  const computePath = (from: WorkflowNode, to: WorkflowNode) => {
+  const computePath = (from, to) => {
     const fx = from.position_x + 100, fy = from.position_y + 50;
     const tx = to.position_x + 100, ty = to.position_y + 50;
     const cx = (fx + tx) / 2;
@@ -84,7 +84,7 @@ export default function WorkflowIntelligence() {
   };
 
   // Drag handlers
-  const handleNodePointerDown = (e: React.PointerEvent, nodeId: string) => {
+  const handleNodePointerDown = (e, nodeId) => {
     if (arrowMode) { handleArrowClick(nodeId); return; }
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -96,10 +96,10 @@ export default function WorkflowIntelligence() {
     const my = (e.clientY - rect.top) / canvas.zoom;
     setDragOffset({ x: mx - node.position_x, y: my - node.position_y });
     setDragNodeId(nodeId);
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    (e.target).setPointerCapture(e.pointerId);
   };
 
-  const handleCanvasPointerMove = (e: React.PointerEvent) => {
+  const handleCanvasPointerMove = (e) => {
     if (arrowMode && arrowSource) {
       const rect = transformRef.current?.getBoundingClientRect();
       if (rect) setArrowMouse({ x: (e.clientX - rect.left) / canvas.zoom, y: (e.clientY - rect.top) / canvas.zoom });
@@ -123,7 +123,7 @@ export default function WorkflowIntelligence() {
   };
 
   // Arrow drawing
-  const handleArrowClick = async (nodeId: string) => {
+  const handleArrowClick = async (nodeId) => {
     if (!arrowSource) { setArrowSource(nodeId); return; }
     if (arrowSource === nodeId) { setArrowSource(null); return; }
     try {
@@ -133,23 +133,31 @@ export default function WorkflowIntelligence() {
         const pathData = computePath(from, to);
         const dep = await workflowApi.createDependency({ from_node_id: arrowSource, to_node_id: nodeId, stroke_color: '#3b82f6', path_data: pathData });
         setLocalDeps(prev => [...prev, dep]);
+        showToast('Bağımlılık başarıyla eklendi.', 'success');
       }
-    } catch (err) { console.error('Bağımlılık oluşturulamadı:', err); }
+    } catch (err) {
+      console.error('Bağımlılık oluşturulamadı:', err);
+      showToast('Bağımlılık eklenirken hata oluştu.', 'error');
+    }
     setArrowSource(null);
   };
 
   // Inline editing
-  const startEditing = (node: WorkflowNode) => {
+  const startEditing = (node) => {
     setEditingNodeId(node.id);
-    setEditForm({ name: node.name, team: node.team || '', progress: node.progress, status: node.status, note: (node as any).note || '' });
+    setEditForm({ name: node.name, team: node.team || '', progress: node.progress, status: node.status, note: (node).note || '' });
   };
 
   const saveEditing = async () => {
     if (!editingNodeId) return;
     try {
-      const updated = await workflowApi.updateNode(editingNodeId, editForm as any);
+      const updated = await workflowApi.updateNode(editingNodeId, editForm);
       setLocalNodes(prev => prev.map(n => n.id === editingNodeId ? { ...n, ...updated } : n));
-    } catch (err) { console.error(err); }
+      showToast('Değişiklikler kaydedildi.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Kaydedilirken hata oluştu.', 'error');
+    }
     setEditingNodeId(null);
   };
 
@@ -159,43 +167,55 @@ export default function WorkflowIntelligence() {
     try {
       const node = await workflowApi.createNode({ id, name: newNodeForm.name || 'Yeni Node', phase: newNodeForm.phase, phase_label: `Faz ${newNodeForm.phase}`, team: newNodeForm.team || 'Atanmamış', position_x: Math.round(newNodePos.x), position_y: Math.round(newNodePos.y), status: 'pending', progress: 0 });
       setLocalNodes(prev => [...prev, node]);
-    } catch (err) { console.error(err); }
+      showToast('Kutup (Node) başarıyla oluşturuldu.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Kutup oluşturulamadı.', 'error');
+    }
     setShowNewNodeDialog(false);
     setNewNodeForm({ name: '', team: '', phase: 1 });
   };
 
   // Delete node or dependency
-  const deleteNode = async (nodeId: string) => {
+  const deleteNode = async (nodeId) => {
     try {
       await workflowApi.deleteNode(nodeId);
       setLocalNodes(prev => prev.filter(n => n.id !== nodeId));
       setLocalDeps(prev => prev.filter(d => d.from_node_id !== nodeId && d.to_node_id !== nodeId));
-    } catch (err) { console.error(err); }
+      showToast('Kutup başarıyla silindi.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Silinirken hata oluştu.', 'error');
+    }
     setContextMenu(null);
   };
 
-  const deleteDep = async (depId: number) => {
+  const deleteDep = async (depId) => {
     try {
       await workflowApi.deleteDependency(depId);
       setLocalDeps(prev => prev.filter(d => d.id !== depId));
-    } catch (err) { console.error(err); }
+      showToast('Bağımlılık silindi.', 'info');
+    } catch (err) {
+      console.error(err);
+      showToast('Silinirken hata oluştu.', 'error');
+    }
     setContextMenu(null);
   };
 
   // Context menu
-  const handleNodeContextMenu = (e: React.MouseEvent, nodeId: string) => {
+  const handleNodeContextMenu = (e, nodeId) => {
     e.preventDefault(); e.stopPropagation();
     setContextMenu({ x: e.clientX, y: e.clientY, nodeId });
   };
 
-  const handleDepClick = (e: React.MouseEvent, depId: number) => {
+  const handleDepClick = (e, depId) => {
     e.preventDefault(); e.stopPropagation();
     setContextMenu({ x: e.clientX, y: e.clientY, depId });
   };
 
   // Double-click on canvas to add new node
-  const handleCanvasDblClick = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).dataset.canvasBg !== 'true') return;
+  const handleCanvasDblClick = (e) => {
+    if ((e.target).dataset.canvasBg !== 'true') return;
     const rect = transformRef.current?.getBoundingClientRect();
     if (!rect) return;
     const x = (e.clientX - rect.left) / canvas.zoom;
@@ -204,34 +224,34 @@ export default function WorkflowIntelligence() {
     setShowNewNodeDialog(true);
   };
 
-  const getNodeBorderColor = (status: string) => {
+  const getNodeBorderColor = (status) => {
     switch (status) {
       case 'completed': return 'border-emerald-500';
       case 'in-progress': return 'border-blue-500';
       case 'blocked': return 'border-red-500';
-      default: return 'border-zinc-200';
+      default: return 'border-slate-700';
     }
   };
 
-  const getNodeBarColor = (status: string) => {
+  const getNodeBarColor = (status) => {
     switch (status) {
-      case 'completed': return 'bg-emerald-500';
-      case 'in-progress': return 'bg-blue-500';
-      case 'blocked': return 'bg-red-500';
-      default: return 'bg-zinc-300';
+      case 'completed': return 'bg-emerald-500/100';
+      case 'in-progress': return 'bg-blue-500/100';
+      case 'blocked': return 'bg-red-500/100';
+      default: return 'bg-slate-600';
     }
   };
 
-  const getPhaseTextColor = (status: string) => {
+  const getPhaseTextColor = (status) => {
     switch (status) {
       case 'completed': return 'text-emerald-600';
       case 'in-progress': return 'text-blue-600';
       case 'blocked': return 'text-red-600';
-      default: return 'text-zinc-400';
+      default: return 'text-slate-500';
     }
   };
 
-  const getStatusLabel = (status: string) => {
+  const getStatusLabel = (status) => {
     switch (status) {
       case 'completed': return 'Tamamlandı';
       case 'in-progress': return 'Devam Ediyor';
@@ -240,12 +260,12 @@ export default function WorkflowIntelligence() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status) => {
     switch (status) {
-      case 'completed': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case 'in-progress': return 'bg-blue-50 text-blue-700 border-blue-200';
-      case 'blocked': return 'bg-red-50 text-red-700 border-red-200';
-      default: return 'bg-zinc-50 text-zinc-600 border-zinc-200';
+      case 'completed': return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+      case 'in-progress': return 'bg-blue-500/10 text-blue-400 border-blue-500/30';
+      case 'blocked': return 'bg-red-500/10 text-red-400 border-red-500/30';
+      default: return 'bg-slate-800 text-slate-400 border-slate-700';
     }
   };
 
@@ -263,7 +283,7 @@ export default function WorkflowIntelligence() {
     }, 2000);
   };
 
-  const TABS: { id: TabId; label: string; badge?: string }[] = [
+  const TABS = [
     { id: 'dependency-map', label: 'Bağımlılık Haritası' },
     { id: 'gantt', label: 'Gantt Görünümü' },
     { id: 'bottleneck-list', label: 'Darboğaz Listesi' },
@@ -277,7 +297,7 @@ export default function WorkflowIntelligence() {
   const renderDependencyMap = () => (
     <div
       ref={canvas.containerRef}
-      className="flex-1 relative bg-[#FBFBFD] overflow-hidden select-none"
+      className="flex-1 relative bg-[#0a0f1e] overflow-hidden select-none"
       style={{ cursor: arrowMode ? 'crosshair' : dragNodeId ? 'grabbing' : 'grab' }}
       {...canvas.handlers}
       onPointerMove={(e) => { canvas.handlers.onPointerMove(e); handleCanvasPointerMove(e); }}
@@ -288,9 +308,9 @@ export default function WorkflowIntelligence() {
     >
       {/* Background Grid */}
       <div
-        className="absolute opacity-[0.03] pointer-events-none"
+        className="absolute opacity-[0.06] pointer-events-none"
         style={{
-          backgroundImage: 'radial-gradient(#000 1px, transparent 1px)',
+          backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)',
           backgroundSize: `${24 * canvas.zoom}px ${24 * canvas.zoom}px`,
           backgroundPosition: `${canvas.panX}px ${canvas.panY}px`,
           inset: 0,
@@ -301,25 +321,25 @@ export default function WorkflowIntelligence() {
       <div data-canvas-bg="true" className="absolute inset-0" style={{ zIndex: 0 }} />
 
       {/* Toolbar */}
-      <div className="absolute top-4 left-4 flex items-center gap-1 z-20 bg-white border border-zinc-200/80 rounded-xl shadow-lg p-1">
+      <div className="absolute top-4 left-4 flex items-center gap-1 z-20 bg-[#111827] border border-slate-700/50 rounded-xl shadow-lg p-1">
         <button
           onClick={() => { setArrowMode(false); setArrowSource(null); }}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${!arrowMode ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${!arrowMode ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800'}`}
           title="Seç & Taşı"
         >
           <MousePointer size={14} />
         </button>
         <button
           onClick={() => setArrowMode(!arrowMode)}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${arrowMode ? 'bg-blue-600 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${arrowMode ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800'}`}
           title="Ok Çiz"
         >
           <Link2 size={14} />
         </button>
-        <div className="w-px h-5 bg-zinc-200 mx-0.5" />
+        <div className="w-px h-5 bg-slate-700 mx-0.5" />
         <button
           onClick={() => { setNewNodePos({ x: 400, y: 300 }); setShowNewNodeDialog(true); }}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 transition-colors"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-800 transition-colors"
           title="Yeni Node Ekle"
         >
           <Plus size={14} />
@@ -397,7 +417,7 @@ export default function WorkflowIntelligence() {
               onPointerDown={(e) => handleNodePointerDown(e, node.id)}
               onDoubleClick={(e) => { e.stopPropagation(); startEditing(node); }}
               onContextMenu={(e) => handleNodeContextMenu(e, node.id)}
-              className={`absolute w-[200px] bg-white border-2 ${getNodeBorderColor(node.status)} p-4 rounded-xl shadow-sm pointer-events-auto
+              className={`absolute w-[200px] bg-[#111827] border-2 ${getNodeBorderColor(node.status)} p-4 rounded-xl shadow-sm pointer-events-auto
                 ${isBlocked ? 'ring-4 ring-red-500/10' : ''}
                 ${isInProgress ? 'ring-4 ring-blue-500/10' : ''}
                 ${isPending ? 'opacity-70' : ''}
@@ -409,27 +429,27 @@ export default function WorkflowIntelligence() {
             >
               {/* Drag handle indicator */}
               <div className="absolute -top-1 left-1/2 -translate-x-1/2 opacity-0 hover:opacity-50 transition-opacity">
-                <GripVertical size={12} className="text-zinc-400" />
+                <GripVertical size={12} className="text-slate-500" />
               </div>
 
               {isEditing ? (
                 /* Inline Edit Form */
                 <div className="space-y-2" onClick={e => e.stopPropagation()}>
-                  <input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[13px] font-semibold text-zinc-900 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="İsim" />
-                  <input value={editForm.team} onChange={e => setEditForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[11px] text-zinc-600 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
+                  <input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[13px] font-semibold text-slate-50 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="İsim" />
+                  <input value={editForm.team} onChange={e => setEditForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[11px] text-slate-400 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
                   <div className="flex gap-1">
-                    <input type="number" min={0} max={100} value={editForm.progress} onChange={e => setEditForm(p => ({ ...p, progress: +e.target.value }))} className="w-16 text-[11px] border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                    <select value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} className="flex-1 text-[11px] border border-zinc-200 rounded-lg px-1 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input type="number" min={0} max={100} value={editForm.progress} onChange={e => setEditForm(p => ({ ...p, progress: +e.target.value }))} className="w-16 text-[11px] border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <select value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} className="flex-1 text-[11px] border border-slate-700 rounded-lg px-1 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
                       <option value="pending">Bekliyor</option>
                       <option value="in-progress">Devam Ediyor</option>
                       <option value="completed">Tamamlandı</option>
                       <option value="blocked">Engellendi</option>
                     </select>
                   </div>
-                  <textarea value={editForm.note} onChange={e => setEditForm(p => ({ ...p, note: e.target.value }))} className="w-full text-[11px] text-zinc-600 border border-zinc-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" rows={2} placeholder="Not ekle..." />
+                  <textarea value={editForm.note} onChange={e => setEditForm(p => ({ ...p, note: e.target.value }))} className="w-full text-[11px] text-slate-400 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" rows={2} placeholder="Not ekle..." />
                   <div className="flex gap-1">
                     <button onClick={saveEditing} className="flex-1 py-1 bg-blue-600 text-white text-[10px] font-semibold rounded-lg hover:bg-blue-700 flex items-center justify-center gap-1"><Save size={10} /> Kaydet</button>
-                    <button onClick={() => setEditingNodeId(null)} className="px-2 py-1 bg-zinc-100 text-zinc-600 text-[10px] font-semibold rounded-lg hover:bg-zinc-200"><X size={10} /></button>
+                    <button onClick={() => setEditingNodeId(null)} className="px-2 py-1 bg-slate-800 text-slate-400 text-[10px] font-semibold rounded-lg hover:bg-slate-700"><X size={10} /></button>
                   </div>
                 </div>
               ) : (
@@ -437,16 +457,16 @@ export default function WorkflowIntelligence() {
                 <>
                   <div className="flex justify-between items-start mb-2">
                     <span className={`text-[10px] font-bold ${getPhaseTextColor(node.status)} uppercase tracking-wider`}>{node.phase_label}</span>
-                    <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-zinc-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-zinc-400" /></button>
+                    <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-slate-800 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-slate-500" /></button>
                   </div>
-                  <h4 className="text-[14px] font-semibold text-zinc-900 mb-1">{node.name}</h4>
-                  <p className="text-[11px] text-zinc-500 mb-3">{node.team} &bull; {node.progress}%</p>
-                  <div className="h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
+                  <h4 className="text-[14px] font-semibold text-slate-50 mb-1">{node.name}</h4>
+                  <p className="text-[11px] text-slate-400 mb-3">{node.team} &bull; {node.progress}%</p>
+                  <div className="h-1.5 w-full bg-[#0a0f1e] border border-slate-700/50 rounded-full overflow-hidden">
                     <div className={`h-full ${getNodeBarColor(node.status)} rounded-full transition-all`} style={{ width: `${node.progress}%` }} />
                   </div>
-                  {(node as any).note && (
-                    <div className="mt-2 p-1.5 bg-amber-50 border border-amber-100 rounded-md">
-                      <p className="text-[10px] text-amber-700 leading-snug flex items-start gap-1"><StickyNote size={10} className="shrink-0 mt-0.5" /> {(node as any).note}</p>
+                  {(node).note && (
+                    <div className="mt-2 p-1.5 bg-amber-500/10 border border-amber-500/20 rounded-md">
+                      <p className="text-[10px] text-amber-400 leading-snug flex items-start gap-1"><StickyNote size={10} className="shrink-0 mt-0.5" /> {(node).note}</p>
                     </div>
                   )}
                   {isBlocked && (
@@ -463,15 +483,15 @@ export default function WorkflowIntelligence() {
 
       {/* Context Menu */}
       {contextMenu && (
-        <div className="fixed z-50 bg-white border border-zinc-200 rounded-xl shadow-2xl py-1 min-w-[160px]" style={{ left: contextMenu.x, top: contextMenu.y }}>
+        <div className="fixed z-50 bg-[#0d1321] border border-slate-700 rounded-xl shadow-2xl py-1 min-w-[160px]" style={{ left: contextMenu.x, top: contextMenu.y }}>
           {contextMenu.nodeId && (
             <>
-              <button onClick={() => { const n = localNodes.find(nd => nd.id === contextMenu.nodeId); if (n) startEditing(n); setContextMenu(null); }} className="w-full px-3 py-2 text-left text-[12px] font-medium text-zinc-700 hover:bg-zinc-50 flex items-center gap-2"><Edit3 size={12} /> Düzenle</button>
-              <button onClick={() => deleteNode(contextMenu.nodeId!)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-50 flex items-center gap-2"><Trash2 size={12} /> Sil</button>
+              <button onClick={() => { const n = localNodes.find(nd => nd.id === contextMenu.nodeId); if (n) startEditing(n); setContextMenu(null); }} className="w-full px-3 py-2 text-left text-[12px] font-medium text-slate-300 hover:bg-slate-800 flex items-center gap-2"><Edit3 size={12} /> Düzenle</button>
+              <button onClick={() => deleteNode(contextMenu.nodeId)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-500/100/10 flex items-center gap-2"><Trash2 size={12} /> Sil</button>
             </>
           )}
           {contextMenu.depId && (
-            <button onClick={() => deleteDep(contextMenu.depId!)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-50 flex items-center gap-2"><Trash2 size={12} /> Bağlantıyı Sil</button>
+            <button onClick={() => deleteDep(contextMenu.depId)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-500/100/10 flex items-center gap-2"><Trash2 size={12} /> Bağlantıyı Sil</button>
           )}
         </div>
       )}
@@ -480,17 +500,17 @@ export default function WorkflowIntelligence() {
       {showNewNodeDialog && (
         <>
           <div className="absolute inset-0 bg-zinc-900/20 z-30" onClick={() => setShowNewNodeDialog(false)} />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 bg-white border border-zinc-200 rounded-2xl shadow-2xl p-5 w-[280px]">
-            <h3 className="text-[14px] font-semibold text-zinc-900 mb-3 flex items-center gap-2"><Plus size={14} className="text-blue-500" /> Yeni Node Oluştur</h3>
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 bg-[#111827] border border-slate-700 rounded-2xl shadow-2xl p-5 w-[280px]">
+            <h3 className="text-[14px] font-semibold text-slate-50 mb-3 flex items-center gap-2"><Plus size={14} className="text-blue-500" /> Yeni Node Oluştur</h3>
             <div className="space-y-2">
-              <input value={newNodeForm.name} onChange={e => setNewNodeForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[12px] border border-zinc-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Node adı" autoFocus />
-              <input value={newNodeForm.team} onChange={e => setNewNodeForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[12px] border border-zinc-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip adı" />
-              <select value={newNodeForm.phase} onChange={e => setNewNodeForm(p => ({ ...p, phase: +e.target.value }))} className="w-full text-[12px] border border-zinc-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <input value={newNodeForm.name} onChange={e => setNewNodeForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[12px] border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Node adı" autoFocus />
+              <input value={newNodeForm.team} onChange={e => setNewNodeForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[12px] border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip adı" />
+              <select value={newNodeForm.phase} onChange={e => setNewNodeForm(p => ({ ...p, phase: +e.target.value }))} className="w-full text-[12px] border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value={1}>Faz 1</option><option value={2}>Faz 2</option><option value={3}>Faz 3</option><option value={4}>Faz 4</option>
               </select>
               <div className="flex gap-2 pt-1">
                 <button onClick={createNode} className="flex-1 py-2 bg-blue-600 text-white text-[12px] font-semibold rounded-lg hover:bg-blue-700">Oluştur</button>
-                <button onClick={() => setShowNewNodeDialog(false)} className="px-4 py-2 bg-zinc-100 text-zinc-600 text-[12px] font-semibold rounded-lg hover:bg-zinc-200">İptal</button>
+                <button onClick={() => setShowNewNodeDialog(false)} className="px-4 py-2 bg-slate-800 text-slate-400 text-[12px] font-semibold rounded-lg hover:bg-slate-700">İptal</button>
               </div>
             </div>
           </div>
@@ -504,53 +524,53 @@ export default function WorkflowIntelligence() {
         return (
           <>
             <div className="absolute inset-0 bg-zinc-900/20 backdrop-blur-[2px] z-30 transition-opacity" onClick={() => setSelectedNode(null)} />
-            <div className="absolute top-0 right-0 bottom-0 w-[400px] bg-white border-l border-zinc-200/80 shadow-2xl z-40 animate-in slide-in-from-right-8 duration-300 flex flex-col">
-              <div className="flex justify-between items-center p-5 border-b border-zinc-100">
+            <div className="absolute top-0 right-0 bottom-0 w-[400px] bg-[#111827] border-l border-slate-700/50 shadow-2xl z-40 animate-in slide-in-from-right-8 duration-300 flex flex-col">
+              <div className="flex justify-between items-center p-5 border-b border-slate-700/50">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="bg-red-50 text-red-600 border border-red-100 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">Kritik Darboğaz</span>
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{node.phase_label}</span>
+                    <span className="bg-red-500/10 text-red-600 border border-red-500/20 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">Kritik Darboğaz</span>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{node.phase_label}</span>
                   </div>
-                  <h3 className="text-lg font-semibold text-zinc-900">{node.name}</h3>
+                  <h3 className="text-lg font-semibold text-slate-50">{node.name}</h3>
                 </div>
-                <button onClick={() => setSelectedNode(null)} className="p-2 text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg transition-colors">
+                <button onClick={() => setSelectedNode(null)} className="p-2 text-slate-500 hover:text-slate-50 hover:bg-slate-800 rounded-lg transition-colors">
                   <X size={18} />
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
                 <div>
-                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-zinc-900 mb-3 uppercase tracking-wider">
+                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-slate-50 mb-3 uppercase tracking-wider">
                     <Users size={14} className="text-blue-500" /> Atanan Ekipler
                   </h4>
                   <div className="flex gap-2 flex-wrap">
-                    <span className="px-2.5 py-1.5 bg-zinc-50 border border-zinc-200/80 rounded-lg text-[12px] font-medium text-zinc-700">{node.team}</span>
+                    <span className="px-2.5 py-1.5 bg-slate-800 border border-slate-700/50 rounded-lg text-[12px] font-medium text-slate-300">{node.team}</span>
                   </div>
                 </div>
                 <div>
-                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-zinc-900 mb-3 uppercase tracking-wider">
+                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-slate-50 mb-3 uppercase tracking-wider">
                     <ListTodo size={14} className="text-amber-500" /> Etkilenen Görevler
                   </h4>
                   <div className="space-y-2">
-                    {allTasks.filter((t: any) => t.priority === 'high' && t.column_id !== 'done').map((task: any) => (
-                      <div key={task.id} className="p-3 bg-white border border-zinc-200/80 rounded-xl shadow-sm">
-                        <p className="text-[13px] font-medium text-zinc-900 mb-1">{task.title}</p>
+                    {allTasks.filter((t) => t.priority === 'high' && t.column_id !== 'done').map((task) => (
+                      <div key={task.id} className="p-3 bg-[#111827] border border-slate-700/50 rounded-xl shadow-sm">
+                        <p className="text-[13px] font-medium text-slate-50 mb-1">{task.title}</p>
                         <p className="text-[11px] text-red-500 font-medium flex items-center gap-1"><AlertTriangle size={10} /> Yüksek öncelik</p>
                       </div>
                     ))}
                   </div>
                 </div>
                 <div>
-                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-zinc-900 mb-3 uppercase tracking-wider">
+                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-slate-50 mb-3 uppercase tracking-wider">
                     <Lightbulb size={14} className="text-emerald-500" /> YZ Çözüm Önerileri
                   </h4>
                   <div className="space-y-3">
                     {aiSuggestions.map((sug, i) => (
-                      <div key={sug.id} className={`p-4 ${i === 0 ? 'bg-emerald-50/50 border-emerald-100' : 'bg-blue-50/50 border-blue-100'} border rounded-xl`}>
-                        <p className={`text-[12px] ${i === 0 ? 'text-emerald-800' : 'text-blue-800'} leading-relaxed mb-3`}>
-                          <strong className={`font-semibold ${i === 0 ? 'text-emerald-900' : 'text-blue-900'}`}>{sug.title}:</strong> {sug.description}
+                      <div key={sug.id} className={`p-4 ${i === 0 ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-blue-500/5 border-blue-500/20'} border rounded-xl`}>
+                        <p className={`text-[12px] ${i === 0 ? 'text-emerald-300' : 'text-blue-300'} leading-relaxed mb-3`}>
+                          <strong className={`font-semibold ${i === 0 ? 'text-emerald-400' : 'text-blue-400'}`}>{sug.title}:</strong> {sug.description}
                         </p>
                         {sug.recommendation && (
-                          <button className={`w-full py-2 bg-white border ${i === 0 ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' : 'border-blue-200 text-blue-700 hover:bg-blue-50'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}>
+                          <button className={`w-full py-2 bg-[#111827] border ${i === 0 ? 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/100/10' : 'border-blue-500/30 text-blue-400 hover:bg-blue-500/100/10'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}>
                             {sug.recommendation.startsWith('Tahmini') ? `Uygula (${sug.recommendation})` : sug.recommendation}
                           </button>
                         )}
@@ -565,30 +585,30 @@ export default function WorkflowIntelligence() {
       })()}
 
       {/* Legend */}
-      <div className="absolute bottom-6 right-6 bg-white border border-zinc-200/80 p-4 rounded-xl shadow-lg z-20">
-        <h5 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-3">Harita Lejantı</h5>
+      <div className="absolute bottom-6 right-6 bg-[#111827] border border-slate-700/50 p-4 rounded-xl shadow-lg z-20">
+        <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Harita Lejantı</h5>
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-[12px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Tamamlandı</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Devam Ediyor</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-zinc-700"><span className="w-2.5 h-2.5 rounded-full bg-red-500" /> Engellendi / Kritik Yol</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-zinc-700"><span className="w-4 h-px bg-zinc-400" /> Bağımlılık Bağlantısı</div>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-300"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500/100" /> Tamamlandı</div>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-300"><span className="w-2.5 h-2.5 rounded-full bg-blue-500/100" /> Devam Ediyor</div>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-300"><span className="w-2.5 h-2.5 rounded-full bg-red-500/100" /> Engellendi / Kritik Yol</div>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-300"><span className="w-4 h-px bg-slate-500" /> Bağımlılık Bağlantısı</div>
         </div>
-        <div className="mt-3 pt-3 border-t border-zinc-100">
-          <p className="text-[10px] text-zinc-400 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
+        <div className="mt-3 pt-3 border-t border-slate-700/50">
+          <p className="text-[10px] text-slate-500 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
         </div>
       </div>
 
       {/* Zoom Controls */}
-      <div className="absolute bottom-6 right-[220px] flex items-center gap-1 z-20 bg-white border border-zinc-200/80 rounded-xl shadow-lg p-1">
-        <button onClick={canvas.zoomOut} className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors">
+      <div className="absolute bottom-6 right-[220px] flex items-center gap-1 z-20 bg-[#111827] border border-slate-700/50 rounded-xl shadow-lg p-1">
+        <button onClick={canvas.zoomOut} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-slate-50 transition-colors">
           <ZoomOut size={16} />
         </button>
-        <span className="text-[11px] font-semibold text-zinc-700 w-12 text-center tabular-nums">{canvas.zoomPercent}%</span>
-        <button onClick={canvas.zoomIn} className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors">
+        <span className="text-[11px] font-semibold text-slate-300 w-12 text-center tabular-nums">{canvas.zoomPercent}%</span>
+        <button onClick={canvas.zoomIn} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-slate-50 transition-colors">
           <ZoomIn size={16} />
         </button>
-        <div className="w-px h-5 bg-zinc-200 mx-0.5" />
-        <button onClick={canvas.resetView} className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors" title="Görünümü Sıfırla">
+        <div className="w-px h-5 bg-slate-700 mx-0.5" />
+        <button onClick={canvas.resetView} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-slate-50 transition-colors" title="Görünümü Sıfırla">
           <Maximize size={14} />
         </button>
       </div>
@@ -601,13 +621,13 @@ export default function WorkflowIntelligence() {
     const phaseLabels = Array.from({ length: maxPhase }, (_, i) => `Faz ${i + 1}`);
 
     return (
-      <div className="flex-1 overflow-auto p-6 bg-[#FBFBFD]">
+      <div className="flex-1 overflow-auto p-6 bg-[#0a0f1e]">
         {/* Timeline header */}
         <div className="flex mb-1">
           <div className="w-[220px] shrink-0"></div>
           <div className="flex-1 flex">
             {phaseLabels.map((label, i) => (
-              <div key={i} className="flex-1 text-center text-[10px] font-bold text-zinc-400 uppercase tracking-widest border-b border-zinc-200 pb-2">
+              <div key={i} className="flex-1 text-center text-[10px] font-bold text-slate-500 uppercase tracking-widest border-b border-slate-700 pb-2">
                 {label}
               </div>
             ))}
@@ -617,20 +637,20 @@ export default function WorkflowIntelligence() {
         {/* Gantt rows */}
         <div className="space-y-2 mt-3">
           {sortedNodes.map((node) => (
-            <div key={node.id} className="flex items-center group hover:bg-white/50 rounded-xl p-2 transition-colors">
+            <div key={node.id} className="flex items-center group hover:bg-slate-700/50 rounded-xl p-2 transition-colors">
               {/* Node name */}
               <div className="w-[220px] shrink-0 pr-4">
                 <div className="flex items-center gap-2">
                   <span className={`w-2 h-2 rounded-full ${getNodeBarColor(node.status)}`}></span>
-                  <span className="text-[13px] font-semibold text-zinc-900 truncate">{node.name}</span>
+                  <span className="text-[13px] font-semibold text-slate-50 truncate">{node.name}</span>
                 </div>
-                <p className="text-[11px] text-zinc-500 ml-4">{node.team}</p>
+                <p className="text-[11px] text-slate-400 ml-4">{node.team}</p>
               </div>
 
               {/* Gantt bar area */}
               <div className="flex-1 flex relative h-10">
                 {phaseLabels.map((_, i) => (
-                  <div key={i} className="flex-1 border-l border-zinc-200/50 first:border-l-0"></div>
+                  <div key={i} className="flex-1 border-l border-slate-700/40 first:border-l-0"></div>
                 ))}
                 {/* Bar */}
                 <div
@@ -658,16 +678,16 @@ export default function WorkflowIntelligence() {
 
         {/* Summary */}
         <div className="mt-8 flex gap-4">
-          <div className="bg-white border border-zinc-200/80 rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Toplam İlerleme</p>
-            <p className="text-xl font-bold text-zinc-900">{Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length)}%</p>
+          <div className="bg-[#111827] border border-slate-700/50 rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Toplam İlerleme</p>
+            <p className="text-xl font-bold text-slate-50">{Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length)}%</p>
           </div>
-          <div className="bg-white border border-zinc-200/80 rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Tamamlanan</p>
+          <div className="bg-[#111827] border border-slate-700/50 rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Tamamlanan</p>
             <p className="text-xl font-bold text-emerald-600">{nodes.filter(n => n.status === 'completed').length} / {nodes.length}</p>
           </div>
-          <div className="bg-white border border-zinc-200/80 rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Engellenen</p>
+          <div className="bg-[#111827] border border-slate-700/50 rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Engellenen</p>
             <p className="text-xl font-bold text-red-600">{nodes.filter(n => n.status === 'blocked').length}</p>
           </div>
         </div>
@@ -676,39 +696,39 @@ export default function WorkflowIntelligence() {
   };
 
   const renderBottleneckList = () => (
-    <div className="flex-1 overflow-auto p-6 bg-[#FBFBFD]">
+    <div className="flex-1 overflow-auto p-6 bg-[#0a0f1e]">
       <div className="max-w-3xl mx-auto space-y-4">
         {bottlenecks.length === 0 ? (
           <div className="text-center py-12">
             <CheckCircle2 size={40} className="text-emerald-400 mx-auto mb-3" />
-            <p className="text-zinc-500 text-[14px] font-medium">Aktif darboğaz yok — harika iş!</p>
+            <p className="text-slate-400 text-[14px] font-medium">Aktif darboğaz yok — harika iş!</p>
           </div>
         ) : (
           bottlenecks.map(bn => (
-            <div key={bn.id} className={`bg-white border-2 ${bn.severity === 'critical' ? 'border-red-200' : 'border-amber-200'} rounded-2xl p-6 shadow-sm`}>
+            <div key={bn.id} className={`bg-[#111827] border-2 ${bn.severity === 'critical' ? 'border-red-500/30' : 'border-amber-500/30'} rounded-2xl p-6 shadow-sm`}>
               <div className="flex justify-between items-start mb-3">
                 <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${bn.severity === 'critical' ? 'bg-red-50' : 'bg-amber-50'}`}>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${bn.severity === 'critical' ? 'bg-red-500/10' : 'bg-amber-500/10'}`}>
                     <AlertTriangle size={20} className={bn.severity === 'critical' ? 'text-red-500' : 'text-amber-500'} />
                   </div>
                   <div>
-                    <h3 className="text-[15px] font-semibold text-zinc-900">{bn.name}</h3>
-                    <p className="text-[12px] text-zinc-500">{bn.team} Ekibi</p>
+                    <h3 className="text-[15px] font-semibold text-slate-50">{bn.name}</h3>
+                    <p className="text-[12px] text-slate-400">{bn.team} Ekibi</p>
                   </div>
                 </div>
-                <span className={`${bn.severity === 'critical' ? 'bg-red-50 text-red-600 border-red-100' : 'bg-amber-50 text-amber-600 border-amber-100'} border text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider`}>
+                <span className={`${bn.severity === 'critical' ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'} border text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider`}>
                   {bn.severity === 'critical' ? 'Kritik' : 'Gecikmeli'}
                 </span>
               </div>
 
-              <p className="text-[13px] text-zinc-600 leading-relaxed mb-4">{bn.description}</p>
+              <p className="text-[13px] text-slate-400 leading-relaxed mb-4">{bn.description}</p>
 
               {/* Affected tasks */}
               <div className="mb-4">
-                <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-2">Etkilenen Görevler</p>
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">Etkilenen Görevler</p>
                 <div className="flex gap-2 flex-wrap">
-                  {allTasks.filter((t: any) => t.priority === 'high' && t.column_id !== 'done').slice(0, 3).map((task: any) => (
-                    <span key={task.id} className="px-2.5 py-1 bg-zinc-50 border border-zinc-200 rounded-lg text-[11px] font-medium text-zinc-700">
+                  {allTasks.filter((t) => t.priority === 'high' && t.column_id !== 'done').slice(0, 3).map((task) => (
+                    <span key={task.id} className="px-2.5 py-1 bg-slate-800 border border-slate-700 rounded-lg text-[11px] font-medium text-slate-300">
                       {task.title}
                     </span>
                   ))}
@@ -716,10 +736,10 @@ export default function WorkflowIntelligence() {
               </div>
 
               <div className="flex gap-3">
-                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
+                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-[#111827] border border-slate-700 text-slate-300 hover:bg-slate-800'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
                   {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
                 </button>
-                <button className="px-4 py-2.5 bg-white border border-zinc-200 rounded-xl text-[12px] font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors shadow-sm">
+                <button className="px-4 py-2.5 bg-[#111827] border border-slate-700 rounded-xl text-[12px] font-semibold text-slate-300 hover:bg-slate-800 transition-colors shadow-sm">
                   Detaylar
                 </button>
               </div>
@@ -731,29 +751,29 @@ export default function WorkflowIntelligence() {
   );
 
   const renderAiInsights = () => (
-    <div className="flex-1 overflow-auto p-6 bg-[#FBFBFD]">
+    <div className="flex-1 overflow-auto p-6 bg-[#0a0f1e]">
       <div className="max-w-3xl mx-auto space-y-6">
         {/* AI Insights */}
         <div>
-          <h3 className="flex items-center gap-2 text-[13px] font-semibold text-zinc-900 mb-4">
+          <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-50 mb-4">
             <BrainCircuit size={16} className="text-blue-500" /> Yapay Zeka İçgörüleri
           </h3>
           <div className="space-y-3">
             {aiInsights.length === 0 ? (
               <div className="text-center py-8">
-                <Sparkles size={32} className="text-zinc-300 mx-auto mb-2" />
-                <p className="text-zinc-400 text-[13px]">Henüz YZ içgörüsü yok</p>
+                <Sparkles size={32} className="text-slate-500 mx-auto mb-2" />
+                <p className="text-slate-500 text-[13px]">Henüz YZ içgörüsü yok</p>
               </div>
             ) : (
               aiInsights.map(insight => (
-                <div key={insight.id} className="bg-blue-50/80 border border-blue-100 p-5 rounded-2xl">
+                <div key={insight.id} className="bg-blue-500/10 border border-blue-500/20 p-5 rounded-2xl">
                   <div className="flex items-center gap-2 text-blue-600 mb-2">
                     <BrainCircuit size={14} strokeWidth={2} />
                     <span className="text-[10px] font-bold uppercase tracking-widest">YZ İçgörüsü</span>
                     <span className="text-[10px] text-blue-400 ml-auto">{insight.created_at ? new Date(insight.created_at).toLocaleDateString('tr-TR') : ''}</span>
                   </div>
                   {insight.title && (
-                    <h4 className="text-[14px] font-semibold text-blue-900 mb-1">{insight.title}</h4>
+                    <h4 className="text-[14px] font-semibold text-blue-400 mb-1">{insight.title}</h4>
                   )}
                   <p className="text-[12px] text-blue-700/80 leading-relaxed">{insight.description}</p>
                 </div>
@@ -764,29 +784,29 @@ export default function WorkflowIntelligence() {
 
         {/* AI Suggestions */}
         <div>
-          <h3 className="flex items-center gap-2 text-[13px] font-semibold text-zinc-900 mb-4">
+          <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-50 mb-4">
             <Lightbulb size={16} className="text-emerald-500" /> YZ Çözüm Önerileri
           </h3>
           <div className="space-y-3">
             {aiSuggestions.length === 0 ? (
               <div className="text-center py-8">
-                <Lightbulb size={32} className="text-zinc-300 mx-auto mb-2" />
-                <p className="text-zinc-400 text-[13px]">Henüz öneri yok</p>
+                <Lightbulb size={32} className="text-slate-500 mx-auto mb-2" />
+                <p className="text-slate-500 text-[13px]">Henüz öneri yok</p>
               </div>
             ) : (
               aiSuggestions.map((sug, i) => (
-                <div key={sug.id} className={`p-5 border rounded-2xl ${i % 2 === 0 ? 'bg-emerald-50/50 border-emerald-100' : 'bg-blue-50/50 border-blue-100'}`}>
+                <div key={sug.id} className={`p-5 border rounded-2xl ${i % 2 === 0 ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-blue-500/5 border-blue-500/20'}`}>
                   <div className="flex items-start justify-between mb-2">
-                    <h4 className={`text-[14px] font-semibold ${i % 2 === 0 ? 'text-emerald-900' : 'text-blue-900'}`}>{sug.title}</h4>
+                    <h4 className={`text-[14px] font-semibold ${i % 2 === 0 ? 'text-emerald-400' : 'text-blue-400'}`}>{sug.title}</h4>
                     {sug.impact && (
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${sug.impact.includes('Yüksek') ? 'bg-red-50 text-red-600 border-red-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${sug.impact.includes('Yüksek') ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'}`}>
                         {sug.impact}
                       </span>
                     )}
                   </div>
-                  <p className={`text-[12px] ${i % 2 === 0 ? 'text-emerald-700' : 'text-blue-700'} leading-relaxed mb-3`}>{sug.description}</p>
+                  <p className={`text-[12px] ${i % 2 === 0 ? 'text-emerald-400' : 'text-blue-400'} leading-relaxed mb-3`}>{sug.description}</p>
                   {sug.recommendation && (
-                    <button className={`w-full py-2.5 bg-white border ${i % 2 === 0 ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' : 'border-blue-200 text-blue-700 hover:bg-blue-50'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm flex items-center justify-center gap-2`}>
+                    <button className={`w-full py-2.5 bg-[#111827] border ${i % 2 === 0 ? 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/100/10' : 'border-blue-500/30 text-blue-400 hover:bg-blue-500/100/10'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm flex items-center justify-center gap-2`}>
                       <Zap size={12} /> {sug.recommendation}
                     </button>
                   )}
@@ -804,19 +824,19 @@ export default function WorkflowIntelligence() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 mb-5 shrink-0">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 mb-1">Gelişmiş İş Akışı ve Bağımlılık Zekası</h1>
-          <p className="text-zinc-500 text-[13px]">Departmanlar arası gerçek zamanlı darboğaz analizi ve YZ destekli risk azaltımı</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-50 mb-1">Gelişmiş İş Akışı ve Bağımlılık Zekası</h1>
+          <p className="text-slate-400 text-[13px]">Departmanlar arası gerçek zamanlı darboğaz analizi ve YZ destekli risk azaltımı</p>
         </div>
         <div className="flex gap-4 items-center">
           <div className="text-right">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-0.5">Global Sağlık Skoru</p>
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Global Sağlık Skoru</p>
             <div className="flex items-baseline gap-1.5 justify-end">
-              <span className="text-2xl font-bold text-zinc-900">{data.summary?.global?.healthScore ?? '—'}</span>
+              <span className="text-2xl font-bold text-slate-50">{data.summary?.global?.healthScore ?? '—'}</span>
               <span className="text-[11px] font-medium text-emerald-500 flex items-center gap-0.5"><ArrowRight size={10} className="-rotate-45" /> {data.summary?.global?.healthTrend ?? '—'}</span>
             </div>
           </div>
-          <div className="h-10 w-px bg-zinc-200/80 mx-2"></div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-white border border-zinc-200/80 rounded-lg text-[13px] font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-all shadow-sm">
+          <div className="h-10 w-px bg-slate-700/80 mx-2"></div>
+          <button className="flex items-center gap-2 px-4 py-2 bg-[#111827] border border-slate-700/50 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-slate-800 hover:text-slate-50 transition-all shadow-sm">
             <Download size={14} strokeWidth={2} /> Raporu Dışa Aktar
           </button>
         </div>
@@ -828,36 +848,36 @@ export default function WorkflowIntelligence() {
         {/* Left Sidebar */}
         <div className="w-80 flex flex-col gap-6 shrink-0 overflow-y-auto pr-2 custom-scrollbar">
           <div>
-            <h2 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
+            <h2 className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
 
             {mainInsight && (
-              <div className="bg-blue-50/80 border border-blue-100 p-4 rounded-2xl mb-6">
+              <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-2xl mb-6">
                 <div className="flex items-center gap-2 text-blue-600 mb-3">
                   <BrainCircuit size={16} strokeWidth={2} />
                   <span className="text-[11px] font-bold uppercase tracking-widest">YZ İçgörüleri</span>
                 </div>
-                <h3 className="text-[14px] font-semibold text-blue-900 mb-2 leading-snug">{mainInsight.title}</h3>
+                <h3 className="text-[14px] font-semibold text-blue-400 mb-2 leading-snug">{mainInsight.title}</h3>
                 <p className="text-[12px] text-blue-700/80 leading-relaxed">{mainInsight.description}</p>
               </div>
             )}
 
-            <h3 className="flex items-center gap-2 text-[13px] font-semibold text-zinc-900 mb-3">
+            <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-50 mb-3">
               <AlertTriangle size={16} className="text-amber-500" /> Kritik Darboğazlar
             </h3>
 
             <div className="space-y-3 mb-6">
               {bottlenecks.map(bn => (
-                <div key={bn.id} className={`bg-white border ${bn.severity === 'critical' ? 'border-red-200' : 'border-zinc-200/80'} p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.02)]`}>
+                <div key={bn.id} className={`bg-[#111827] border ${bn.severity === 'critical' ? 'border-red-500/30' : 'border-slate-700/50'} p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.02)]`}>
                   <div className="flex justify-between items-start mb-1">
-                    <h4 className="text-[13px] font-semibold text-zinc-900">{bn.name}</h4>
-                    <span className={`${bn.severity === 'critical' ? 'bg-red-50 text-red-600 border-red-100' : 'bg-amber-50 text-amber-600 border-amber-100'} border text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider`}>
+                    <h4 className="text-[13px] font-semibold text-slate-50">{bn.name}</h4>
+                    <span className={`${bn.severity === 'critical' ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'} border text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider`}>
                       {bn.severity === 'critical' ? 'Kritik' : 'Gecikmeli'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-500 mb-4">{bn.team}'a Atandı</p>
+                  <p className="text-[11px] text-slate-400 mb-4">{bn.team}'a Atandı</p>
                   <button
                     onClick={() => setActiveTab('bottleneck-list')}
-                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
+                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-[#111827] border border-slate-700 text-slate-300 hover:bg-slate-800'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
                   >
                     {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
                   </button>
@@ -865,14 +885,14 @@ export default function WorkflowIntelligence() {
               ))}
             </div>
 
-            <h3 className="flex items-center gap-2 text-[13px] font-semibold text-zinc-900 mb-4">
+            <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-50 mb-4">
               <Activity size={16} className="text-blue-500" /> Proje Hızı
             </h3>
             <div className="h-24 flex items-end gap-2 mb-6">
               {velocity.map((v, i) => (
                 <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <div className="w-full bg-blue-500 rounded-t-sm opacity-80 hover:opacity-100 transition-opacity" style={{ height: `${v.value}%` }}></div>
-                  <span className="text-[9px] font-medium text-zinc-400">{v.period}</span>
+                  <div className="w-full bg-blue-500/100 rounded-t-sm opacity-80 hover:opacity-100 transition-opacity" style={{ height: `${v.value}%` }}></div>
+                  <span className="text-[9px] font-medium text-slate-500">{v.period}</span>
                 </div>
               ))}
             </div>
@@ -891,29 +911,29 @@ export default function WorkflowIntelligence() {
             </button>
 
             {simulationResult && (
-              <div className="mt-3 p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
-                <p className="text-[11px] text-emerald-800 leading-relaxed">{simulationResult}</p>
+              <div className="mt-3 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
+                <p className="text-[11px] text-emerald-300 leading-relaxed">{simulationResult}</p>
               </div>
             )}
           </div>
         </div>
 
         {/* Right Area */}
-        <div className="flex-1 bg-white border border-zinc-200/80 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col overflow-hidden">
+        <div className="flex-1 bg-[#111827] border border-slate-700/50 rounded-2xl shadow-lg shadow-black/20 flex flex-col overflow-hidden">
           {/* Tabs */}
-          <div className="flex items-center gap-6 px-6 border-b border-zinc-100 shrink-0">
+          <div className="flex items-center gap-6 px-6 border-b border-slate-700/50 shrink-0">
             {TABS.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`py-4 text-[13px] font-medium transition-colors flex items-center gap-2 ${activeTab === tab.id
                   ? 'font-semibold text-blue-600 border-b-2 border-blue-600'
-                  : 'text-zinc-500 hover:text-zinc-900'
+                  : 'text-slate-400 hover:text-slate-50'
                   }`}
               >
                 {tab.label}
                 {tab.badge && (
-                  <span className="bg-blue-100 text-blue-700 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">{tab.badge}</span>
+                  <span className="bg-blue-100 text-blue-400 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">{tab.badge}</span>
                 )}
               </button>
             ))}
@@ -927,12 +947,12 @@ export default function WorkflowIntelligence() {
 
           {/* Bottom Stats (only for dependency-map and gantt) */}
           {(activeTab === 'dependency-map' || activeTab === 'gantt') && (
-            <div className="grid grid-cols-4 gap-4 p-6 border-t border-zinc-100 bg-white shrink-0">
+            <div className="grid grid-cols-4 gap-4 p-6 border-t border-slate-700/50 bg-[#111827] shrink-0">
               {stats.map(stat => (
                 <div key={stat.key}>
-                  <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">{stat.label}</p>
-                  <div className="text-xl font-bold text-zinc-900 mb-0.5">{stat.value}</div>
-                  <p className={`text-[11px] font-medium ${stat.sub_color || 'text-zinc-500'}`}>{stat.sub_text}</p>
+                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{stat.label}</p>
+                  <div className="text-xl font-bold text-slate-50 mb-0.5">{stat.value}</div>
+                  <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-400'}`}>{stat.sub_text}</p>
                 </div>
               ))}
             </div>

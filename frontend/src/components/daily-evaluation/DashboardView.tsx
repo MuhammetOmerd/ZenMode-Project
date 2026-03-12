@@ -40,7 +40,8 @@ import {
   Building2,
   MoreVertical,
   ArrowRight,
-  Zap
+  Zap,
+  Settings
 } from 'lucide-react';
 import {
   AreaChart,

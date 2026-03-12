@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.env
+.venv
+venv
+env
+__pycache__
+*.pyc
+.pytest_cache
+.vscode
+.idea
+dist
+build

@@ -6,7 +6,11 @@
         "dev": "next dev",
         "build": "next build",
         "start": "next start",
-        "lint": "next lint"
+        "lint": "next lint",
+        "server:install": "cd teamai-server && npm install",
+        "server:seed": "cd teamai-server && node seed-cli.js",
+        "server": "cd teamai-server && node index.js",
+        "dev:all": "concurrently \"npm run dev\" \"npm run server\""
     },
     "dependencies": {
         "@hookform/resolvers": "^3.3.3",
@@ -30,6 +34,7 @@
         "@types/react": "^18",
         "@types/react-dom": "^18",
         "autoprefixer": "^10.0.1",
+        "concurrently": "^9.2.1",
         "eslint": "^8",
         "eslint-config-next": "14.2.3",
         "postcss": "^8",
