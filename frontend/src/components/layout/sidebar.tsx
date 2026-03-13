@@ -3,30 +3,21 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-    LayoutDashboard,
-    CheckSquare,
-    FileText,
-    Users,
-    AlertTriangle,
-    Trophy,
-    Settings,
-    LogOut,
-    BrainCircuit,
-    Activity,
-    Network
+    LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
+    Trophy, Settings, LogOut, BrainCircuit, Activity, Network,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 
 const navItems = [
-    { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { href: '/tasks', icon: CheckSquare, label: 'Görevler' },
-    { href: '/daily-evaluation', icon: FileText, label: 'Gün Sonu Değerlendirme' },
-    { href: '/team', icon: Users, label: 'Takım' },
-    { href: '/risks', icon: AlertTriangle, label: 'Risk Analizi' },
-    { href: '/health-matrix', icon: Activity, label: 'Sağlık Matrisi' },
-    { href: '/workflow', icon: Network, label: 'İş Akışı & Bağımlılık' },
-    { href: '/rewards', icon: Trophy, label: 'Ödüller' },
-    { href: '/teamai-hub', icon: BrainCircuit, label: 'TeamAI Hub' },
+    { href: '/dashboard',        icon: LayoutDashboard, label: 'Dashboard' },
+    { href: '/tasks',            icon: CheckSquare,     label: 'Görevler' },
+    { href: '/daily-evaluation', icon: FileText,        label: 'Gün Sonu Değerlendirme' },
+    { href: '/team',             icon: Users,           label: 'Takım' },
+    { href: '/risks',            icon: AlertTriangle,   label: 'Risk Analizi' },
+    { href: '/health-matrix',    icon: Activity,        label: 'Sağlık Matrisi' },
+    { href: '/workflow',         icon: Network,         label: 'İş Akışı & Bağımlılık' },
+    { href: '/rewards',          icon: Trophy,          label: 'Ödüller' },
+    { href: '/teamai-hub',       icon: BrainCircuit,    label: 'TeamAI Hub' },
 ]
 
 export function Sidebar() {
@@ -40,51 +31,61 @@ export function Sidebar() {
     }
 
     return (
-        <aside className="w-64 bg-secondary/30 border-r border-border flex flex-col">
-            <div className="p-4 border-b border-border">
-                <h2 className="text-xl font-bold text-primary">ZenTeam</h2>
+        <aside className="w-64 bg-white border-r border-slate-200 flex flex-col shadow-sm">
+            {/* Logo */}
+            <div className="px-6 py-5 border-b border-slate-200">
+                <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
+                        <span className="text-white font-bold text-sm">Z</span>
+                    </div>
+                    <span className="font-bold text-lg text-slate-800 tracking-tight">ZenTeam</span>
+                </div>
             </div>
 
-            <nav className="flex-1 p-4 space-y-2">
+            {/* Nav */}
+            <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
                 {navItems.map((item) => {
                     const isActive = pathname === item.href
                     return (
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition ${isActive
-                                ? 'bg-primary text-primary-foreground'
-                                : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
-                                }`}
+                            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                                isActive
+                                    ? 'bg-blue-50 text-blue-700'
+                                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                            }`}
                         >
-                            <item.icon size={20} />
+                            <item.icon
+                                size={18}
+                                className={isActive ? 'text-blue-600' : 'text-slate-400'}
+                            />
                             <span>{item.label}</span>
                         </Link>
                     )
                 })}
             </nav>
 
-            <div className="p-4 border-t border-border space-y-2">
+            {/* Footer */}
+            <div className="px-3 py-4 border-t border-slate-200 space-y-0.5">
                 {user && (
-                    <div className="px-4 py-2 text-sm">
-                        <p className="font-medium text-foreground">{user.full_name}</p>
-                        <p className="text-muted-foreground text-xs truncate">{user.email}</p>
+                    <div className="px-3 py-2 mb-1">
+                        <p className="text-sm font-semibold text-slate-800">{user.full_name}</p>
+                        <p className="text-xs text-slate-400 truncate">{user.email}</p>
                     </div>
                 )}
-
                 <Link
                     href="/settings"
-                    className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-secondary transition text-muted-foreground hover:text-foreground"
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                 >
-                    <Settings size={20} />
+                    <Settings size={18} className="text-slate-400" />
                     <span>Ayarlar</span>
                 </Link>
-
                 <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-red-500/10 transition text-red-400"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
                 >
-                    <LogOut size={20} />
+                    <LogOut size={18} />
                     <span>Çıkış Yap</span>
                 </button>
             </div>

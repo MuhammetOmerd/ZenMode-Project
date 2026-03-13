@@ -8,9 +8,9 @@ export default function DashboardLayout({
 }) {
     return (
         <ToastProvider>
-            <div className="flex h-screen">
+            <div className="flex h-screen bg-[#f4f5f7]">
                 <Sidebar />
-                <main className="flex-1 overflow-y-auto p-8">
+                <main className="flex-1 overflow-y-auto p-8 bg-[#f4f5f7]">
                     {children}
                 </main>
             </div>
