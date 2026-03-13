@@ -1,7 +1,7 @@
 """
 User Model
 """
-from sqlalchemy import Boolean, String
+from sqlalchemy import Boolean, String, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -18,6 +18,7 @@ class User(Base, UUIDMixin, TimestampMixin):
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False)
+    preferences: Mapped[dict] = mapped_column(JSON, nullable=True)
     
     # Relationships
     team_memberships = relationship("TeamMember", back_populates="user", lazy="selectin")

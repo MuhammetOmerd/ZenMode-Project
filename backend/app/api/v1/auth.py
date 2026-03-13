@@ -13,7 +13,7 @@ from app.core.database import get_db
 from app.core.security import verify_password, get_password_hash, create_access_token, decode_access_token
 from app.config import settings
 from app.models.user import User
-from app.schemas.user import UserCreate, UserResponse, Token
+from app.schemas.user import UserCreate, UserResponse, Token, UserUpdate, UserPasswordUpdate
 
 router = APIRouter()
 
@@ -107,3 +107,43 @@ async def get_me(
 ):
     """Get current user info."""
     return current_user
+
+
+@router.put("/me/profile", response_model=UserResponse)
+async def update_profile(
+    user_data: UserUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db)
+):
+    """Update current user profile info."""
+    if user_data.full_name is not None:
+        current_user.full_name = user_data.full_name
+    
+    if user_data.preferences is not None:
+        current_user.preferences = user_data.preferences
+
+    db.add(current_user)
+    await db.commit()
+    await db.refresh(current_user)
+
+    return current_user
+
+
+@router.put("/me/password")
+async def update_password(
+    password_data: UserPasswordUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db)
+):
+    """Update user password."""
+    if not verify_password(password_data.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect current password"
+        )
+    
+    current_user.hashed_password = get_password_hash(password_data.new_password)
+    db.add(current_user)
+    await db.commit()
+    
+    return {"message": "Password updated successfully"}

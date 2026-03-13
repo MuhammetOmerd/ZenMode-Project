@@ -19,32 +19,29 @@ export default function NewMemberModal({ isOpen, onClose, onAdd }) {
         e.preventDefault();
         setIsLoading(true);
 
-        // Simulate API call
+        const newMember = {
+            id: `u${Date.now()}`,
+            name: formData.name,
+            role: formData.role,
+            email: formData.email,
+            avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.name)}&background=random`,
+            status: 'active',
+            workload: 0,
+            activeTasks: 0,
+            completedTasks: 0,
+            rating: 5.0,
+            skills: formData.skills.split(',').map(s => s.trim()).filter(Boolean),
+        };
+
+        onAdd(newMember);
+        setIsLoading(false);
+        setIsSuccess(true);
+
         setTimeout(() => {
-            const newMember = {
-                id: `u${Date.now()}`,
-                name: formData.name,
-                role: formData.role,
-                email: formData.email,
-                avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.name)}&background=random`,
-                status: 'active',
-                workload: 0,
-                activeTasks: 0,
-                completedTasks: 0,
-                rating: 5.0,
-                skills: formData.skills.split(',').map(s => s.trim()).filter(Boolean),
-            };
-
-            onAdd(newMember);
-            setIsLoading(false);
-            setIsSuccess(true);
-
-            setTimeout(() => {
-                setIsSuccess(false);
-                setFormData({ name: '', role: 'Frontend Developer', email: '', skills: '' });
-                onClose();
-            }, 1500);
-        }, 600);
+            setIsSuccess(false);
+            setFormData({ name: '', role: 'Frontend Developer', email: '', skills: '' });
+            onClose();
+        }, 1000); // reduced close anim delay
     };
 
     return (

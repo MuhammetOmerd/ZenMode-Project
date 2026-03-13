@@ -49,6 +49,14 @@ export const authApi = {
         const response = await api.get('/auth/me')
         return response.data
     },
+    updateProfile: async (data: { full_name?: string; preferences?: Record<string, any> }) => {
+        const response = await api.put('/auth/me/profile', data)
+        return response.data
+    },
+    updatePassword: async (data: { current_password: string; new_password: string }) => {
+        const response = await api.put('/auth/me/password', data)
+        return response.data
+    },
 }
 
 // ── Tasks API ───────────────────────────────────────────────────────

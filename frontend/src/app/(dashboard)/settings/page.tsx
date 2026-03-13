@@ -7,6 +7,7 @@ import {
     ChevronRight, Trash2, Eye, EyeOff,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
+import { authApi } from '@/lib/api'
 
 type Section = 'profile' | 'security' | 'notifications' | 'account'
 
@@ -50,8 +51,7 @@ export default function SettingsPage() {
         e.preventDefault()
         setProfileSaving(true)
         try {
-            // TODO: call profile update API when backend endpoint is ready
-            await new Promise((r) => setTimeout(r, 600))
+            await authApi.updateProfile({ full_name: profile.full_name })
             setProfileSaved(true)
             setTimeout(() => setProfileSaved(false), 2500)
         } finally {
@@ -67,18 +67,18 @@ export default function SettingsPage() {
         if (!password.current)                  { setPwError('Mevcut şifrenizi girin'); return }
         setPwSaving(true)
         try {
-            // TODO: call password change API
-            await new Promise((r) => setTimeout(r, 600))
+            await authApi.updatePassword({ current_password: password.current, new_password: password.new })
             setPwSaved(true)
             setPassword({ current: '', new: '', confirm: '' })
             setTimeout(() => setPwSaved(false), 2500)
+        } catch (error: any) {
+            setPwError(error.response?.data?.detail || 'Şifre güncellenemedi, lütfen mevcut şifrenizi kontrol edin.')
         } finally {
             setPwSaving(false)
         }
     }
 
     const handleSaveNotifs = async () => {
-        await new Promise((r) => setTimeout(r, 400))
         setNotifSaved(true)
         setTimeout(() => setNotifSaved(false), 2000)
     }

@@ -59,10 +59,12 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
             });
             setSuccessMsg('Görev güncellendi!');
             setIsEditing(false);
-            setTimeout(() => {
-                setSuccessMsg('');
-                onUpdated();
-            }, 800);
+            
+            // Execute parent callback and reset success after brief notification
+            onUpdated();
+            requestAnimationFrame(() => {
+                setTimeout(() => setSuccessMsg(''), 1000);
+            });
         } catch (err) {
             alert(err.message || 'Güncelleme başarısız');
         } finally {
@@ -75,10 +77,12 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
             await tasksApi.move(task.id, newColumnId);
             setColumnId(newColumnId);
             setSuccessMsg('Görev taşındı!');
-            setTimeout(() => {
-                setSuccessMsg('');
-                onUpdated();
-            }, 800);
+            
+            // Execute parent callback and reset success after brief notification
+            onUpdated();
+            requestAnimationFrame(() => {
+                setTimeout(() => setSuccessMsg(''), 1000);
+            });
         } catch (err) {
             alert(err.message || 'Taşıma başarısız');
         }

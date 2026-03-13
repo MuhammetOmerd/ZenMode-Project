@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { authApi } from '@/lib/api'
 
 const INDUSTRIES = [
     'Yazılım / Teknoloji',
@@ -50,11 +51,7 @@ export default function OnboardingPage() {
         setIsSubmitting(true)
 
         try {
-            // TODO: Save onboarding data to backend
-            // await api.post('/onboarding', formData)
-
-            // Simulate API call
-            await new Promise(resolve => setTimeout(resolve, 500))
+            await authApi.updateProfile({ preferences: formData })
 
             // Redirect to dashboard
             router.push('/tasks')

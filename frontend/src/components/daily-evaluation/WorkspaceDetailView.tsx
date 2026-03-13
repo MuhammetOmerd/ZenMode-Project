@@ -144,24 +144,24 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
     const newText = `${before}${prefix}${selected}${suffix}${after}`;
     setChatMessage(newText);
 
-    setTimeout(() => {
+    requestAnimationFrame(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
         textareaRef.current.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
       }
-    }, 0);
+    });
   };
 
   const handleShareReport = () => {
     const reportTemplate = `**Daily Report**\n- What I did yesterday: \n- What I will do today: \n- Blockers: None`;
     setChatMessage(reportTemplate);
-    setTimeout(() => {
+    requestAnimationFrame(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
         // Move cursor to the end of the first line
         textareaRef.current.setSelectionRange(reportTemplate.indexOf('yesterday: ') + 11, reportTemplate.indexOf('yesterday: ') + 11);
       }
-    }, 10);
+    });
   };
 
   const handleNewTask = () => {
