@@ -129,8 +129,50 @@ const healthDistribution = [
 export function DashboardView() {
   const { user, tasks, setActiveModal, setModalData, isAdmin, logs } = useAppContext();
   const [showAIFeedback, setShowAIFeedback] = useState(false);
+  const [draftReport, setDraftReport] = useState("I worked on the Q3 Marketing Dashboard backend API today. I specifically optimized the user fetch query, reducing load time by 150ms. Collaborated with @Sarah on the schema design.");
+  const [isSmartFilling, setIsSmartFilling] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [chartFilter, setChartFilter] = useState('Weekly');
+
+  const handleSmartFill = async () => {
+    setIsSmartFilling(true);
+    try {
+      const response = await fetch('http://localhost:8000/api/daily-reports/smart-fill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: draftReport })
+      });
+      const data = await response.json();
+      if (data.enhanced_draft) {
+        setDraftReport(data.enhanced_draft);
+      }
+    } catch (err) {
+      console.error("Smart fill failed", err);
+    } finally {
+      setIsSmartFilling(false);
+    }
+  };
+
+  const handleUpdateReport = async () => {
+    try {
+      const payload = {
+        report_date: new Date().toISOString().split('T')[0],
+        summary: draftReport,
+        team_id: "default_team",
+        tasks_completed: {}
+      };
+      const response = await fetch('http://localhost:8000/api/daily-reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (response.ok) {
+        setShowAIFeedback(false);
+      }
+    } catch (err) {
+      console.error("Update report failed", err);
+    }
+  };
   const carouselRef = useRef<HTMLDivElement>(null);
 
   const [isDragging, setIsDragging] = useState(false);
@@ -1136,7 +1178,8 @@ export function DashboardView() {
                 </div>
                 <textarea
                   className="w-full p-3.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none h-28"
-                  defaultValue="I worked on the Q3 Marketing Dashboard backend API today. I specifically optimized the user fetch query, reducing load time by 150ms. Collaborated with @Sarah on the schema design."
+                  value={draftReport}
+                  onChange={(e) => setDraftReport(e.target.value)}
                 ></textarea>
               </div>
             </div>
@@ -1146,10 +1189,10 @@ export function DashboardView() {
                 Skip and submit anyway
               </button>
               <div className="flex gap-2">
-                <button className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
-                  <Bot size={14} /> Smart Fill
+                <button onClick={handleSmartFill} disabled={isSmartFilling} className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 disabled:opacity-50 transition-opacity">
+                  <Bot size={14} /> {isSmartFilling ? 'Filling...' : 'Smart Fill'}
                 </button>
-                <button onClick={() => setShowAIFeedback(false)} className="px-4 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 flex items-center gap-1.5 shadow-sm">
+                <button onClick={handleUpdateReport} className="px-4 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 flex items-center gap-1.5 shadow-sm">
                   <CheckCircle2 size={14} /> Update Report
                 </button>
               </div>

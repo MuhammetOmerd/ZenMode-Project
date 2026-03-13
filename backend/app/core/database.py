@@ -1,40 +1,24 @@
 """
-Database Configuration and Session Management
+Database Stub - In-Memory Mode
+No real database connection needed since all routes use MOCK_ in-memory stores.
 """
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase
-
-from app.config import settings
+from typing import AsyncGenerator
 
 
-# Create async engine
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=settings.DEBUG,
-    future=True,
-)
-
-# Session factory
-async_session_maker = async_sessionmaker(
-    engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-)
+class FakeSession:
+    """Fake async session - does nothing, just satisfies type hints."""
+    async def commit(self): pass
+    async def rollback(self): pass
+    async def close(self): pass
+    async def execute(self, *args, **kwargs): return None
+    def add(self, *args): pass
 
 
-class Base(DeclarativeBase):
-    """Base class for all SQLAlchemy models."""
+class Base:
+    """Base class stub for SQLAlchemy models."""
     pass
 
 
-async def get_db() -> AsyncSession:
-    """Dependency to get database session."""
-    async with async_session_maker() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-        finally:
-            await session.close()
+async def get_db() -> AsyncGenerator:
+    """Stub dependency - returns a fake session."""
+    yield FakeSession()

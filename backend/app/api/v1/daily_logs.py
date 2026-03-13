@@ -1,115 +1,42 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from typing import List
+from fastapi import APIRouter
+from typing import List, Dict, Any
 from datetime import date
-from uuid import UUID
-
-from app.core.database import get_db
-from app.api.v1.auth import get_current_user
-from app.models.user import User
-from app.models.daily_log import DailyLog
-from app.schemas.daily_log import DailyLogCreate, DailyLogUpdate, DailyLogResponse
+import uuid
 
 router = APIRouter()
 
-@router.post("/", response_model=DailyLogResponse, status_code=status.HTTP_201_CREATED)
-async def create_daily_log(
-    *,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    log_in: DailyLogCreate,
-) -> DailyLog:
-    """
-    Create new daily log entry.
-    """
-    new_log = DailyLog(
-        **log_in.model_dump(),
-        user_id=current_user.id
-    )
-    db.add(new_log)
-    await db.commit()
-    await db.refresh(new_log)
+MOCK_LOGS = [
+  { "id": 1, "title": 'Morning Standup', "project": 'Internal', "time": '09:00 AM - 09:30 AM', "duration": '30m', "durationMs": 1800000, "status": 'completed', "type": 'meeting' },
+  { "id": 2, "title": 'Design System Review', "project": 'Website Redesign', "time": '09:30 AM - 11:00 AM', "duration": '1h 30m', "durationMs": 5400000, "status": 'completed', "type": 'work' },
+  { "id": 3, "title": 'Client Feedback Implementation', "project": 'Mobile App', "time": '11:15 AM - 01:00 PM', "duration": '1h 45m', "durationMs": 6300000, "status": 'in-progress', "type": 'work' },
+  { "id": 4, "title": 'Lunch Break', "project": 'Personal', "time": '01:00 PM - 02:00 PM', "duration": '1h', "durationMs": 3600000, "status": 'pending', "type": 'break' },
+]
+
+@router.get("/")
+def get_daily_logs():
+    return MOCK_LOGS
+
+@router.post("/")
+def create_daily_log(log_in: Dict[str, Any]):
+    new_log = log_in.copy()
+    new_log["id"] = max([l["id"] for l in MOCK_LOGS], default=0) + 1
+    MOCK_LOGS.append(new_log)
     return new_log
 
+@router.put("/{log_id}")
+@router.patch("/{log_id}")
+def update_daily_log(log_id: int, log_in: Dict[str, Any]):
+    global MOCK_LOGS
+    for idx, log in enumerate(MOCK_LOGS):
+        if log["id"] == log_id:
+            updated_log = {**log, **log_in, "id": log_id}
+            MOCK_LOGS[idx] = updated_log
+            return updated_log
+    return {"error": "Log not found"}, 404
 
-@router.get("/", response_model=List[DailyLogResponse])
-async def get_daily_logs(
-    target_date: date,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> List[DailyLog]:
-    """
-    Get daily logs for the current user for a specific date.
-    """
-    query = select(DailyLog).where(
-        DailyLog.user_id == current_user.id,
-        DailyLog.date == target_date
-    ).order_by(DailyLog.created_at)
-    
-    result = await db.execute(query)
-    logs = result.scalars().all()
-    return logs
+@router.delete("/{log_id}")
+def delete_daily_log(log_id: int):
+    global MOCK_LOGS
+    MOCK_LOGS = [l for l in MOCK_LOGS if l["id"] != log_id]
+    return {"message": "Deleted log"}
 
-
-@router.put("/{log_id}", response_model=DailyLogResponse)
-async def update_daily_log(
-    *,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    log_id: UUID,
-    log_in: DailyLogUpdate,
-) -> DailyLog:
-    """
-    Update a daily log entry.
-    """
-    # Verify log exists and belongs to user
-    query = select(DailyLog).where(
-        DailyLog.id == str(log_id),
-        DailyLog.user_id == current_user.id
-    )
-    result = await db.execute(query)
-    log = result.scalar_one_or_none()
-    
-    if not log:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Daily log not found or not enough permissions"
-        )
-        
-    update_data = log_in.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(log, field, value)
-        
-    db.add(log)
-    await db.commit()
-    await db.refresh(log)
-    
-    return log
-
-
-@router.delete("/{log_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_daily_log(
-    *,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    log_id: UUID,
-) -> None:
-    """
-    Delete a daily log entry.
-    """
-    query = select(DailyLog).where(
-        DailyLog.id == str(log_id),
-        DailyLog.user_id == current_user.id
-    )
-    result = await db.execute(query)
-    log = result.scalar_one_or_none()
-    
-    if not log:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Daily log not found or not enough permissions"
-        )
-        
-    await db.delete(log)
-    await db.commit()

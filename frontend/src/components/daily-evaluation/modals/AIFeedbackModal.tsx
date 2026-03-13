@@ -1,15 +1,52 @@
 import React, { useState } from 'react';
 import { Modal } from './Modal';
-import { Sparkles, Target, TrendingUp, Users } from 'lucide-react';
+import { Sparkles, Target, TrendingUp, Users, Bot, CheckCircle2 } from 'lucide-react';
 
 export function AIFeedbackModal({ isOpen, onClose, data }: { isOpen: boolean, onClose: () => void, data: any }) {
   const [draft, setDraft] = useState(data?.draft || "I worked on the Q3 Marketing Dashboard backend API today. I specifically optimized the user fetch query, reducing load time by 150ms. Collaborated with @Sarah on the schema design.");
+  const [isSmartFilling, setIsSmartFilling] = useState(false);
 
-  const handleUpdate = () => {
-    if (data?.onUpdate) {
-      data.onUpdate(draft);
+  const handleSmartFill = async () => {
+    setIsSmartFilling(true);
+    try {
+      const response = await fetch('http://localhost:8000/api/daily-reports/smart-fill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: draft })
+      });
+      const respData = await response.json();
+      if (respData.enhanced_draft) {
+        setDraft(respData.enhanced_draft);
+      }
+    } catch (err) {
+      console.error("Smart fill failed", err);
+    } finally {
+      setIsSmartFilling(false);
     }
-    onClose();
+  };
+
+  const handleUpdate = async () => {
+    try {
+      const payload = {
+        report_date: new Date().toISOString().split('T')[0],
+        summary: draft,
+        team_id: "default_team",
+        tasks_completed: {}
+      };
+      const response = await fetch('http://localhost:8000/api/daily-reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (response.ok) {
+        if (data?.onUpdate) {
+          data.onUpdate(draft);
+        }
+        onClose();
+      }
+    } catch (err) {
+      console.error("Update report failed", err);
+    }
   };
 
   return (
@@ -44,15 +81,15 @@ export function AIFeedbackModal({ isOpen, onClose, data }: { isOpen: boolean, on
         <div>
           <div className="flex items-center justify-between mb-2">
             <label className="block text-sm font-bold text-slate-700">YOUR DRAFT</label>
-            <button className="text-xs font-bold text-indigo-600 flex items-center gap-1 hover:text-indigo-700">
-              <Sparkles size={14} /> Rewrite with AI
+            <button onClick={handleSmartFill} disabled={isSmartFilling} className="text-xs font-bold text-indigo-600 flex items-center gap-1 hover:text-indigo-700 disabled:opacity-50 transition-opacity">
+              <Sparkles size={14} /> {isSmartFilling ? 'Rewriting...' : 'Rewrite with AI'}
             </button>
           </div>
-          <textarea 
-            rows={4} 
+          <textarea
+            rows={4}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 font-medium resize-none leading-relaxed" 
+            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 font-medium resize-none leading-relaxed"
           />
         </div>
 
@@ -61,11 +98,11 @@ export function AIFeedbackModal({ isOpen, onClose, data }: { isOpen: boolean, on
             Skip and submit anyway
           </button>
           <div className="flex gap-3">
-            <button className="px-4 py-2 bg-indigo-50 text-indigo-700 rounded-xl text-sm font-semibold hover:bg-indigo-100 transition-colors flex items-center gap-2">
-              <Sparkles size={16} /> Smart Fill
+            <button onClick={handleSmartFill} disabled={isSmartFilling} className="px-4 py-2 bg-indigo-50 text-indigo-700 rounded-xl text-sm font-semibold hover:bg-indigo-100 transition-colors flex items-center gap-2 disabled:opacity-50">
+              <Bot size={16} /> {isSmartFilling ? 'Filling...' : 'Smart Fill'}
             </button>
-            <button onClick={handleUpdate} className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm">
-              Update Report
+            <button onClick={handleUpdate} className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm flex items-center gap-2">
+              <CheckCircle2 size={16} /> Update Report
             </button>
           </div>
         </div>
