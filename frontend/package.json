@@ -7,10 +7,7 @@
         "build": "next build",
         "start": "next start",
         "lint": "next lint",
-        "server:install": "cd teamai-server && npm install",
-        "server:seed": "cd teamai-server && node seed-cli.js",
-        "server": "cd teamai-server && node index.js",
-        "dev:all": "concurrently \"npm run dev\" \"npm run server\""
+        "dev:all": "npm run dev"
     },
     "dependencies": {
         "@hookform/resolvers": "^3.3.3",
