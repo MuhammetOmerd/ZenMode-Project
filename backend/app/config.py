@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "super-secret-key-change-in-production"
     
     # Database
-    DATABASE_URL: str = "postgresql+asyncpg://zenteam:zenteam123@db:5432/zenteam"
+    DATABASE_URL: str = "sqlite+aiosqlite:///./zenteam.db"
     
     # Redis
     REDIS_URL: str = "redis://redis:6379/0"

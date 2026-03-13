@@ -149,8 +149,8 @@ export default function HealthMatrixPage() {
 
       {/* Top Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        {stats.map((stat, idx) => {
-          const IconComp = iconMap[stat.icon] || Heart;
+        {stats.map((stat: any, idx: number) => {
+          const IconComp = (iconMap as any)[stat.icon] || Heart;
           return (
             <motion.div
               key={stat.key}
@@ -181,7 +181,7 @@ export default function HealthMatrixPage() {
           </div>
 
           <div className="space-y-5 flex-1">
-            {departments.slice(0, 4).map(dept => (
+            {departments.slice(0, 4).map((dept: any) => (
               <div key={dept.name} className="group">
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-[13px] font-medium text-slate-600">{dept.name}</span>
@@ -219,7 +219,7 @@ export default function HealthMatrixPage() {
           <div className="relative flex-1 w-full flex items-center justify-center min-h-[250px]">
             {/* Lines */}
             <svg className="absolute inset-0 w-full h-full" style={{ zIndex: 0 }}>
-              {edgeNodes.map(node => (
+              {edgeNodes.map((node: any) => (
                 <line
                   key={node.id}
                   x1={`${node.position_pct_x}%`}
@@ -234,7 +234,7 @@ export default function HealthMatrixPage() {
             </svg>
 
             {/* Edge Nodes */}
-            {edgeNodes.map(node => (
+            {edgeNodes.map((node: any) => (
               <div
                 key={node.id}
                 className={`absolute bg-secondary/50 border ${node.is_critical ? 'border-red-500/30' : 'border-slate-700'} p-2.5 rounded-xl shadow-sm text-center z-10 min-w-[100px] ${!node.is_critical ? 'opacity-80' : ''}`}
@@ -290,13 +290,13 @@ export default function HealthMatrixPage() {
               </tr>
             </thead>
             <tbody className="text-[13px]">
-              {filteredRoi.map((item, i) => {
-                const IconComp = iconMap[item.icon] || BrainCircuit;
+              {filteredRoi.map((item: any, i: number) => {
+                const IconComp = (iconMap as any)[item.icon] || BrainCircuit;
                 const colorMap = {
                   emerald: { text: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-200/60', dot: 'bg-emerald-500/100' },
                   blue: { text: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-200/60', dot: 'bg-blue-500/100' },
                 };
-                const colors = colorMap[item.health_color] || colorMap.emerald;
+                const colors = (colorMap as any)[item.health_color] || colorMap.emerald;
                 return (
                   <tr key={item.id} className={`${i < filteredRoi.length - 1 ? 'border-b border-slate-200' : ''} group hover:bg-slate-50 transition-colors`}>
                     <td className="py-4 flex items-center gap-3 font-semibold text-slate-900">
