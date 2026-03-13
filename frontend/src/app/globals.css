@@ -21,9 +21,9 @@
   --radius: 0.5rem;
 }
 
-body {
-  color: hsl(var(--foreground));
-  background: hsl(var(--background));
+html, body {
+  background-color: #f4f5f7 !important;
+  color: #1e293b;
 }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
