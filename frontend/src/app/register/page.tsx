@@ -61,13 +61,13 @@ export default function RegisterPage() {
 
             setAuth(tokenResponse.access_token, user)
 
-            // Redirect to dashboard
-            router.push('/dashboard')
+            // Redirect to dashboard (replace so back button doesn't return to register)
+            router.replace('/dashboard')
         } catch (err: any) {
             if (err.response?.data?.detail) {
                 setError(err.response.data.detail)
             } else {
-                setError('Bir hata oluştu. Lütfen tekrar deneyin.')
+                setError('Bağlantı hatası. Backend sunucusunun çalıştığından emin olun.')
             }
         } finally {
             setIsLoading(false)

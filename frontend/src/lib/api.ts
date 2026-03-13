@@ -1,9 +1,9 @@
 import axios from 'axios'
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-
+// Next.js rewrites proxy kullanıyoruz (/api/* -> backend:8000/api/*)
+// Bu sayede CORS sorunu olmaz ve Docker içinden de çalışır
 export const api = axios.create({
-    baseURL: `${API_URL}/api`,
+    baseURL: '/api',
     headers: {
         'Content-Type': 'application/json',
     },
