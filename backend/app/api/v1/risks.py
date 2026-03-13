@@ -2,13 +2,16 @@
 Risks API Routes - Placeholder for Proactive Risk Simulator Module
 """
 from typing import Annotated, List
+import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
+from app.models.task import Task, TaskStatus, TaskPriority
 
 router = APIRouter()
 
@@ -20,8 +23,43 @@ async def list_risk_assessments(
     db: AsyncSession = Depends(get_db)
 ):
     """List risk assessments for a team."""
-    # TODO: Implement - Proaktif Risk Simülatörü
-    return []
+    # Get active tasks
+    query = select(Task).where(
+        Task.team_id == team_id,
+        Task.status.notin_([TaskStatus.COMPLETED, TaskStatus.CANCELLED])
+    )
+    result = await db.execute(query)
+    tasks = result.scalars().all()
+
+    risks = []
+    now = datetime.datetime.now(datetime.timezone.utc)
+    
+    for task in tasks:
+        risk_level = "low"
+        reason = []
+        
+        # Check due date
+        if task.due_date:
+            days_left = (task.due_date.replace(tzinfo=datetime.timezone.utc) - now).days
+            if days_left < 0:
+                risk_level = "high"
+                reason.append("Overdue")
+            elif days_left <= 2:
+                risk_level = "medium"
+                if risk_level != "high":  # Keep highest risk level
+                    risk_level = "medium"
+                reason.append("Due soon")
+
+        if risk_level != "low":
+            risks.append({
+                "task_id": task.id,
+                "title": task.title,
+                "risk_level": risk_level,
+                "reasons": reason,
+                "assignee_id": task.assignee_id
+            })
+
+    return {"team_id": team_id, "active_risks": risks}
 
 
 @router.post("/analyze")
@@ -31,12 +69,30 @@ async def analyze_project_risks(
     db: AsyncSession = Depends(get_db)
 ):
     """AI-powered project risk analysis."""
-    # TODO: Implement
-    # İş yükü analizi
-    # Yetenek seviyesi değerlendirmesi
-    # Kritik yol belirleme
-    # Potansiyel gecikme tahmini
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    # Analyze workload distribution
+    query = select(Task.assignee_id, func.count(Task.id).label('task_count')).where(
+        Task.team_id == team_id,
+        Task.status.notin_([TaskStatus.COMPLETED, TaskStatus.CANCELLED]),
+        Task.assignee_id.isnot(None)
+    ).group_by(Task.assignee_id)
+    
+    result = await db.execute(query)
+    workloads = result.all()
+    
+    overloaded_users = []
+    for assignee_id, count in workloads:
+        if count > 5:  # Arbitrary threshold for overload
+            overloaded_users.append({
+                "user_id": assignee_id,
+                "active_tasks": count,
+                "risk": "Burnout/Bottleneck risk"
+            })
+            
+    return {
+        "team_id": team_id,
+        "overloaded_members": overloaded_users,
+        "general_status": "at_risk" if overloaded_users else "healthy"
+    }
 
 
 @router.get("/critical-path")
@@ -46,9 +102,24 @@ async def get_critical_path(
     db: AsyncSession = Depends(get_db)
 ):
     """Get critical path analysis for project tasks."""
-    # TODO: Implement
-    # Hangi görevler zincirin ana halkası
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    # Fetch high priority tasks as the critical path
+    query = select(Task).where(
+        Task.team_id == team_id,
+        Task.status.notin_([TaskStatus.COMPLETED, TaskStatus.CANCELLED]),
+        Task.priority.in_([TaskPriority.HIGH, TaskPriority.URGENT])
+    ).order_by(Task.due_date.asc().nulls_last())
+    
+    result = await db.execute(query)
+    critical_tasks = result.scalars().all()
+    
+    return [
+        {
+            "id": t.id,
+            "title": t.title,
+            "priority": t.priority,
+            "due_date": t.due_date
+        } for t in critical_tasks
+    ]
 
 
 @router.post("/simulate")
@@ -59,6 +130,20 @@ async def simulate_scenario(
     db: AsyncSession = Depends(get_db)
 ):
     """Simulate a risk scenario."""
-    # TODO: Implement
-    # Ekip üye profilleri ile birlikte senaryoları simüle et
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    query = select(func.count(Task.id)).where(
+        Task.team_id == team_id,
+        Task.status.notin_([TaskStatus.COMPLETED, TaskStatus.CANCELLED])
+    )
+    result = await db.execute(query)
+    active_task_count = result.scalar() or 0
+    
+    # Basic simulation logic
+    capacity_drop = scenario.get("capacity_reduction_percentage", 0)
+    delay_factor = (capacity_drop / 100) * active_task_count
+    
+    return {
+        "scenario_tested": scenario,
+        "active_tasks": active_task_count,
+        "estimated_delays_days": round(delay_factor * 1.5, 1), # 1.5 days per delayed task assumption
+        "recommendation": "Redistribute tasks" if capacity_drop > 20 else "Monitor closely"
+    }
