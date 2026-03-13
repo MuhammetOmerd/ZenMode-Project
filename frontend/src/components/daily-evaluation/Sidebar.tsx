@@ -13,7 +13,10 @@ import {
   ChevronRight,
   ShieldAlert,
   UserCircle,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Crown,
+  Scale,
+  Gauge
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
@@ -33,6 +36,9 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
     { id: 'daily-log', label: 'Daily Log', icon: CalendarDays, show: true },
     { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, show: !isAdmin },
     { id: 'team', label: 'Team Performance', icon: Users, show: isAdmin },
+    { id: 'ranking', label: 'Takım Sıralaması', icon: Crown, show: true },
+    { id: 'leader-dashboard', label: 'Lider Dashboard', icon: Gauge, show: isAdmin },
+    { id: 'workload', label: 'İş Yükü', icon: Scale, show: isAdmin },
     { id: 'workspaces', label: 'Workspaces', icon: Briefcase, show: true },
     { id: 'inbox', label: 'Inbox', icon: Inbox, show: true },
     { id: 'image-editor', label: 'Image Editor', icon: ImageIcon, show: true },

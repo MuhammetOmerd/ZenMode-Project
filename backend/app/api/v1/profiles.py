@@ -1,5 +1,6 @@
 """
 Profiles API Routes - Team Member Profile Module (Ekip Üye Profili Çıkarma)
+Options B + C + D fully implemented.
 """
 from typing import Annotated, List, Optional
 
@@ -7,13 +8,20 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.team import TeamMember, TeamRole
-from app.services.profile_service import get_member_stats, analyze_performance
+from app.services.profile_service import (
+    get_member_stats, analyze_performance,
+    get_team_ranking, get_contribution_grid,
+    get_member_vs_team, get_leader_dashboard,
+)
+from app.services.recommendation_service import (
+    recommend_assignee, get_workload_balance, predict_completion_time,
+)
 
 router = APIRouter()
 
@@ -53,7 +61,22 @@ class NotesUpdate(BaseModel):
     rating: Optional[int] = None  # 1-5 leader rating
 
 
-# ── Endpoints ────────────────────────────────────────────────────
+class TaskRecommendationRequest(BaseModel):
+    """Schema for task assignment recommendation."""
+    title: Optional[str] = Field(None, description="Görev başlığı")
+    difficulty_level: int = Field(5, ge=1, le=10, description="Zorluk seviyesi (1-10)")
+    priority: str = Field("medium", description="Öncelik: low, medium, high, urgent")
+
+
+class PredictionRequest(BaseModel):
+    """Schema for completion time prediction."""
+    difficulty_level: int = Field(5, ge=1, le=10, description="Zorluk seviyesi (1-10)")
+    title: Optional[str] = Field(None, description="Görev başlığı")
+
+
+# ══════════════════════════════════════════════════════════════════
+# OPTION B — Basic Profile Endpoints
+# ══════════════════════════════════════════════════════════════════
 
 @router.get("", response_model=List[MemberProfileSummary])
 async def list_team_profiles(
@@ -97,6 +120,53 @@ async def list_team_profiles(
         ))
 
     return profiles
+
+
+@router.get("/ranking")
+async def team_ranking(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Get team member ranking by composite performance score."""
+    await _verify_team_access(db, current_user.id, team_id)
+    return await get_team_ranking(db, team_id=team_id)
+
+
+@router.get("/leader-dashboard")
+async def leader_dashboard(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Leader dashboard — all members' performance + alerts. Owner/Admin only."""
+    role = await _get_user_role(db, current_user.id, team_id)
+    if not role or role not in [TeamRole.OWNER, TeamRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Bu dashboard'a yalnızca Owner/Admin erişebilir")
+    return await get_leader_dashboard(db, team_id=team_id)
+
+
+@router.get("/workload")
+async def workload_balance(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Analyze workload distribution across the team with rebalancing suggestions."""
+    await _verify_team_access(db, current_user.id, team_id)
+    return await get_workload_balance(db, team_id=team_id)
+
+
+@router.post("/recommend-assignee")
+async def task_recommendation(
+    team_id: str,
+    task_data: TaskRecommendationRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Recommend the best team member to assign a task to (AI-powered)."""
+    await _verify_team_access(db, current_user.id, team_id)
+    return await recommend_assignee(db, team_id=team_id, task_data=task_data.model_dump())
 
 
 @router.get("/{user_id}", response_model=MemberProfileDetail)
@@ -175,6 +245,43 @@ async def analyze_member_performance(
     }
 
 
+@router.get("/{user_id}/contribution-grid")
+async def contribution_grid(
+    user_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    team_id: Optional[str] = None,
+    year: Optional[int] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """Get GitHub-style contribution grid from real daily report data."""
+    return await get_contribution_grid(db, user_id=user_id, team_id=team_id, year=year)
+
+
+@router.get("/{user_id}/comparison")
+async def member_comparison(
+    user_id: str,
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Compare a member's stats against the team average."""
+    await _verify_team_access(db, current_user.id, team_id)
+    return await get_member_vs_team(db, user_id=user_id, team_id=team_id)
+
+
+@router.post("/{user_id}/predict")
+async def predict_task_completion(
+    user_id: str,
+    team_id: str,
+    task_data: PredictionRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Predict how long a member will take to complete a task based on historical data."""
+    await _verify_team_access(db, current_user.id, team_id)
+    return await predict_completion_time(db, user_id=user_id, team_id=team_id, task_data=task_data.model_dump())
+
+
 @router.put("/{user_id}/notes")
 async def update_member_notes(
     user_id: str,
@@ -188,13 +295,8 @@ async def update_member_notes(
         raise HTTPException(status_code=400, detail="team_id parametresi zorunludur")
 
     # Check permission (must be owner or admin)
-    leader_result = await db.execute(
-        select(TeamMember.role).where(
-            and_(TeamMember.user_id == current_user.id, TeamMember.team_id == team_id)
-        )
-    )
-    leader_role = leader_result.scalar_one_or_none()
-    if not leader_role or leader_role not in [TeamRole.OWNER, TeamRole.ADMIN]:
+    role = await _get_user_role(db, current_user.id, team_id)
+    if not role or role not in [TeamRole.OWNER, TeamRole.ADMIN]:
         raise HTTPException(status_code=403, detail="Not ekleme yetkiniz yok (yalnızca Owner/Admin)")
 
     # Find the member
@@ -226,3 +328,26 @@ async def update_member_notes(
         "user_id": user_id,
         "notes": member.notes,
     }
+
+
+# ── Helper functions ─────────────────────────────────────────────
+
+async def _verify_team_access(db: AsyncSession, user_id: str, team_id: str):
+    """Verify that the user is a member of the team."""
+    result = await db.execute(
+        select(TeamMember).where(
+            and_(TeamMember.user_id == user_id, TeamMember.team_id == team_id)
+        )
+    )
+    if not result.scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Bu takıma erişim yetkiniz yok")
+
+
+async def _get_user_role(db: AsyncSession, user_id: str, team_id: str) -> Optional[TeamRole]:
+    """Get a user's role in a team."""
+    result = await db.execute(
+        select(TeamMember.role).where(
+            and_(TeamMember.user_id == user_id, TeamMember.team_id == team_id)
+        )
+    )
+    return result.scalar_one_or_none()

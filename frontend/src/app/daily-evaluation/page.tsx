@@ -13,6 +13,9 @@ import { SettingsView } from '@/components/daily-evaluation/SettingsView';
 import { InboxView } from '@/components/daily-evaluation/InboxView';
 import { ProfileView } from '@/components/daily-evaluation/ProfileView';
 import { ImageEditorView } from '@/components/daily-evaluation/ImageEditorView';
+import { TeamRankingView } from '@/components/daily-evaluation/TeamRankingView';
+import { LeaderDashboardView } from '@/components/daily-evaluation/LeaderDashboardView';
+import { WorkloadView } from '@/components/daily-evaluation/WorkloadView';
 import { ModalManager } from '@/components/daily-evaluation/modals/ModalManager';
 
 function DailyEvaluationApp() {
@@ -29,6 +32,9 @@ function DailyEvaluationApp() {
             case 'inbox': return <InboxView />;
             case 'profile': return <ProfileView />;
             case 'image-editor': return <ImageEditorView />;
+            case 'ranking': return <TeamRankingView />;
+            case 'leader-dashboard': return <LeaderDashboardView />;
+            case 'workload': return <WorkloadView />;
             default: return <DashboardView />;
         }
     };

@@ -408,6 +408,7 @@ export const dailyReportsApi = {
 
 // ── Profiles API ────────────────────────────────────────────────────
 export const profilesApi = {
+    // Option B — Basic Profile
     list: async (teamId: string) => {
         const response = await api.get('/profiles', { params: { team_id: teamId } })
         return response.data
@@ -422,6 +423,38 @@ export const profilesApi = {
     },
     updateNotes: async (userId: string, teamId: string, notes: { content?: string; tags?: string[]; rating?: number }) => {
         const response = await api.put(`/profiles/${userId}/notes`, notes, { params: { team_id: teamId } })
+        return response.data
+    },
+
+    // Option C — Rankings, Contribution Grid, Comparison, Leader Dashboard
+    ranking: async (teamId: string) => {
+        const response = await api.get('/profiles/ranking', { params: { team_id: teamId } })
+        return response.data
+    },
+    leaderDashboard: async (teamId: string) => {
+        const response = await api.get('/profiles/leader-dashboard', { params: { team_id: teamId } })
+        return response.data
+    },
+    contributionGrid: async (userId: string, teamId?: string, year?: number) => {
+        const response = await api.get(`/profiles/${userId}/contribution-grid`, { params: { team_id: teamId, year } })
+        return response.data
+    },
+    comparison: async (userId: string, teamId: string) => {
+        const response = await api.get(`/profiles/${userId}/comparison`, { params: { team_id: teamId } })
+        return response.data
+    },
+
+    // Option D — Recommendation Engine, Workload Balance, Prediction
+    workload: async (teamId: string) => {
+        const response = await api.get('/profiles/workload', { params: { team_id: teamId } })
+        return response.data
+    },
+    recommendAssignee: async (teamId: string, taskData: { title?: string; difficulty_level?: number; priority?: string }) => {
+        const response = await api.post('/profiles/recommend-assignee', taskData, { params: { team_id: teamId } })
+        return response.data
+    },
+    predict: async (userId: string, teamId: string, taskData: { difficulty_level?: number; title?: string }) => {
+        const response = await api.post(`/profiles/${userId}/predict`, taskData, { params: { team_id: teamId } })
         return response.data
     },
 }
