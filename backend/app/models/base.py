@@ -4,7 +4,8 @@ Base model with common fields
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import DateTime, func, String
+from sqlalchemy import DateTime, func
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -28,7 +29,8 @@ class TimestampMixin:
 class UUIDMixin:
     """Mixin for UUID primary key."""
     id: Mapped[str] = mapped_column(
-        String(36),
+        PG_UUID(as_uuid=False),
         primary_key=True,
         default=lambda: str(uuid4()),
     )
+
