@@ -6,8 +6,10 @@ import { useMultiApi } from '@/hooks/useTasksApi';
 import { tasksApi, dashboardApi, type Task, type Column } from '@/lib/tasks-api';
 import NewTaskModal from '@/components/tasks/NewTaskModal';
 import TaskDetailModal from '@/components/tasks/TaskDetailModal';
+import { useToast } from '@/components/teamai-hub/components/Toast';
 
 export default function TasksPage() {
+    const { showToast } = useToast();
     const { data, loading, error, refetch } = useMultiApi({
         columns: tasksApi.getColumns,
         tasks: tasksApi.getAll,
@@ -85,9 +87,12 @@ export default function TasksPage() {
             // Clear pending move and sync with server
             setPendingMoves(prev => { const m = { ...prev }; delete m[taskId]; return m; });
             refetch();
+            const colName = columns.find(c => c.id === colId)?.title ?? colId;
+            showToast(`Görev "${task.title}" → ${colName} taşındı`, 'success');
         } catch (err) {
             // Rollback on failure
             setPendingMoves(prev => { const m = { ...prev }; delete m[taskId]; return m; });
+            showToast('Görev taşıma başarısız, lütfen tekrar dene', 'error');
             console.error('Görev taşıma başarısız:', err);
         }
     };
@@ -333,7 +338,10 @@ export default function TasksPage() {
             <NewTaskModal
                 isOpen={isNewTaskOpen}
                 onClose={() => setIsNewTaskOpen(false)}
-                onTaskCreated={() => refetch()}
+                onTaskCreated={(task: Task) => {
+                    refetch();
+                    showToast(`"${task.title}" oluşturuldu`, 'success');
+                }}
                 columns={columns}
                 defaultColumnId={defaultColumnId}
             />
