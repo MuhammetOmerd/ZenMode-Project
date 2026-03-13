@@ -11,9 +11,9 @@ const ICON_MAP: Record<string, any> = { CheckCircle2, Zap, AlertTriangle, Heart 
 
 function SimulationModal({ result, onClose }: { result: any; onClose: () => void }) {
     const riskColor = (level: string) => {
-        if (['Çok Düşük', 'Düşük'].includes(level)) return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
-        if (level === 'Orta') return 'text-amber-400 bg-amber-500/10 border-amber-500/20'
-        return 'text-red-400 bg-red-500/10 border-red-500/20'
+        if (['Çok Düşük', 'Düşük'].includes(level)) return 'text-emerald-600 bg-emerald-50 border-emerald-200'
+        if (level === 'Orta') return 'text-amber-600 bg-amber-50 border-amber-200'
+        return 'text-red-600 bg-red-50 border-red-200'
     }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -24,11 +24,11 @@ function SimulationModal({ result, onClose }: { result: any; onClose: () => void
                     <div>
                         <div className="flex items-center gap-2 mb-1">
                             <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                            <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Simülasyon Tamamlandı</span>
+                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Simülasyon Tamamlandı</span>
                         </div>
-                        <h2 className="text-base font-semibold text-white">Risk Analiz Sonuçları</h2>
+                        <h2 className="text-base font-semibold text-slate-900">Risk Analiz Sonuçları</h2>
                     </div>
-                    <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-lg transition-colors text-zinc-400 hover:text-white">
+                    <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-500 hover:text-slate-900">
                         <X size={18} />
                     </button>
                 </div>
@@ -36,7 +36,7 @@ function SimulationModal({ result, onClose }: { result: any; onClose: () => void
                 <div className="p-5 space-y-5">
                     {/* Risk Level */}
                     <div className="flex items-center justify-between">
-                        <span className="text-[13px] text-zinc-400">Genel Risk Seviyesi</span>
+                        <span className="text-[13px] text-slate-500">Genel Risk Seviyesi</span>
                         <span className={`text-sm font-bold px-3 py-1.5 rounded-lg border ${riskColor(result.riskLevel)}`}>
                             {result.riskLevel}
                         </span>
@@ -44,17 +44,17 @@ function SimulationModal({ result, onClose }: { result: any; onClose: () => void
 
                     {/* Stat Changes */}
                     <div>
-                        <h3 className="text-[13px] font-semibold text-white mb-3 flex items-center gap-2">
-                            <BarChart3 size={14} className="text-zinc-500" /> Metrik Değişimleri
+                        <h3 className="text-[13px] font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                            <BarChart3 size={14} className="text-slate-500" /> Metrik Değişimleri
                         </h3>
                         <div className="grid grid-cols-2 gap-2.5">
                             {result.statChanges?.map((change: any) => (
-                                <div key={change.key} className="bg-white/[0.03] rounded-xl p-3 border border-white/[0.06]">
-                                    <div className="text-[11px] text-zinc-500 mb-1.5">{change.title}</div>
+                                <div key={change.key} className="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                                    <div className="text-[11px] text-slate-500 mb-1.5">{change.title}</div>
                                     <div className="flex items-center gap-2">
-                                        <span className="text-[13px] text-zinc-600 line-through">{change.oldValue}</span>
-                                        <ArrowRight size={12} className="text-zinc-600" />
-                                        <span className="text-[14px] font-bold text-white">{change.newValue}</span>
+                                        <span className="text-[13px] text-slate-500 line-through">{change.oldValue}</span>
+                                        <ArrowRight size={12} className="text-slate-500" />
+                                        <span className="text-[14px] font-bold text-slate-900">{change.newValue}</span>
                                     </div>
                                 </div>
                             ))}
@@ -64,23 +64,23 @@ function SimulationModal({ result, onClose }: { result: any; onClose: () => void
                     {/* Scenario Changes */}
                     {result.scenarioChanges?.length > 0 && (
                         <div>
-                            <h3 className="text-[13px] font-semibold text-white mb-3 flex items-center gap-2">
-                                <AlertTriangle size={14} className="text-zinc-500" /> Senaryo Güven Değişimleri
+                            <h3 className="text-[13px] font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                                <AlertTriangle size={14} className="text-slate-500" /> Senaryo Güven Değişimleri
                             </h3>
                             <div className="space-y-2">
                                 {result.scenarioChanges.map((sc: any) => {
                                     const diff = sc.newConfidence - sc.oldConfidence
                                     return (
-                                        <div key={sc.name} className="flex items-center justify-between bg-white/[0.03] rounded-xl p-3 border border-white/[0.06]">
+                                        <div key={sc.name} className="flex items-center justify-between bg-slate-50 rounded-xl p-3 border border-slate-200">
                                             <div className="flex items-center gap-2.5">
                                                 <span className={`w-1.5 h-1.5 rounded-full ${sc.type === 'optimistic' ? 'bg-emerald-400' : sc.type === 'pessimistic' ? 'bg-amber-400' : 'bg-blue-400'}`} />
-                                                <span className="text-[13px] text-white">{sc.name}</span>
+                                                <span className="text-[13px] text-slate-900">{sc.name}</span>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                <span className="text-[12px] text-zinc-500">{sc.oldConfidence}%</span>
-                                                <ArrowRight size={10} className="text-zinc-600" />
-                                                <span className="text-[13px] font-bold text-white">{sc.newConfidence}%</span>
-                                                <span className={`flex items-center text-[11px] font-medium ${diff >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                                                <span className="text-[12px] text-slate-500">{sc.oldConfidence}%</span>
+                                                <ArrowRight size={10} className="text-slate-500" />
+                                                <span className="text-[13px] font-bold text-slate-900">{sc.newConfidence}%</span>
+                                                <span className={`flex items-center text-[11px] font-medium ${diff >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
                                                     {diff >= 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
                                                     {Math.abs(diff)}
                                                 </span>
@@ -93,13 +93,13 @@ function SimulationModal({ result, onClose }: { result: any; onClose: () => void
                     )}
 
                     {/* Summary */}
-                    <div className="bg-blue-600/20 border border-blue-500/20 rounded-xl p-4">
+                    <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
                         <div className="flex items-center gap-2 mb-2">
-                            <CheckCircle2 size={13} className="text-emerald-400" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Özet</span>
+                            <CheckCircle2 size={13} className="text-emerald-600" />
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Özet</span>
                         </div>
-                        <p className="text-[13px] text-zinc-300 leading-relaxed">{result.summary}</p>
-                        <p className="text-[10px] text-zinc-500 mt-2">{new Date(result.timestamp).toLocaleString('tr-TR')}</p>
+                        <p className="text-[13px] text-slate-600 leading-relaxed">{result.summary}</p>
+                        <p className="text-[10px] text-slate-500 mt-2">{new Date(result.timestamp).toLocaleString('tr-TR')}</p>
                     </div>
                 </div>
 
@@ -176,7 +176,7 @@ export default function RisksPage() {
     if (loading) {
         return (
             <div className="h-full flex items-center justify-center">
-                <Loader2 className="animate-spin text-zinc-400" size={32} />
+                <Loader2 className="animate-spin text-slate-500" size={32} />
             </div>
         )
     }
@@ -185,8 +185,8 @@ export default function RisksPage() {
         return (
             <div className="h-full flex items-center justify-center">
                 <div className="text-center">
-                    <AlertTriangle size={32} className="text-red-400 mx-auto mb-3" />
-                    <p className="text-zinc-400 text-sm">{error}</p>
+                    <AlertTriangle size={32} className="text-red-600 mx-auto mb-3" />
+                    <p className="text-slate-500 text-sm">{error}</p>
                     <button onClick={fetchAll} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500 transition-colors">
                         Tekrar Dene
                     </button>
@@ -205,15 +205,15 @@ export default function RisksPage() {
             <div className="flex items-start justify-between flex-wrap gap-3">
                 <div>
                     <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[10px] font-semibold px-2 py-0.5 bg-white/5 border border-white/10 text-zinc-400 rounded-full uppercase tracking-widest">Canlı Simülasyon</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 bg-slate-50 border border-slate-200 text-slate-500 rounded-full uppercase tracking-widest">Canlı Simülasyon</span>
                     </div>
-                    <h1 className="text-2xl font-bold text-white">Risk Simülasyon Panosu</h1>
-                    <p className="text-zinc-400 text-sm mt-0.5">Kurumsal proje yaşam döngüleri için yapay zeka destekli tahmine dayalı modelleme</p>
+                    <h1 className="text-2xl font-bold text-slate-900">Risk Simülasyon Panosu</h1>
+                    <p className="text-slate-500 text-sm mt-0.5">Kurumsal proje yaşam döngüleri için yapay zeka destekli tahmine dayalı modelleme</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <button
                         onClick={() => exportApi.dashboard().then(d => { const a = document.createElement('a'); a.href = 'data:text/plain,' + encodeURIComponent(d); a.download = 'rapor.txt'; a.click() }).catch(() => {})}
-                        className="flex items-center gap-2 px-4 py-2 bg-secondary/50 border border-border rounded-lg text-[13px] font-medium text-zinc-300 hover:text-white hover:bg-secondary transition-all"
+                        className="flex items-center gap-2 px-4 py-2 bg-secondary/50 border border-border rounded-lg text-[13px] font-medium text-slate-600 hover:text-slate-900 hover:bg-secondary transition-all"
                     >
                         <Download size={14} /> Dışa Aktar
                     </button>
@@ -234,22 +234,22 @@ export default function RisksPage() {
                     return (
                         <div key={stat.key} className="bg-secondary/50 p-5 rounded-2xl border border-border">
                             <div className="flex items-center justify-between mb-3">
-                                <span className="text-[13px] text-zinc-400">{stat.title}</span>
-                                <IconComp size={16} className={stat.icon_color ?? 'text-zinc-400'} />
+                                <span className="text-[13px] text-slate-500">{stat.title}</span>
+                                <IconComp size={16} className={stat.icon_color ?? 'text-slate-500'} />
                             </div>
                             <div className="flex items-baseline gap-1 mb-2">
-                                <p className="text-2xl font-bold text-white">{stat.value}</p>
-                                {stat.unit && <p className="text-sm text-zinc-500">{stat.unit}</p>}
+                                <p className="text-2xl font-bold text-slate-900">{stat.value}</p>
+                                {stat.unit && <p className="text-sm text-slate-500">{stat.unit}</p>}
                             </div>
                             {stat.has_bar === 1 && (
-                                <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden mb-2.5">
+                                <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden mb-2.5">
                                     <div className="h-full bg-blue-500 w-1/4 rounded-full" />
                                 </div>
                             )}
-                            <div className="text-[11px] text-zinc-500 flex items-center gap-1">
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1">
                                 {stat.trend_up
-                                    ? <TrendingUp size={11} className="text-emerald-400" />
-                                    : <TrendingUp size={11} className="text-red-400 rotate-180" />}
+                                    ? <TrendingUp size={11} className="text-emerald-600" />
+                                    : <TrendingUp size={11} className="text-red-600 rotate-180" />}
                                 {stat.trend}
                             </div>
                         </div>
@@ -262,15 +262,15 @@ export default function RisksPage() {
                 {/* Timeline */}
                 <div className="lg:col-span-2 bg-secondary/50 p-6 rounded-2xl border border-border">
                     <div className="flex justify-between items-center mb-8">
-                        <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                            <BarChart3 size={15} className="text-zinc-500" /> Tahmini Zaman Çizelgesi
+                        <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                            <BarChart3 size={15} className="text-slate-500" /> Tahmini Zaman Çizelgesi
                         </h3>
-                        <div className="flex bg-white/5 p-0.5 rounded-lg border border-white/10">
+                        <div className="flex bg-slate-50 p-0.5 rounded-lg border border-slate-200">
                             {['daily', 'weekly'].map(f => (
                                 <button
                                     key={f}
                                     onClick={() => setTimelineFilter(f)}
-                                    className={`px-3 py-1 text-[11px] font-medium rounded-md transition-colors ${timelineFilter === f ? 'bg-white/10 text-white border border-white/10' : 'text-zinc-500 hover:text-white'}`}
+                                    className={`px-3 py-1 text-[11px] font-medium rounded-md transition-colors ${timelineFilter === f ? 'bg-slate-100 text-slate-900 border border-slate-200' : 'text-slate-500 hover:text-slate-900'}`}
                                 >
                                     {f === 'daily' ? 'Günlük' : 'Haftalık'}
                                 </button>
@@ -281,18 +281,18 @@ export default function RisksPage() {
                         {timeline.map((item: any, idx: number) => (
                             <div key={item.id} className="flex-1 flex flex-col justify-end group relative h-full">
                                 <div
-                                    className={`w-full rounded-t-md transition-all duration-500 ${item.is_current ? 'bg-blue-500' : 'bg-white/10 group-hover:bg-white/20'}`}
+                                    className={`w-full rounded-t-md transition-all duration-500 ${item.is_current ? 'bg-blue-500' : 'bg-slate-100 group-hover:bg-slate-200'}`}
                                     style={{ height: `${timelineFilter === 'weekly' ? Math.min(100, item.value * 1.5) : item.value}%` }}
                                 />
                                 {item.is_current === 1 && (
-                                    <div className="absolute -top-7 left-1/2 -translate-x-1/2 text-[10px] font-bold text-white bg-white/10 px-2 py-1 rounded-full border border-white/10 whitespace-nowrap">
+                                    <div className="absolute -top-7 left-1/2 -translate-x-1/2 text-[10px] font-bold text-slate-900 bg-slate-100 px-2 py-1 rounded-full border border-slate-200 whitespace-nowrap">
                                         MEVCUT
                                     </div>
                                 )}
                             </div>
                         ))}
                     </div>
-                    <div className="flex justify-between mt-4 text-[11px] text-zinc-600 uppercase tracking-wider">
+                    <div className="flex justify-between mt-4 text-[11px] text-slate-500 uppercase tracking-wider">
                         {timeline.map((item: any) => (
                             <span key={item.id}>{timelineFilter === 'daily' ? item.label : `H${item.label.replace(/[^0-9]/g, '')}`}</span>
                         ))}
@@ -301,8 +301,8 @@ export default function RisksPage() {
 
                 {/* Heatmap */}
                 <div className="bg-secondary/50 p-6 rounded-2xl border border-border flex flex-col">
-                    <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-6">
-                        <AlertTriangle size={15} className="text-zinc-500" /> Risk Isı Haritası
+                    <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2 mb-6">
+                        <AlertTriangle size={15} className="text-slate-500" /> Risk Isı Haritası
                     </h3>
                     <div className="grid grid-cols-4 gap-1.5 mb-4 flex-1">
                         {heatmap.map((cell: any) => (
@@ -314,12 +314,12 @@ export default function RisksPage() {
                             </div>
                         ))}
                     </div>
-                    <div className="flex justify-between text-[10px] text-zinc-600 uppercase tracking-wider mb-4">
+                    <div className="flex justify-between text-[10px] text-slate-500 uppercase tracking-wider mb-4">
                         <span>Olasılık</span>
                         <span>Etki</span>
                     </div>
-                    <div className="p-3 bg-white/[0.03] rounded-lg border border-white/[0.06]">
-                        <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                        <p className="text-[11px] text-slate-500 leading-relaxed">
                             Kırmızı bölge, Faz 4 Veritabanı Geçişindeki kritik yolları gösterir.
                         </p>
                     </div>
@@ -330,13 +330,13 @@ export default function RisksPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Scenarios Table */}
                 <div className="lg:col-span-2 bg-secondary/50 p-6 rounded-2xl border border-border">
-                    <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-6">
-                        <ArrowRight size={15} className="text-zinc-500" /> Senaryo Karşılaştırması
+                    <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2 mb-6">
+                        <ArrowRight size={15} className="text-slate-500" /> Senaryo Karşılaştırması
                     </h3>
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="text-[11px] font-medium text-zinc-600 uppercase tracking-wider border-b border-white/[0.06]">
+                                <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-slate-200">
                                     <th className="pb-4 font-medium">Senaryo Türü</th>
                                     <th className="pb-4 font-medium">Tahmini Bitiş</th>
                                     <th className="pb-4 font-medium">Maliyet Farkı</th>
@@ -349,28 +349,28 @@ export default function RisksPage() {
                                     const isActive = sc.is_active || appliedIds.has(sc.id)
                                     const isApplying = applyingId === sc.id
                                     return (
-                                        <tr key={sc.id} className={`${i < scenarios.length - 1 ? 'border-b border-white/[0.04]' : ''} hover:bg-white/[0.02] transition-colors`}>
-                                            <td className="py-4 flex items-center gap-2.5 font-medium text-white">
+                                        <tr key={sc.id} className={`${i < scenarios.length - 1 ? 'border-b border-slate-200' : ''} hover:bg-slate-50 transition-colors`}>
+                                            <td className="py-4 flex items-center gap-2.5 font-medium text-slate-900">
                                                 <span className={`w-1.5 h-1.5 rounded-full ${sc.dot_color}`} />
                                                 {sc.name}
                                             </td>
-                                            <td className="py-4 text-zinc-400">{sc.estimated_end}</td>
-                                            <td className={`py-4 font-medium ${sc.type === 'optimistic' ? 'text-emerald-400' : sc.type === 'pessimistic' ? 'text-amber-400' : 'text-zinc-400'}`}>
+                                            <td className="py-4 text-slate-500">{sc.estimated_end}</td>
+                                            <td className={`py-4 font-medium ${sc.type === 'optimistic' ? 'text-emerald-600' : sc.type === 'pessimistic' ? 'text-amber-600' : 'text-slate-500'}`}>
                                                 {sc.cost_diff}
                                             </td>
                                             <td className="py-4">
-                                                <div className="w-24 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                                                <div className="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                                                     <div className={`h-full ${sc.dot_color} rounded-full`} style={{ width: `${sc.confidence}%` }} />
                                                 </div>
                                             </td>
                                             <td className="py-4 text-right">
                                                 {isActive ? (
-                                                    <span className="bg-white/5 text-zinc-500 text-[10px] font-semibold px-2 py-1 rounded-md border border-white/10">Aktif</span>
+                                                    <span className="bg-slate-50 text-slate-500 text-[10px] font-semibold px-2 py-1 rounded-md border border-slate-200">Aktif</span>
                                                 ) : (
                                                     <button
                                                         onClick={() => handleApply(sc.id)}
                                                         disabled={isApplying}
-                                                        className="text-white font-medium text-[12px] hover:text-blue-400 transition-colors disabled:opacity-50 flex items-center gap-1 justify-end w-full"
+                                                        className="text-slate-900 font-medium text-[12px] hover:text-blue-600 transition-colors disabled:opacity-50 flex items-center gap-1 justify-end w-full"
                                                     >
                                                         {isApplying ? <Loader2 size={12} className="animate-spin" /> : 'Uygula'}
                                                     </button>
@@ -386,22 +386,22 @@ export default function RisksPage() {
 
                 {/* AI Suggestions */}
                 <div className="bg-secondary/50 p-6 rounded-2xl border border-border">
-                    <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-6">
-                        <Zap size={15} className="text-zinc-500" /> YZ Çözüm Önerileri
+                    <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2 mb-6">
+                        <Zap size={15} className="text-slate-500" /> YZ Çözüm Önerileri
                     </h3>
                     <div className="space-y-4">
                         {displayedSuggestions.map((sug: any) => (
-                            <div key={sug.id} className="p-4 bg-white/[0.03] border border-white/[0.06] rounded-xl hover:border-white/10 transition-colors">
+                            <div key={sug.id} className="p-4 bg-slate-50 border border-slate-200 rounded-xl hover:border-slate-200 transition-colors">
                                 <div className="flex justify-between items-start mb-2">
-                                    <span className="text-[10px] font-bold text-white uppercase tracking-wider">{sug.title}</span>
+                                    <span className="text-[10px] font-bold text-slate-900 uppercase tracking-wider">{sug.title}</span>
                                     {sug.impact && (
-                                        <span className="text-[10px] font-semibold bg-white/5 border border-white/10 text-zinc-400 px-1.5 py-0.5 rounded">{sug.impact}</span>
+                                        <span className="text-[10px] font-semibold bg-slate-50 border border-slate-200 text-slate-500 px-1.5 py-0.5 rounded">{sug.impact}</span>
                                     )}
                                 </div>
-                                <p className="text-[13px] text-zinc-400 mb-3 leading-relaxed">{sug.description}</p>
+                                <p className="text-[13px] text-slate-500 mb-3 leading-relaxed">{sug.description}</p>
                                 {sug.recommendation && (
-                                    <div className="text-[12px] text-zinc-400 border-t border-white/[0.06] pt-3">
-                                        <span className="font-medium text-white">Öneri:</span> {sug.recommendation}
+                                    <div className="text-[12px] text-slate-500 border-t border-slate-200 pt-3">
+                                        <span className="font-medium text-slate-900">Öneri:</span> {sug.recommendation}
                                     </div>
                                 )}
                             </div>
@@ -409,7 +409,7 @@ export default function RisksPage() {
                         {suggestions.length > 2 && (
                             <button
                                 onClick={() => setShowAllSuggestions(!showAllSuggestions)}
-                                className="w-full py-2.5 border border-dashed border-white/10 rounded-xl text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/5 hover:border-white/20 flex items-center justify-center gap-2 transition-all"
+                                className="w-full py-2.5 border border-dashed border-slate-200 rounded-xl text-[13px] font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-300 flex items-center justify-center gap-2 transition-all"
                             >
                                 {showAllSuggestions ? 'Gizle' : <><Plus size={14} /> Tüm Stratejileri Gör</>}
                             </button>
