@@ -406,6 +406,26 @@ export const dailyReportsApi = {
     },
 }
 
+// ── Profiles API ────────────────────────────────────────────────────
+export const profilesApi = {
+    list: async (teamId: string) => {
+        const response = await api.get('/profiles', { params: { team_id: teamId } })
+        return response.data
+    },
+    getById: async (userId: string, teamId?: string) => {
+        const response = await api.get(`/profiles/${userId}`, { params: teamId ? { team_id: teamId } : undefined })
+        return response.data
+    },
+    analyze: async (userId: string, teamId?: string) => {
+        const response = await api.post(`/profiles/${userId}/analyze`, null, { params: teamId ? { team_id: teamId } : undefined })
+        return response.data
+    },
+    updateNotes: async (userId: string, teamId: string, notes: { content?: string; tags?: string[]; rating?: number }) => {
+        const response = await api.put(`/profiles/${userId}/notes`, notes, { params: { team_id: teamId } })
+        return response.data
+    },
+}
+
 // ── Teams API ───────────────────────────────────────────────────────
 export const teamsApi = {
     list: async () => {
