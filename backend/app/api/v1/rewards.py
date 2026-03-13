@@ -14,7 +14,7 @@ from app.schemas.reward import RewardResponse
 router = APIRouter()
 
 
-@router.get("/", response_model=List[RewardResponse])
+@router.get("", response_model=List[RewardResponse])
 async def list_rewards(
     current_user: Annotated[User, Depends(get_current_user)],
     team_id: str = None,

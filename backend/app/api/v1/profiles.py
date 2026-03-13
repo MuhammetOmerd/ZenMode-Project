@@ -13,7 +13,7 @@ from app.models.user import User
 router = APIRouter()
 
 
-@router.get("/")
+@router.get("")
 async def list_team_profiles(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],

@@ -10,17 +10,23 @@ import {
     AlertTriangle,
     Trophy,
     Settings,
-    LogOut
+    LogOut,
+    BrainCircuit,
+    Activity,
+    Network
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 
 const navItems = [
     { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { href: '/tasks', icon: CheckSquare, label: 'Görevler' },
-    { href: '/daily-report', icon: FileText, label: 'Günlük Rapor' },
+    { href: '/daily-evaluation', icon: FileText, label: 'Gün Sonu Değerlendirme' },
     { href: '/team', icon: Users, label: 'Takım' },
     { href: '/risks', icon: AlertTriangle, label: 'Risk Analizi' },
+    { href: '/health-matrix', icon: Activity, label: 'Sağlık Matrisi' },
+    { href: '/workflow', icon: Network, label: 'İş Akışı & Bağımlılık' },
     { href: '/rewards', icon: Trophy, label: 'Ödüller' },
+    { href: '/teamai-hub', icon: BrainCircuit, label: 'TeamAI Hub' },
 ]
 
 export function Sidebar() {

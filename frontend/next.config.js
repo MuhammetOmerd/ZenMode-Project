@@ -1,4 +1,6 @@
 /** @type {import('next').NextConfig} */
+const backendUrl = process.env.BACKEND_URL || 'http://localhost:8000';
+
 const nextConfig = {
     output: 'standalone',
     reactStrictMode: false, // Strict mode causes double renders in development
@@ -7,7 +9,7 @@ const nextConfig = {
         return [
             {
                 source: '/api/:path*',
-                destination: 'http://backend:8000/api/:path*',
+                destination: `${backendUrl}/api/:path*`,
             },
         ]
     },

@@ -15,7 +15,7 @@ from app.schemas.daily_report import DailyReportCreate, DailyReportResponse
 router = APIRouter()
 
 
-@router.get("/", response_model=List[DailyReportResponse])
+@router.get("", response_model=List[DailyReportResponse])
 async def list_daily_reports(
     current_user: Annotated[User, Depends(get_current_user)],
     team_id: str = None,
@@ -28,7 +28,7 @@ async def list_daily_reports(
     return []
 
 
-@router.post("/", response_model=DailyReportResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=DailyReportResponse, status_code=status.HTTP_201_CREATED)
 async def submit_daily_report(
     report_data: DailyReportCreate,
     current_user: Annotated[User, Depends(get_current_user)],

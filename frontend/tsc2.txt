@@ -1,0 +1,15 @@
+src/app/error.tsx(4,18): error TS2307: Cannot find module 'next/link' or its corresponding type declarations.
+src/app/layout.tsx(1,31): error TS2307: Cannot find module 'next' or its corresponding type declarations.
+src/app/layout.tsx(2,23): error TS2307: Cannot find module 'next/font/google' or its corresponding type declarations.
+src/app/login/page.tsx(4,27): error TS2307: Cannot find module 'next/navigation' or its corresponding type declarations.
+src/app/login/page.tsx(5,18): error TS2307: Cannot find module 'next/link' or its corresponding type declarations.
+src/app/not-found.tsx(1,18): error TS2307: Cannot find module 'next/link' or its corresponding type declarations.
+src/app/onboarding/page.tsx(4,27): error TS2307: Cannot find module 'next/navigation' or its corresponding type declarations.
+src/app/page.tsx(1,18): error TS2307: Cannot find module 'next/link' or its corresponding type declarations.
+src/app/register/page.tsx(4,27): error TS2307: Cannot find module 'next/navigation' or its corresponding type declarations.
+src/app/register/page.tsx(5,18): error TS2307: Cannot find module 'next/link' or its corresponding type declarations.
+src/components/auth-provider.tsx(4,40): error TS2307: Cannot find module 'next/navigation' or its corresponding type declarations.
+src/components/daily-evaluation/TeamPerformanceView.tsx(14,8): error TS2307: Cannot find module 'recharts' or its corresponding type declarations.
+src/components/layout/sidebar.tsx(3,18): error TS2307: Cannot find module 'next/link' or its corresponding type declarations.
+src/components/layout/sidebar.tsx(4,40): error TS2307: Cannot find module 'next/navigation' or its corresponding type declarations.
+src/hooks/use-auth.ts(3,27): error TS2307: Cannot find module 'next/navigation' or its corresponding type declarations.

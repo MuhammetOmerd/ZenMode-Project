@@ -1,118 +1,399 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+    User, Lock, Bell, Shield, LogOut, Check, Loader2,
+    ChevronRight, Trash2, Eye, EyeOff,
+} from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+
+type Section = 'profile' | 'security' | 'notifications' | 'account'
+
+const SECTIONS: { id: Section; label: string; icon: any; desc: string }[] = [
+    { id: 'profile',       label: 'Profil',    icon: User,   desc: 'Ad, email ve avatar' },
+    { id: 'security',      label: 'Güvenlik',  icon: Lock,   desc: 'Şifre değiştir' },
+    { id: 'notifications', label: 'Bildirimler', icon: Bell, desc: 'Email ve push tercihleri' },
+    { id: 'account',       label: 'Hesap',     icon: Shield, desc: 'Oturum ve hesap silme' },
+]
 
 export default function SettingsPage() {
     const { user, logout } = useAuthStore()
-    const [isSaving, setIsSaving] = useState(false)
-    const [formData, setFormData] = useState({
-        full_name: user?.full_name || '',
-        email: user?.email || '',
+    const router = useRouter()
+
+    const [activeSection, setActiveSection] = useState<Section>('profile')
+
+    // Profile
+    const [profile, setProfile]     = useState({ full_name: user?.full_name ?? '', email: user?.email ?? '' })
+    const [profileSaving, setProfileSaving] = useState(false)
+    const [profileSaved,  setProfileSaved]  = useState(false)
+
+    // Password
+    const [showPw, setShowPw]         = useState({ current: false, new: false, confirm: false })
+    const [password, setPassword]     = useState({ current: '', new: '', confirm: '' })
+    const [pwSaving, setPwSaving]     = useState(false)
+    const [pwSaved,  setPwSaved]      = useState(false)
+    const [pwError,  setPwError]      = useState('')
+
+    // Notifications
+    const [notifs, setNotifs] = useState({
+        email_tasks:   true,
+        email_reports: true,
+        email_badges:  false,
+        push_tasks:    false,
+        push_reports:  true,
     })
+    const [notifSaved, setNotifSaved] = useState(false)
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    // ── Handlers ────────────────────────────────────────────────────
+    const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault()
-        setIsSaving(true)
-
+        setProfileSaving(true)
         try {
-            // TODO: Implement profile update API
-            await new Promise(resolve => setTimeout(resolve, 500))
-            alert('Profil güncellendi!')
-        } catch (error) {
-            console.error(error)
+            // TODO: call profile update API when backend endpoint is ready
+            await new Promise((r) => setTimeout(r, 600))
+            setProfileSaved(true)
+            setTimeout(() => setProfileSaved(false), 2500)
         } finally {
-            setIsSaving(false)
+            setProfileSaving(false)
         }
     }
 
+    const handleChangePassword = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setPwError('')
+        if (password.new.length < 8)           { setPwError('Şifre en az 8 karakter olmalı'); return }
+        if (password.new !== password.confirm)  { setPwError('Yeni şifreler eşleşmiyor'); return }
+        if (!password.current)                  { setPwError('Mevcut şifrenizi girin'); return }
+        setPwSaving(true)
+        try {
+            // TODO: call password change API
+            await new Promise((r) => setTimeout(r, 600))
+            setPwSaved(true)
+            setPassword({ current: '', new: '', confirm: '' })
+            setTimeout(() => setPwSaved(false), 2500)
+        } finally {
+            setPwSaving(false)
+        }
+    }
+
+    const handleSaveNotifs = async () => {
+        await new Promise((r) => setTimeout(r, 400))
+        setNotifSaved(true)
+        setTimeout(() => setNotifSaved(false), 2000)
+    }
+
+    const handleLogout = () => {
+        logout()
+        router.push('/')
+    }
+
+    // ── Input helper ────────────────────────────────────────────────
+    const Input = ({
+        label, type = 'text', value, onChange, placeholder, disabled,
+        rightEl,
+    }: {
+        label: string
+        type?: string
+        value: string
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
+        placeholder?: string
+        disabled?: boolean
+        rightEl?: React.ReactNode
+    }) => (
+        <div>
+            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">{label}</label>
+            <div className="relative">
+                <input
+                    type={type}
+                    value={value}
+                    onChange={onChange}
+                    placeholder={placeholder}
+                    disabled={disabled}
+                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors pr-10"
+                />
+                {rightEl && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">{rightEl}</div>
+                )}
+            </div>
+        </div>
+    )
+
+    const SaveButton = ({
+        saving, saved, disabled, children,
+    }: {
+        saving: boolean
+        saved: boolean
+        disabled?: boolean
+        children?: React.ReactNode
+    }) => (
+        <button
+            type="submit"
+            disabled={saving || disabled}
+            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-500 disabled:opacity-60 transition-all"
+        >
+            {saving ? (
+                <Loader2 size={14} className="animate-spin" />
+            ) : saved ? (
+                <><Check size={14} /> Kaydedildi</>
+            ) : (
+                children ?? 'Kaydet'
+            )}
+        </button>
+    )
+
     return (
-        <div className="space-y-8 max-w-2xl">
+        <div className="max-w-3xl space-y-6">
+            {/* Header */}
             <div>
-                <h1 className="text-3xl font-bold">Ayarlar</h1>
-                <p className="text-muted-foreground mt-1">Hesap ve uygulama ayarlarınızı yönetin</p>
+                <h1 className="text-2xl font-bold text-white">Ayarlar</h1>
+                <p className="text-zinc-400 text-sm mt-0.5">Hesap ve uygulama tercihlerini yönet</p>
             </div>
 
-            {/* Profile Settings */}
-            <div className="bg-secondary/50 p-6 rounded-lg border border-border">
-                <h2 className="text-xl font-semibold mb-4">Profil Bilgileri</h2>
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <Input
-                        label="Ad Soyad"
-                        value={formData.full_name}
-                        onChange={(e) => setFormData(prev => ({ ...prev, full_name: e.target.value }))}
-                    />
-                    <Input
-                        label="Email"
-                        type="email"
-                        value={formData.email}
-                        onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                    />
-                    <Button type="submit" isLoading={isSaving}>
-                        Kaydet
-                    </Button>
-                </form>
-            </div>
-
-            {/* Password Change */}
-            <div className="bg-secondary/50 p-6 rounded-lg border border-border">
-                <h2 className="text-xl font-semibold mb-4">Şifre Değiştir</h2>
-                <form className="space-y-4">
-                    <Input
-                        label="Mevcut Şifre"
-                        type="password"
-                        placeholder="••••••••"
-                    />
-                    <Input
-                        label="Yeni Şifre"
-                        type="password"
-                        placeholder="••••••••"
-                    />
-                    <Input
-                        label="Yeni Şifre (Tekrar)"
-                        type="password"
-                        placeholder="••••••••"
-                    />
-                    <Button type="submit" variant="secondary">
-                        Şifreyi Güncelle
-                    </Button>
-                </form>
-            </div>
-
-            {/* Notifications */}
-            <div className="bg-secondary/50 p-6 rounded-lg border border-border">
-                <h2 className="text-xl font-semibold mb-4">Bildirim Ayarları</h2>
-                <div className="space-y-3">
-                    {[
-                        { id: 'email_tasks', label: 'Görev atamaları için email bildirimi' },
-                        { id: 'email_reports', label: 'Günlük rapor hatırlatması' },
-                        { id: 'email_badges', label: 'Yeni rozet kazandığımda' },
-                    ].map((item) => (
-                        <label key={item.id} className="flex items-center gap-3 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                defaultChecked
-                                className="w-4 h-4 rounded border-border bg-background text-primary focus:ring-primary"
-                            />
-                            <span>{item.label}</span>
-                        </label>
+            <div className="flex gap-6 items-start">
+                {/* Sidebar nav */}
+                <nav className="w-44 shrink-0 space-y-1">
+                    {SECTIONS.map((s) => (
+                        <button
+                            key={s.id}
+                            onClick={() => setActiveSection(s.id)}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm transition-all ${
+                                activeSection === s.id
+                                    ? 'bg-primary text-primary-foreground font-medium shadow-sm'
+                                    : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                            }`}
+                        >
+                            <s.icon size={14} />
+                            <span className="flex-1 text-left">{s.label}</span>
+                            {activeSection === s.id && <ChevronRight size={12} className="opacity-60" />}
+                        </button>
                     ))}
-                </div>
-            </div>
+                </nav>
 
-            {/* Danger Zone */}
-            <div className="bg-red-500/10 p-6 rounded-lg border border-red-500/30">
-                <h2 className="text-xl font-semibold mb-4 text-red-400">Tehlikeli Bölge</h2>
-                <div className="flex items-center justify-between">
-                    <div>
-                        <p className="font-medium">Çıkış Yap</p>
-                        <p className="text-sm text-muted-foreground">Tüm oturumlardan çıkış yapın</p>
-                    </div>
-                    <Button variant="destructive" onClick={logout}>
-                        Çıkış Yap
-                    </Button>
+                {/* Content panel */}
+                <div className="flex-1 min-w-0">
+                    {/* ── Profile ──────────────────────────────── */}
+                    {activeSection === 'profile' && (
+                        <div className="bg-secondary/50 rounded-2xl border border-border p-6">
+                            <h2 className="text-base font-semibold text-white mb-5">Profil Bilgileri</h2>
+
+                            {/* Avatar row */}
+                            <div className="flex items-center gap-4 mb-6 p-4 bg-white/5 rounded-xl border border-white/10">
+                                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500/30 to-violet-500/30 border border-white/10 flex items-center justify-center text-xl font-bold text-white shrink-0">
+                                    {profile.full_name?.[0]?.toUpperCase() ??
+                                     profile.email?.[0]?.toUpperCase() ?? '?'}
+                                </div>
+                                <div>
+                                    <p className="text-sm font-medium text-white">
+                                        {profile.full_name || 'İsim yok'}
+                                    </p>
+                                    <p className="text-xs text-zinc-500">{profile.email}</p>
+                                </div>
+                            </div>
+
+                            <form onSubmit={handleSaveProfile} className="space-y-4">
+                                <Input
+                                    label="Ad Soyad"
+                                    value={profile.full_name}
+                                    onChange={(e) => setProfile((p) => ({ ...p, full_name: e.target.value }))}
+                                    placeholder="Adınız Soyadınız"
+                                />
+                                <Input
+                                    label="Email"
+                                    type="email"
+                                    value={profile.email}
+                                    onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))}
+                                    placeholder="email@ornek.com"
+                                />
+                                <SaveButton saving={profileSaving} saved={profileSaved}>
+                                    Değişiklikleri Kaydet
+                                </SaveButton>
+                            </form>
+                        </div>
+                    )}
+
+                    {/* ── Security ──────────────────────────────── */}
+                    {activeSection === 'security' && (
+                        <div className="bg-secondary/50 rounded-2xl border border-border p-6">
+                            <h2 className="text-base font-semibold text-white mb-5">Şifre Değiştir</h2>
+
+                            <form onSubmit={handleChangePassword} className="space-y-4">
+                                {(
+                                    [
+                                        { key: 'current', label: 'Mevcut Şifre', placeholder: '••••••••' },
+                                        { key: 'new',     label: 'Yeni Şifre',   placeholder: 'En az 8 karakter' },
+                                        { key: 'confirm', label: 'Yeni Şifre (Tekrar)', placeholder: '••••••••' },
+                                    ] as { key: keyof typeof showPw; label: string; placeholder: string }[]
+                                ).map((f) => (
+                                    <Input
+                                        key={f.key}
+                                        label={f.label}
+                                        type={showPw[f.key] ? 'text' : 'password'}
+                                        value={password[f.key]}
+                                        onChange={(e) =>
+                                            setPassword((p) => ({ ...p, [f.key]: e.target.value }))
+                                        }
+                                        placeholder={f.placeholder}
+                                        rightEl={
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setShowPw((p) => ({ ...p, [f.key]: !p[f.key] }))
+                                                }
+                                                className="text-zinc-500 hover:text-zinc-300 transition-colors"
+                                            >
+                                                {showPw[f.key] ? <EyeOff size={14} /> : <Eye size={14} />}
+                                            </button>
+                                        }
+                                    />
+                                ))}
+
+                                {pwError && (
+                                    <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                                        {pwError}
+                                    </p>
+                                )}
+
+                                <SaveButton
+                                    saving={pwSaving}
+                                    saved={pwSaved}
+                                    disabled={!password.current || !password.new || !password.confirm}
+                                >
+                                    Şifreyi Güncelle
+                                </SaveButton>
+                            </form>
+                        </div>
+                    )}
+
+                    {/* ── Notifications ──────────────────────────────── */}
+                    {activeSection === 'notifications' && (
+                        <div className="bg-secondary/50 rounded-2xl border border-border p-6">
+                            <h2 className="text-base font-semibold text-white mb-5">
+                                Bildirim Tercihleri
+                            </h2>
+
+                            <div className="space-y-3 mb-6">
+                                {(
+                                    [
+                                        {
+                                            key: 'email_tasks',
+                                            label: 'Görev Atamaları',
+                                            desc: 'Yeni görev atandığında email al',
+                                            tag: 'Email',
+                                        },
+                                        {
+                                            key: 'email_reports',
+                                            label: 'Günlük Rapor Hatırlatması',
+                                            desc: 'Her gün saat 17:00\'de hatırlatma',
+                                            tag: 'Email',
+                                        },
+                                        {
+                                            key: 'email_badges',
+                                            label: 'Rozet Kazanımları',
+                                            desc: 'Yeni rozet kazandığında bildirim al',
+                                            tag: 'Email',
+                                        },
+                                        {
+                                            key: 'push_tasks',
+                                            label: 'Anlık Görev Bildirimleri',
+                                            desc: 'Tarayıcı push bildirimi olarak al',
+                                            tag: 'Push',
+                                        },
+                                        {
+                                            key: 'push_reports',
+                                            label: 'Rapor Başarı Bildirimleri',
+                                            desc: 'Rapor onaylandığında push al',
+                                            tag: 'Push',
+                                        },
+                                    ] as {
+                                        key: keyof typeof notifs
+                                        label: string
+                                        desc: string
+                                        tag: string
+                                    }[]
+                                ).map((item) => (
+                                    <div
+                                        key={item.key}
+                                        className="flex items-center justify-between p-4 bg-white/5 rounded-xl border border-white/10 hover:border-white/15 transition-colors"
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            <div>
+                                                <div className="flex items-center gap-2">
+                                                    <p className="text-sm font-medium text-white">
+                                                        {item.label}
+                                                    </p>
+                                                    <span className="text-[10px] px-1.5 py-0.5 bg-white/10 text-zinc-400 rounded border border-white/10">
+                                                        {item.tag}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-zinc-500 mt-0.5">{item.desc}</p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={() =>
+                                                setNotifs((p) => ({ ...p, [item.key]: !p[item.key] }))
+                                            }
+                                            className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ${
+                                                notifs[item.key] ? 'bg-blue-600' : 'bg-white/10'
+                                            }`}
+                                        >
+                                            <div
+                                                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                                                    notifs[item.key] ? 'translate-x-5' : 'translate-x-0.5'
+                                                }`}
+                                            />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <button
+                                onClick={handleSaveNotifs}
+                                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-500 transition-all"
+                            >
+                                {notifSaved ? <><Check size={14} /> Kaydedildi</> : 'Tercihleri Kaydet'}
+                            </button>
+                        </div>
+                    )}
+
+                    {/* ── Account ──────────────────────────────── */}
+                    {activeSection === 'account' && (
+                        <div className="space-y-4">
+                            {/* Logout */}
+                            <div className="bg-secondary/50 rounded-2xl border border-border p-6">
+                                <h2 className="text-base font-semibold text-white mb-1">
+                                    Oturum Yönetimi
+                                </h2>
+                                <p className="text-xs text-zinc-500 mb-4">
+                                    Tüm cihazlardan güvenli çıkış yap
+                                </p>
+                                <button
+                                    onClick={handleLogout}
+                                    className="flex items-center gap-2 px-5 py-2.5 bg-zinc-700 text-white rounded-xl text-sm font-medium hover:bg-zinc-600 transition-all"
+                                >
+                                    <LogOut size={14} />
+                                    Çıkış Yap
+                                </button>
+                            </div>
+
+                            {/* Danger zone */}
+                            <div className="bg-red-500/5 rounded-2xl border border-red-500/20 p-6">
+                                <h2 className="text-base font-semibold text-red-400 mb-1">
+                                    Tehlikeli Bölge
+                                </h2>
+                                <p className="text-xs text-zinc-500 mb-4">
+                                    Bu işlem geri alınamaz. Tüm verileriniz kalıcı olarak silinir.
+                                </p>
+                                <button
+                                    onClick={() => alert('Bu özellik henüz aktif değil.')}
+                                    className="flex items-center gap-2 px-5 py-2.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl text-sm font-medium hover:bg-red-500/20 transition-all"
+                                >
+                                    <Trash2 size={14} />
+                                    Hesabı Sil
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

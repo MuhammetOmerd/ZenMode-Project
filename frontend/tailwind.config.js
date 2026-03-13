@@ -6,6 +6,15 @@ module.exports = {
         './src/components/**/*.{js,ts,jsx,tsx,mdx}',
         './src/app/**/*.{js,ts,jsx,tsx,mdx}',
     ],
+    safelist: [
+        { pattern: /bg-(emerald|amber|red|slate)-500\/(10|20|30|40|50)/ },
+        { pattern: /border-(emerald|amber|red|slate)-500\/(20|30|40|50)/ },
+        'text-emerald-300', 'text-emerald-400',
+        'text-amber-200', 'text-amber-300', 'text-amber-400',
+        'text-red-400', 'text-red-500',
+        'text-slate-400', 'text-slate-500',
+        'bg-slate-800'
+    ],
     theme: {
         extend: {
             colors: {
