@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --background: 220 14% 96%;
   --foreground: 222 47% 11%;
   --primary: 221 83% 53%;
