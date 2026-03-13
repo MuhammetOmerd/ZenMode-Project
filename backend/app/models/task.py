@@ -1,0 +1,51 @@
+"""
+Task Model - For task assignment module
+"""
+from sqlalchemy import String, ForeignKey, Enum as SQLEnum, JSON, Integer, Float, Text, DateTime
+from sqlalchemy.orm import Mapped, mapped_column
+from datetime import datetime
+import enum
+
+from app.core.database import Base
+from app.models.base import UUIDMixin, TimestampMixin
+
+
+class TaskStatus(str, enum.Enum):
+    """Task status options."""
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    IN_REVIEW = "in_review"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class TaskPriority(str, enum.Enum):
+    """Task priority levels."""
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    URGENT = "urgent"
+
+
+class Task(Base, UUIDMixin, TimestampMixin):
+    """Task model for task assignment module."""
+    
+    __tablename__ = "tasks"
+
+    team_id: Mapped[str] = mapped_column(ForeignKey("teams.id"), nullable=False)
+    assignee_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=True)
+    
+    status: Mapped[TaskStatus] = mapped_column(SQLEnum(TaskStatus), default=TaskStatus.TODO)
+    priority: Mapped[TaskPriority] = mapped_column(SQLEnum(TaskPriority), default=TaskPriority.MEDIUM)
+    
+    difficulty_level: Mapped[int] = mapped_column(Integer, default=5)  # 1-10
+    skill_match_score: Mapped[float] = mapped_column(Float, nullable=True)
+    
+    ai_recommendations: Mapped[dict] = mapped_column(JSON, nullable=True)
+    
+    due_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)

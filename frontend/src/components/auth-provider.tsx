@@ -1,0 +1,76 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter, usePathname } from 'next/navigation'
+import { useAuthStore } from '@/stores/auth-store'
+import { authApi } from '@/lib/api'
+
+// Public routes - accessible without authentication
+const publicRoutes = ['/', '/login', '/register']
+
+// Auth only routes - if logged in, redirect to /dashboard
+const authOnlyRoutes = ['/', '/login', '/register']
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+    const router = useRouter()
+    const pathname = usePathname()
+    const { isAuthenticated, setAuth, logout, _hasHydrated, token } = useAuthStore()
+    const [isVerifying, setIsVerifying] = useState(true)
+
+    // Wait for hydration and verify token
+    useEffect(() => {
+        if (!_hasHydrated) return
+
+        const verifyAuth = async () => {
+            const storedToken = token || (typeof window !== 'undefined' ? localStorage.getItem('token') : null)
+
+            if (storedToken) {
+                try {
+                    const user = await authApi.me()
+                    setAuth(storedToken, user)
+                } catch (error) {
+                    // Token invalid - clear everything
+                    logout()
+                }
+            }
+
+            setIsVerifying(false)
+        }
+
+        verifyAuth()
+    }, [_hasHydrated])
+
+    // Handle redirects after verification
+    useEffect(() => {
+        if (!_hasHydrated || isVerifying) return
+
+        const isPublic = publicRoutes.includes(pathname)
+        const isAuthOnly = authOnlyRoutes.includes(pathname)
+
+        // If not authenticated and trying to access protected route
+        if (!isAuthenticated && !isPublic) {
+            router.replace('/login')
+            return
+        }
+
+        // If authenticated and on auth-only routes (landing/login/register), go to dashboard
+        if (isAuthenticated && isAuthOnly) {
+            router.replace('/dashboard')
+            return
+        }
+    }, [isAuthenticated, pathname, _hasHydrated, isVerifying, router])
+
+    // Show loading while hydrating or verifying
+    if (!_hasHydrated || isVerifying) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-background">
+                <div className="text-center">
+                    <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+                    <p className="mt-2 text-muted-foreground">Yükleniyor...</p>
+                </div>
+            </div>
+        )
+    }
+
+    return <>{children}</>
+}
