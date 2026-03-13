@@ -1,3 +1,4 @@
+'use client'
 import React from 'react';
 import { Activity, Users, Loader2 } from 'lucide-react';
 import { useApi } from '../hooks/useApi';

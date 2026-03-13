@@ -1,3 +1,4 @@
+'use client'
 import React, { useState } from 'react';
 import { Users, Mail, Phone, Calendar, Star, TrendingUp, Filter, AlertTriangle, ShieldCheck, UserPlus, FileText, CheckCircle2 } from 'lucide-react';
 

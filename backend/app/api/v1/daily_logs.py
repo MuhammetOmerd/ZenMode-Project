@@ -13,7 +13,7 @@ from app.schemas.daily_log import DailyLogCreate, DailyLogUpdate, DailyLogRespon
 
 router = APIRouter()
 
-@router.post("/", response_model=DailyLogResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=DailyLogResponse, status_code=status.HTTP_201_CREATED)
 async def create_daily_log(
     *,
     db: AsyncSession = Depends(get_db),
@@ -33,7 +33,7 @@ async def create_daily_log(
     return new_log
 
 
-@router.get("/", response_model=List[DailyLogResponse])
+@router.get("", response_model=List[DailyLogResponse])
 async def get_daily_logs(
     target_date: date,
     db: AsyncSession = Depends(get_db),

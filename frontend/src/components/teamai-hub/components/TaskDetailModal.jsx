@@ -1,3 +1,4 @@
+'use client'
 import React, { useState, useEffect } from 'react';
 import { X, Trash2, Save, ArrowRight, Zap, Clock, AlertTriangle, Tag, User, MessageSquare, Paperclip, BrainCircuit, Loader2, CheckCircle2 } from 'lucide-react';
 import { tasksApi } from '../lib/api';

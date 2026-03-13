@@ -1,3 +1,4 @@
+'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import {
     X, Download, FileText, Heart, AlertTriangle,

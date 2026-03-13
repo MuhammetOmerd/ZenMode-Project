@@ -63,7 +63,7 @@ export const tasksApi = {
         page?: number
         limit?: number
     }) => {
-        const response = await api.get('/tasks/', { params })
+        const response = await api.get('/tasks', { params })
         return response.data
     },
     getById: async (taskId: string) => {
@@ -79,7 +79,7 @@ export const tasksApi = {
         tags?: string[]
         assignee_avatar?: string
     }) => {
-        const response = await api.post('/tasks/', data)
+        const response = await api.post('/tasks', data)
         return response.data
     },
     update: async (taskId: string, data: {
@@ -124,7 +124,7 @@ export const tasksApi = {
 // ── Columns API ─────────────────────────────────────────────────────
 export const columnsApi = {
     list: async () => {
-        const response = await api.get('/columns/')
+        const response = await api.get('/columns')
         return response.data
     },
 }
@@ -140,13 +140,13 @@ export const dashboardApi = {
 // ── Notifications API ───────────────────────────────────────────────
 export const notificationsApi = {
     list: async (includeDynamic?: boolean) => {
-        const response = await api.get('/notifications/', {
+        const response = await api.get('/notifications', {
             params: includeDynamic ? { include_dynamic: 'true' } : undefined,
         })
         return response.data
     },
     create: async (data: { message: string; type?: string }) => {
-        const response = await api.post('/notifications/', data)
+        const response = await api.post('/notifications', data)
         return response.data
     },
     unreadCount: async () => {
@@ -309,7 +309,7 @@ export const riskApi = {
 // ── Users API ───────────────────────────────────────────────────────
 export const usersApi = {
     list: async () => {
-        const response = await api.get('/users/')
+        const response = await api.get('/users')
         return response.data
     },
     getById: async (userId: string) => {
@@ -324,7 +324,7 @@ export const usersApi = {
         workload_status?: string
         workload_color?: string
     }) => {
-        const response = await api.post('/users/', data)
+        const response = await api.post('/users', data)
         return response.data
     },
     update: async (userId: string, data: {
@@ -347,7 +347,7 @@ export const usersApi = {
 // ── Activity API ────────────────────────────────────────────────────
 export const activityApi = {
     list: async (params?: { limit?: number; offset?: number; type?: string }) => {
-        const response = await api.get('/activity/', { params })
+        const response = await api.get('/activity', { params })
         return response.data
     },
     log: async (data: {
@@ -357,11 +357,11 @@ export const activityApi = {
         entity_name?: string
         details?: string
     }) => {
-        const response = await api.post('/activity/', data)
+        const response = await api.post('/activity', data)
         return response.data
     },
     clear: async () => {
-        const response = await api.delete('/activity/')
+        const response = await api.delete('/activity')
         return response.data
     },
 }
@@ -369,7 +369,7 @@ export const activityApi = {
 // ── Search API ──────────────────────────────────────────────────────
 export const searchApi = {
     global: async (q: string, type?: 'all' | 'tasks' | 'pages' | 'users') => {
-        const response = await api.get('/search/', { params: { q, type } })
+        const response = await api.get('/search', { params: { q, type } })
         return response.data
     },
 }
@@ -389,11 +389,11 @@ export const aiApi = {
 // ── Daily Reports API ───────────────────────────────────────────────
 export const dailyReportsApi = {
     list: async (params?: { team_id?: string; start_date?: string; end_date?: string }) => {
-        const response = await api.get('/daily-reports/', { params })
+        const response = await api.get('/daily-reports', { params })
         return response.data
     },
     submit: async (data: any) => {
-        const response = await api.post('/daily-reports/', data)
+        const response = await api.post('/daily-reports', data)
         return response.data
     },
     getById: async (reportId: string) => {
@@ -409,11 +409,11 @@ export const dailyReportsApi = {
 // ── Teams API ───────────────────────────────────────────────────────
 export const teamsApi = {
     list: async () => {
-        const response = await api.get('/teams/')
+        const response = await api.get('/teams')
         return response.data
     },
     create: async (data: any) => {
-        const response = await api.post('/teams/', data)
+        const response = await api.post('/teams', data)
         return response.data
     },
 }
@@ -421,7 +421,7 @@ export const teamsApi = {
 // ── Rewards API ─────────────────────────────────────────────────────
 export const rewardsApi = {
     list: async (teamId?: string) => {
-        const response = await api.get('/rewards/', { params: teamId ? { team_id: teamId } : undefined })
+        const response = await api.get('/rewards', { params: teamId ? { team_id: teamId } : undefined })
         return response.data
     },
     leaderboard: async (teamId: string) => {
@@ -493,11 +493,11 @@ export const exportApi = {
 // -- Daily Logs API (daily_logs.py - Muhammet Omer tarafından eklendi)
 export const dailyLogsApi = {
     list: async (targetDate: string) => {
-        const response = await api.get('/daily-logs/', { params: { target_date: targetDate } })
+        const response = await api.get('/daily-logs', { params: { target_date: targetDate } })
         return response.data
     },
     create: async (data: Record<string, unknown>) => {
-        const response = await api.post('/daily-logs/', data)
+        const response = await api.post('/daily-logs', data)
         return response.data
     },
     update: async (logId: string, data: Record<string, unknown>) => {

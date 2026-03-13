@@ -64,7 +64,7 @@ async def global_search(q: Optional[str] = None, type: Optional[str] = "all"):
                     "id": u["id"],
                     "name": u.get("name"),
                     "role": u.get("role"),
-                    "avatar": u.get("avatar"),
+                    "avatar": u.get("avatar_url"),
                     "type": "user",
                 })
         results["users"] = matched[:5]
