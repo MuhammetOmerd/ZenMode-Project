@@ -42,7 +42,7 @@ export default function TasksPage() {
                     <AlertTriangle size={32} className="text-red-400 mx-auto mb-2" />
                     <p className="text-zinc-400 text-sm">Veriler yüklenirken hata oluştu</p>
                     <p className="text-zinc-500 text-xs mt-1">{error}</p>
-                    <p className="text-zinc-600 text-xs mt-3">oburmodul backend sunucusunun çalıştığından emin olun (port 3001)</p>
+                    <p className="text-zinc-600 text-xs mt-3">FastAPI backend sunucusunun çalıştığından emin olun (port 8000)</p>
                     <button onClick={() => refetch()} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500 transition-colors">
                         Tekrar Dene
                     </button>
