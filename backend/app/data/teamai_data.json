@@ -1,1 +1,23 @@
-{}
+{
+  "tasks": [],
+  "columns": [],
+  "health_stats": [],
+  "bottlenecks": [],
+  "risk_stats": [],
+  "app_config": [],
+  "notifications": [],
+  "activity_log": [],
+  "workflow_nodes": [],
+  "workflow_dependencies": [],
+  "workflow_stats": [],
+  "project_velocity": [],
+  "ai_insights": [],
+  "ai_suggestions": [],
+  "departments": [],
+  "roi_items": [],
+  "bottleneck_map_nodes": [],
+  "risk_timeline": [],
+  "risk_heatmap": [],
+  "risk_scenarios": [],
+  "users": []
+}
