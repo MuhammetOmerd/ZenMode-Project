@@ -437,3 +437,75 @@ export const rewardsApi = {
         return response.data
     },
 }
+
+// -- Health API (health.py)
+export const healthApi = {
+    stats: async () => {
+        const response = await api.get('/health/stats')
+        return response.data
+    },
+    departments: async () => {
+        const response = await api.get('/health/departments')
+        return response.data
+    },
+    roi: async () => {
+        const response = await api.get('/health/roi')
+        return response.data
+    },
+    bottleneckMap: async () => {
+        const response = await api.get('/health/bottleneck-map')
+        return response.data
+    },
+    aiInsight: async () => {
+        const response = await api.get('/health/ai-insight')
+        return response.data
+    },
+    createDepartment: async (data: Record<string, unknown>) => {
+        const response = await api.post('/health/departments', data)
+        return response.data
+    },
+    updateDepartment: async (deptId: string, data: Record<string, unknown>) => {
+        const response = await api.put(`/health/departments/${deptId}`, data)
+        return response.data
+    },
+    deleteDepartment: async (deptId: string) => {
+        const response = await api.delete(`/health/departments/${deptId}`)
+        return response.data
+    },
+}
+
+// -- Export API (export.py)
+export const exportApi = {
+    dashboard: async () => {
+        const response = await api.get('/export/dashboard', { responseType: 'text' })
+        return response.data
+    },
+    json: async () => {
+        const response = await api.get('/export/json')
+        return response.data
+    },
+    csv: async () => {
+        const response = await api.get('/export/csv', { responseType: 'text' })
+        return response.data
+    },
+}
+
+// -- Daily Logs API (daily_logs.py - Muhammet Omer tarafından eklendi)
+export const dailyLogsApi = {
+    list: async (targetDate: string) => {
+        const response = await api.get('/daily-logs/', { params: { target_date: targetDate } })
+        return response.data
+    },
+    create: async (data: Record<string, unknown>) => {
+        const response = await api.post('/daily-logs/', data)
+        return response.data
+    },
+    update: async (logId: string, data: Record<string, unknown>) => {
+        const response = await api.put(`/daily-logs/${logId}`, data)
+        return response.data
+    },
+    delete: async (logId: string) => {
+        const response = await api.delete(`/daily-logs/${logId}`)
+        return response.data
+    },
+}
