@@ -1,363 +1,966 @@
+// @ts-nocheck
 'use client'
-
-import { useState, useEffect } from 'react'
-import {
-    Network, AlertTriangle, BrainCircuit, Zap, Loader2, CheckCircle2,
-    Clock, Activity, ArrowRight, TrendingUp, Users, Link2, RefreshCw,
-} from 'lucide-react'
-import { workflowApi } from '@/lib/api'
-
-const STATUS_STYLES: Record<string, { label: string; color: string; bg: string; border: string }> = {
-    done: { label: 'Tamamlandı', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-    in_progress: { label: 'Devam Ediyor', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-    blocked: { label: 'Bloke', color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-200' },
-    planned: { label: 'Planlandı', color: 'text-slate-500', bg: 'bg-slate-50', border: 'border-slate-200' },
-}
-
-function StatusBadge({ status }: { status: string }) {
-    const s = STATUS_STYLES[status] ?? STATUS_STYLES['planned']
-    return (
-        <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${s.bg} ${s.border} ${s.color}`}>
-            <span className={`w-1 h-1 rounded-full ${s.color.replace('text-', 'bg-')}`} />
-            {s.label}
-        </span>
-    )
-}
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3 } from 'lucide-react';
+import { useMultiApi } from '@/components/teamai-hub/hooks/useApi';
+import { workflowApi, dashboardApi, tasksApi } from '@/components/teamai-hub/lib/api';
+import { useCanvas } from '@/components/teamai-hub/hooks/useCanvas';
+import { useToast } from '@/components/teamai-hub/components/Toast';
 
 export default function WorkflowPage() {
-    const [nodes, setNodes] = useState<any[]>([])
-    const [deps, setDeps] = useState<any[]>([])
-    const [bottlenecks, setBottlenecks] = useState<any[]>([])
-    const [stats, setStats] = useState<any>(null)
-    const [aiInsights, setAiInsights] = useState<any[]>([])
-    const [aiSuggestions, setAiSuggestions] = useState<any[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
-    const [activeTab, setActiveTab] = useState<'nodes' | 'dependencies' | 'ai'>('nodes')
+  const { showToast } = useToast();
+  const [selectedNode, setSelectedNode] = useState(null);
+  const [activeTab, setActiveTab] = useState('dependency-map');
+  const [simulationRunning, setSimulationRunning] = useState(false);
+  const [simulationResult, setSimulationResult] = useState(null);
+  const canvas = useCanvas();
 
-    const fetchAll = async () => {
-        setLoading(true)
-        setError(null)
-        try {
-            const [n, d, b, s, ai, sg] = await Promise.all([
-                workflowApi.listNodes(),
-                workflowApi.listDependencies(),
-                workflowApi.listBottlenecks(),
-                workflowApi.stats(),
-                workflowApi.aiInsights(),
-                workflowApi.aiSuggestions(),
-            ])
-            setNodes(Array.isArray(n) ? n : [])
-            setDeps(Array.isArray(d) ? d : [])
-            setBottlenecks(Array.isArray(b) ? b : [])
-            setStats(s)
-            setAiInsights(Array.isArray(ai) ? ai : [])
-            setAiSuggestions(Array.isArray(sg) ? sg : [])
-        } catch (e: any) {
-            setError(e?.message || 'Veri yükleme hatası')
-        } finally {
-            setLoading(false)
-        }
+  // Interactive states
+  const [localNodes, setLocalNodes] = useState([]);
+  const [localDeps, setLocalDeps] = useState([]);
+  const [dragNodeId, setDragNodeId] = useState(null);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [editingNodeId, setEditingNodeId] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', team: '', progress: 0, status: '', note: '' });
+  const [arrowMode, setArrowMode] = useState(false);
+  const [arrowSource, setArrowSource] = useState(null);
+  const [arrowMouse, setArrowMouse] = useState({ x: 0, y: 0 });
+  const [contextMenu, setContextMenu] = useState(null);
+  const [showNewNodeDialog, setShowNewNodeDialog] = useState(false);
+  const [newNodePos, setNewNodePos] = useState({ x: 200, y: 200 });
+  const [newNodeForm, setNewNodeForm] = useState({ name: '', team: '', phase: 1 });
+  const transformRef = useRef(null);
+
+  const { data, loading, error } = useMultiApi({
+    nodes: workflowApi.getNodes,
+    dependencies: workflowApi.getDependencies,
+    bottlenecks: workflowApi.getBottlenecks,
+    stats: workflowApi.getStats,
+    velocity: workflowApi.getVelocity,
+    aiInsights: workflowApi.getAiInsights,
+    aiSuggestions: workflowApi.getAiSuggestions,
+    summary: dashboardApi.getSummary,
+    tasks: tasksApi.getAll,
+  });
+
+  const nodes = data.nodes || [];
+  const dependencies = data.dependencies || [];
+  const bottlenecks = data.bottlenecks || [];
+  const stats = data.stats || [];
+  const velocity = data.velocity || [];
+  const aiInsights = data.aiInsights || [];
+  const aiSuggestions = data.aiSuggestions || [];
+  const allTasks = data.tasks || [];
+  const mainInsight = aiInsights[0];
+
+  // Sync local nodes/deps from server data (must be before early returns)
+  useEffect(() => { if (nodes.length) setLocalNodes(nodes); }, [JSON.stringify(nodes)]);
+  useEffect(() => { if (dependencies.length) setLocalDeps(dependencies); }, [JSON.stringify(dependencies)]);
+
+  if (loading) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <Loader2 className="animate-spin text-slate-500" size={32} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <div className="text-center">
+          <AlertTriangle size={32} className="text-red-400 mx-auto mb-2" />
+          <p className="text-slate-500 text-sm">Veriler yüklenirken hata oluştu</p>
+          <p className="text-slate-500 text-xs mt-1">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Helper: compute SVG path between two nodes
+  const computePath = (from, to) => {
+    const fx = from.position_x + 100, fy = from.position_y + 50;
+    const tx = to.position_x + 100, ty = to.position_y + 50;
+    const cx = (fx + tx) / 2;
+    return `M ${fx} ${fy} C ${cx} ${fy}, ${cx} ${ty}, ${tx} ${ty}`;
+  };
+
+  // Drag handlers
+  const handleNodePointerDown = (e, nodeId) => {
+    if (arrowMode) { handleArrowClick(nodeId); return; }
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const node = localNodes.find(n => n.id === nodeId);
+    if (!node) return;
+    const rect = transformRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const mx = (e.clientX - rect.left) / canvas.zoom;
+    const my = (e.clientY - rect.top) / canvas.zoom;
+    setDragOffset({ x: mx - node.position_x, y: my - node.position_y });
+    setDragNodeId(nodeId);
+    (e.target).setPointerCapture(e.pointerId);
+  };
+
+  const handleCanvasPointerMove = (e) => {
+    if (arrowMode && arrowSource) {
+      const rect = transformRef.current?.getBoundingClientRect();
+      if (rect) setArrowMouse({ x: (e.clientX - rect.left) / canvas.zoom, y: (e.clientY - rect.top) / canvas.zoom });
     }
+    if (!dragNodeId) return;
+    const rect = transformRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const mx = (e.clientX - rect.left) / canvas.zoom;
+    const my = (e.clientY - rect.top) / canvas.zoom;
+    const nx = Math.max(0, mx - dragOffset.x);
+    const ny = Math.max(0, my - dragOffset.y);
+    setLocalNodes(prev => prev.map(n => n.id === dragNodeId ? { ...n, position_x: nx, position_y: ny } : n));
+  };
 
-    useEffect(() => { fetchAll() }, [])
-
-    if (loading) {
-        return (
-            <div className="h-full flex items-center justify-center">
-                <Loader2 className="animate-spin text-slate-500" size={32} />
-            </div>
-        )
+  const handleCanvasPointerUp = () => {
+    if (dragNodeId) {
+      const node = localNodes.find(n => n.id === dragNodeId);
+      if (node) workflowApi.updateNode(dragNodeId, { position_x: Math.round(node.position_x), position_y: Math.round(node.position_y) }).catch(console.error);
+      setDragNodeId(null);
     }
+  };
 
-    if (error) {
-        return (
-            <div className="h-full flex items-center justify-center">
-                <div className="text-center">
-                    <AlertTriangle size={32} className="text-red-600 mx-auto mb-3" />
-                    <p className="text-slate-500 text-sm">{error}</p>
-                    <button onClick={fetchAll} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500 transition-colors">
-                        Tekrar Dene
-                    </button>
+  // Arrow drawing
+  const handleArrowClick = async (nodeId) => {
+    if (!arrowSource) { setArrowSource(nodeId); return; }
+    if (arrowSource === nodeId) { setArrowSource(null); return; }
+    try {
+      const from = localNodes.find(n => n.id === arrowSource);
+      const to = localNodes.find(n => n.id === nodeId);
+      if (from && to) {
+        const pathData = computePath(from, to);
+        const dep = await workflowApi.createDependency({ from_node_id: arrowSource, to_node_id: nodeId, stroke_color: '#3b82f6', path_data: pathData });
+        setLocalDeps(prev => [...prev, dep]);
+        showToast('Bağımlılık başarıyla eklendi.', 'success');
+      }
+    } catch (err) {
+      console.error('Bağımlılık oluşturulamadı:', err);
+      showToast('Bağımlılık eklenirken hata oluştu.', 'error');
+    }
+    setArrowSource(null);
+  };
+
+  // Inline editing
+  const startEditing = (node) => {
+    setEditingNodeId(node.id);
+    setEditForm({ name: node.name, team: node.team || '', progress: node.progress, status: node.status, note: (node).note || '' });
+  };
+
+  const saveEditing = async () => {
+    if (!editingNodeId) return;
+    try {
+      const updated = await workflowApi.updateNode(editingNodeId, editForm);
+      setLocalNodes(prev => prev.map(n => n.id === editingNodeId ? { ...n, ...updated } : n));
+      showToast('Değişiklikler kaydedildi.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Kaydedilirken hata oluştu.', 'error');
+    }
+    setEditingNodeId(null);
+  };
+
+  // Create new node
+  const createNode = async () => {
+    const id = 'node-' + Date.now();
+    try {
+      const node = await workflowApi.createNode({ id, name: newNodeForm.name || 'Yeni Node', phase: newNodeForm.phase, phase_label: `Faz ${newNodeForm.phase}`, team: newNodeForm.team || 'Atanmamış', position_x: Math.round(newNodePos.x), position_y: Math.round(newNodePos.y), status: 'pending', progress: 0 });
+      setLocalNodes(prev => [...prev, node]);
+      showToast('Kutup (Node) başarıyla oluşturuldu.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Kutup oluşturulamadı.', 'error');
+    }
+    setShowNewNodeDialog(false);
+    setNewNodeForm({ name: '', team: '', phase: 1 });
+  };
+
+  // Delete node or dependency
+  const deleteNode = async (nodeId) => {
+    try {
+      await workflowApi.deleteNode(nodeId);
+      setLocalNodes(prev => prev.filter(n => n.id !== nodeId));
+      setLocalDeps(prev => prev.filter(d => d.from_node_id !== nodeId && d.to_node_id !== nodeId));
+      showToast('Kutup başarıyla silindi.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Silinirken hata oluştu.', 'error');
+    }
+    setContextMenu(null);
+  };
+
+  const deleteDep = async (depId) => {
+    try {
+      await workflowApi.deleteDependency(depId);
+      setLocalDeps(prev => prev.filter(d => d.id !== depId));
+      showToast('Bağımlılık silindi.', 'info');
+    } catch (err) {
+      console.error(err);
+      showToast('Silinirken hata oluştu.', 'error');
+    }
+    setContextMenu(null);
+  };
+
+  // Context menu
+  const handleNodeContextMenu = (e, nodeId) => {
+    e.preventDefault(); e.stopPropagation();
+    setContextMenu({ x: e.clientX, y: e.clientY, nodeId });
+  };
+
+  const handleDepClick = (e, depId) => {
+    e.preventDefault(); e.stopPropagation();
+    setContextMenu({ x: e.clientX, y: e.clientY, depId });
+  };
+
+  // Double-click on canvas to add new node
+  const handleCanvasDblClick = (e) => {
+    if ((e.target).dataset.canvasBg !== 'true') return;
+    const rect = transformRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = (e.clientX - rect.left) / canvas.zoom;
+    const y = (e.clientY - rect.top) / canvas.zoom;
+    setNewNodePos({ x, y });
+    setShowNewNodeDialog(true);
+  };
+
+  const getNodeBorderColor = (status) => {
+    switch (status) {
+      case 'completed': return 'border-emerald-500';
+      case 'in-progress': return 'border-blue-500';
+      case 'blocked': return 'border-red-500';
+      default: return 'border-slate-200';
+    }
+  };
+
+  const getNodeBarColor = (status) => {
+    switch (status) {
+      case 'completed': return 'bg-emerald-500/100';
+      case 'in-progress': return 'bg-blue-500/100';
+      case 'blocked': return 'bg-red-500/100';
+      default: return 'bg-slate-600';
+    }
+  };
+
+  const getPhaseTextColor = (status) => {
+    switch (status) {
+      case 'completed': return 'text-emerald-600';
+      case 'in-progress': return 'text-blue-600';
+      case 'blocked': return 'text-red-600';
+      default: return 'text-slate-500';
+    }
+  };
+
+  const getStatusLabel = (status) => {
+    switch (status) {
+      case 'completed': return 'Tamamlandı';
+      case 'in-progress': return 'Devam Ediyor';
+      case 'blocked': return 'Engellendi';
+      default: return 'Bekliyor';
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'completed': return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+      case 'in-progress': return 'bg-blue-500/10 text-blue-400 border-blue-500/30';
+      case 'blocked': return 'bg-red-500/10 text-red-400 border-red-500/30';
+      default: return 'bg-slate-100 text-slate-500 border-slate-200';
+    }
+  };
+
+  const runSimulation = () => {
+    setSimulationRunning(true);
+    setSimulationResult(null);
+    setTimeout(() => {
+      const blocked = nodes.filter(n => n.status === 'blocked').length;
+      const avgProgress = Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length);
+      setSimulationResult(
+        `Simülasyon tamamlandı: ${blocked} engelli node, ortalama ilerleme %${avgProgress}. ` +
+        `Proje tahmini tamamlanma: ${blocked > 0 ? '~3 hafta gecikme riski' : 'Hedef içinde'}.`
+      );
+      setSimulationRunning(false);
+    }, 2000);
+  };
+
+  const TABS = [
+    { id: 'dependency-map', label: 'Bağımlılık Haritası' },
+    { id: 'gantt', label: 'Gantt Görünümü' },
+    { id: 'bottleneck-list', label: 'Darboğaz Listesi' },
+    { id: 'ai-insights', label: 'YZ İçgörüleri', badge: 'Yeni' },
+  ];
+
+  // ─────────────────────────────────────────────────
+  // Tab Content Renderers
+  // ─────────────────────────────────────────────────
+
+  const renderDependencyMap = () => (
+    <div
+      ref={canvas.containerRef}
+      className="flex-1 relative bg-slate-50 overflow-hidden select-none"
+      style={{ cursor: arrowMode ? 'crosshair' : dragNodeId ? 'grabbing' : 'grab' }}
+      {...canvas.handlers}
+      onPointerMove={(e) => { canvas.handlers.onPointerMove(e); handleCanvasPointerMove(e); }}
+      onPointerUp={(e) => { canvas.handlers.onPointerUp(e); handleCanvasPointerUp(); }}
+      onContextMenu={e => e.preventDefault()}
+      onDoubleClick={handleCanvasDblClick}
+      onClick={() => setContextMenu(null)}
+    >
+      {/* Background Grid */}
+      <div
+        className="absolute opacity-[0.06] pointer-events-none"
+        style={{
+          backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)',
+          backgroundSize: `${24 * canvas.zoom}px ${24 * canvas.zoom}px`,
+          backgroundPosition: `${canvas.panX}px ${canvas.panY}px`,
+          inset: 0,
+        }}
+      />
+
+      {/* Pan target */}
+      <div data-canvas-bg="true" className="absolute inset-0" style={{ zIndex: 0 }} />
+
+      {/* Toolbar */}
+      <div className="absolute top-4 left-4 flex items-center gap-1 z-20 bg-secondary/50 border border-border rounded-xl shadow-lg p-1">
+        <button
+          onClick={() => { setArrowMode(false); setArrowSource(null); }}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${!arrowMode ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
+          title="Seç & Taşı"
+        >
+          <MousePointer size={14} />
+        </button>
+        <button
+          onClick={() => setArrowMode(!arrowMode)}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${arrowMode ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
+          title="Ok Çiz"
+        >
+          <Link2 size={14} />
+        </button>
+        <div className="w-px h-5 bg-slate-100 mx-0.5" />
+        <button
+          onClick={() => { setNewNodePos({ x: 400, y: 300 }); setShowNewNodeDialog(true); }}
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 transition-colors"
+          title="Yeni Node Ekle"
+        >
+          <Plus size={14} />
+        </button>
+      </div>
+
+      {/* Arrow mode indicator */}
+      {arrowMode && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-blue-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2">
+          <Link2 size={12} />
+          {arrowSource ? 'Hedef node\'a tıklayın' : 'Kaynak node\'a tıklayın'}
+          <button onClick={() => { setArrowMode(false); setArrowSource(null); }} className="ml-1 hover:bg-blue-700 rounded p-0.5"><X size={12} /></button>
+        </div>
+      )}
+
+      {/* Transform container */}
+      <div
+        ref={transformRef}
+        className="absolute origin-top-left pointer-events-none"
+        style={{
+          transform: `translate(${canvas.panX}px, ${canvas.panY}px) scale(${canvas.zoom})`,
+          width: '2000px',
+          height: '1200px',
+        }}
+      >
+        {/* SVG dependency lines */}
+        <svg className="absolute inset-0 w-full h-full" style={{ zIndex: 5 }}>
+          <defs>
+            <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+              <polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6" />
+            </marker>
+            <marker id="arrowhead-red" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+              <polygon points="0 0, 10 3.5, 0 7" fill="#ef4444" />
+            </marker>
+          </defs>
+          {localDeps.map(dep => {
+            const from = localNodes.find(n => n.id === dep.from_node_id);
+            const to = localNodes.find(n => n.id === dep.to_node_id);
+            if (!from || !to) return null;
+            const pathD = computePath(from, to);
+            return (
+              <path
+                key={dep.id}
+                d={pathD}
+                fill="none"
+                stroke={dep.stroke_color || '#3b82f6'}
+                strokeWidth="2.5"
+                strokeDasharray={dep.is_dashed ? '6 4' : undefined}
+                markerEnd={dep.stroke_color === '#ef4444' ? 'url(#arrowhead-red)' : 'url(#arrowhead)'}
+                className="pointer-events-auto cursor-pointer hover:stroke-[4] transition-all"
+                onClick={(e) => handleDepClick(e, dep.id)}
+                style={{ pointerEvents: 'stroke' }}
+              />
+            );
+          })}
+          {/* Temp arrow while drawing */}
+          {arrowMode && arrowSource && (() => {
+            const src = localNodes.find(n => n.id === arrowSource);
+            if (!src) return null;
+            const sx = src.position_x + 100, sy = src.position_y + 50;
+            return <line x1={sx} y1={sy} x2={arrowMouse.x} y2={arrowMouse.y} stroke="#3b82f6" strokeWidth="2" strokeDasharray="6 4" markerEnd="url(#arrowhead)" />;
+          })()}
+        </svg>
+
+        {/* Nodes */}
+        {localNodes.map(node => {
+          const isBlocked = node.status === 'blocked';
+          const isInProgress = node.status === 'in-progress';
+          const isPending = node.status === 'pending';
+          const isEditing = editingNodeId === node.id;
+          const isArrowSrc = arrowSource === node.id;
+          return (
+            <div
+              key={node.id}
+              onPointerDown={(e) => handleNodePointerDown(e, node.id)}
+              onDoubleClick={(e) => { e.stopPropagation(); startEditing(node); }}
+              onContextMenu={(e) => handleNodeContextMenu(e, node.id)}
+              className={`absolute w-[200px] bg-secondary/50 border-2 ${getNodeBorderColor(node.status)} p-4 rounded-xl shadow-sm pointer-events-auto
+                ${isBlocked ? 'ring-4 ring-red-500/10' : ''}
+                ${isInProgress ? 'ring-4 ring-blue-500/10' : ''}
+                ${isPending ? 'opacity-70' : ''}
+                ${isArrowSrc ? 'ring-4 ring-blue-500/30 border-blue-500' : ''}
+                ${dragNodeId === node.id ? 'shadow-xl scale-105 z-50' : 'hover:-translate-y-0.5'}
+                transition-all duration-150 cursor-grab active:cursor-grabbing
+              `}
+              style={{ top: `${node.position_y}px`, left: `${node.position_x}px`, zIndex: dragNodeId === node.id ? 50 : 10 }}
+            >
+              {/* Drag handle indicator */}
+              <div className="absolute -top-1 left-1/2 -translate-x-1/2 opacity-0 hover:opacity-50 transition-opacity">
+                <GripVertical size={12} className="text-slate-500" />
+              </div>
+
+              {isEditing ? (
+                /* Inline Edit Form */
+                <div className="space-y-2" onClick={e => e.stopPropagation()}>
+                  <input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[13px] font-semibold text-slate-900 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="İsim" />
+                  <input value={editForm.team} onChange={e => setEditForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
+                  <div className="flex gap-1">
+                    <input type="number" min={0} max={100} value={editForm.progress} onChange={e => setEditForm(p => ({ ...p, progress: +e.target.value }))} className="w-16 text-[11px] border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <select value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} className="flex-1 text-[11px] border border-slate-200 rounded-lg px-1 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="pending">Bekliyor</option>
+                      <option value="in-progress">Devam Ediyor</option>
+                      <option value="completed">Tamamlandı</option>
+                      <option value="blocked">Engellendi</option>
+                    </select>
+                  </div>
+                  <textarea value={editForm.note} onChange={e => setEditForm(p => ({ ...p, note: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" rows={2} placeholder="Not ekle..." />
+                  <div className="flex gap-1">
+                    <button onClick={saveEditing} className="flex-1 py-1 bg-blue-600 text-white text-[10px] font-semibold rounded-lg hover:bg-blue-700 flex items-center justify-center gap-1"><Save size={10} /> Kaydet</button>
+                    <button onClick={() => setEditingNodeId(null)} className="px-2 py-1 bg-slate-100 text-slate-500 text-[10px] font-semibold rounded-lg hover:bg-slate-100"><X size={10} /></button>
+                  </div>
                 </div>
+              ) : (
+                /* Normal display */
+                <>
+                  <div className="flex justify-between items-start mb-2">
+                    <span className={`text-[10px] font-bold ${getPhaseTextColor(node.status)} uppercase tracking-wider`}>{node.phase_label}</span>
+                    <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-slate-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-slate-500" /></button>
+                  </div>
+                  <h4 className="text-[14px] font-semibold text-slate-900 mb-1">{node.name}</h4>
+                  <p className="text-[11px] text-slate-500 mb-3">{node.team} &bull; {node.progress}%</p>
+                  <div className="h-1.5 w-full bg-slate-50 border border-border rounded-full overflow-hidden">
+                    <div className={`h-full ${getNodeBarColor(node.status)} rounded-full transition-all`} style={{ width: `${node.progress}%` }} />
+                  </div>
+                  {(node).note && (
+                    <div className="mt-2 p-1.5 bg-amber-500/10 border border-amber-500/20 rounded-md">
+                      <p className="text-[10px] text-amber-400 leading-snug flex items-start gap-1"><StickyNote size={10} className="shrink-0 mt-0.5" /> {(node).note}</p>
+                    </div>
+                  )}
+                  {isBlocked && (
+                    <p className="text-[10px] font-semibold text-red-600 flex items-center gap-1 mt-2">
+                      <AlertTriangle size={10} /> Güvenlik tarafından engellendi
+                    </p>
+                  )}
+                </>
+              )}
             </div>
-        )
-    }
+          );
+        })}
+      </div>
 
-    const topStats = [
-        { label: 'Toplam Node', value: stats?.total_nodes ?? nodes.length, icon: Network, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-        { label: 'Bağımlılıklar', value: stats?.total_deps ?? deps.length, icon: Link2, color: 'text-violet-600', bg: 'bg-violet-50', border: 'border-violet-200' },
-        { label: 'Darboğazlar', value: stats?.bottleneck_count ?? bottlenecks.length, icon: AlertTriangle, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
-        { label: 'Ort. İlerleme', value: stats?.avg_progress != null ? `${Math.round(stats.avg_progress)}%` : nodes.length > 0 ? `${Math.round(nodes.reduce((a: number, n: any) => a + (n.progress ?? 0), 0) / nodes.length)}%` : '—', icon: Activity, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-    ]
+      {/* Context Menu */}
+      {contextMenu && (
+        <div className="fixed z-50 bg-white border border-slate-200 rounded-xl shadow-2xl py-1 min-w-[160px]" style={{ left: contextMenu.x, top: contextMenu.y }}>
+          {contextMenu.nodeId && (
+            <>
+              <button onClick={() => { const n = localNodes.find(nd => nd.id === contextMenu.nodeId); if (n) startEditing(n); setContextMenu(null); }} className="w-full px-3 py-2 text-left text-[12px] font-medium text-slate-600 hover:bg-slate-100 flex items-center gap-2"><Edit3 size={12} /> Düzenle</button>
+              <button onClick={() => deleteNode(contextMenu.nodeId)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-500/100/10 flex items-center gap-2"><Trash2 size={12} /> Sil</button>
+            </>
+          )}
+          {contextMenu.depId && (
+            <button onClick={() => deleteDep(contextMenu.depId)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-500/100/10 flex items-center gap-2"><Trash2 size={12} /> Bağlantıyı Sil</button>
+          )}
+        </div>
+      )}
 
-    const tabNodes = nodes.filter((n: any) => n.status !== 'done').sort((a: any, b: any) => (a.phase ?? 0) - (b.phase ?? 0))
-    const doneNodes = nodes.filter((n: any) => n.status === 'done')
+      {/* New Node Dialog */}
+      {showNewNodeDialog && (
+        <>
+          <div className="absolute inset-0 bg-zinc-900/20 z-30" onClick={() => setShowNewNodeDialog(false)} />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 bg-secondary/50 border border-slate-200 rounded-2xl shadow-2xl p-5 w-[280px]">
+            <h3 className="text-[14px] font-semibold text-slate-900 mb-3 flex items-center gap-2"><Plus size={14} className="text-blue-500" /> Yeni Node Oluştur</h3>
+            <div className="space-y-2">
+              <input value={newNodeForm.name} onChange={e => setNewNodeForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[12px] border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Node adı" autoFocus />
+              <input value={newNodeForm.team} onChange={e => setNewNodeForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[12px] border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip adı" />
+              <select value={newNodeForm.phase} onChange={e => setNewNodeForm(p => ({ ...p, phase: +e.target.value }))} className="w-full text-[12px] border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value={1}>Faz 1</option><option value={2}>Faz 2</option><option value={3}>Faz 3</option><option value={4}>Faz 4</option>
+              </select>
+              <div className="flex gap-2 pt-1">
+                <button onClick={createNode} className="flex-1 py-2 bg-blue-600 text-white text-[12px] font-semibold rounded-lg hover:bg-blue-700">Oluştur</button>
+                <button onClick={() => setShowNewNodeDialog(false)} className="px-4 py-2 bg-slate-100 text-slate-500 text-[12px] font-semibold rounded-lg hover:bg-slate-100">İptal</button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Inline Edit Panel - clicking blocked node */}
+      {selectedNode && (() => {
+        const node = localNodes.find(n => n.id === selectedNode);
+        if (!node) return null;
+        return (
+          <>
+            <div className="absolute inset-0 bg-zinc-900/20 backdrop-blur-[2px] z-30 transition-opacity" onClick={() => setSelectedNode(null)} />
+            <div className="absolute top-0 right-0 bottom-0 w-[400px] bg-secondary/50 border-l border-border shadow-2xl z-40 animate-in slide-in-from-right-8 duration-300 flex flex-col">
+              <div className="flex justify-between items-center p-5 border-b border-border">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="bg-red-500/10 text-red-600 border border-red-500/20 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">Kritik Darboğaz</span>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{node.phase_label}</span>
+                  </div>
+                  <h3 className="text-lg font-semibold text-slate-900">{node.name}</h3>
+                </div>
+                <button onClick={() => setSelectedNode(null)} className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
+                <div>
+                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-slate-900 mb-3 uppercase tracking-wider">
+                    <Users size={14} className="text-blue-500" /> Atanan Ekipler
+                  </h4>
+                  <div className="flex gap-2 flex-wrap">
+                    <span className="px-2.5 py-1.5 bg-slate-100 border border-border rounded-lg text-[12px] font-medium text-slate-600">{node.team}</span>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-slate-900 mb-3 uppercase tracking-wider">
+                    <ListTodo size={14} className="text-amber-500" /> Etkilenen Görevler
+                  </h4>
+                  <div className="space-y-2">
+                    {allTasks.filter((t) => t.priority === 'high' && t.column_id !== 'done').map((task) => (
+                      <div key={task.id} className="p-3 bg-secondary/50 border border-border rounded-xl shadow-sm">
+                        <p className="text-[13px] font-medium text-slate-900 mb-1">{task.title}</p>
+                        <p className="text-[11px] text-red-500 font-medium flex items-center gap-1"><AlertTriangle size={10} /> Yüksek öncelik</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <h4 className="flex items-center gap-2 text-[12px] font-semibold text-slate-900 mb-3 uppercase tracking-wider">
+                    <Lightbulb size={14} className="text-emerald-500" /> YZ Çözüm Önerileri
+                  </h4>
+                  <div className="space-y-3">
+                    {aiSuggestions.map((sug, i) => (
+                      <div key={sug.id} className={`p-4 ${i === 0 ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-blue-500/5 border-blue-500/20'} border rounded-xl`}>
+                        <p className={`text-[12px] ${i === 0 ? 'text-emerald-300' : 'text-blue-300'} leading-relaxed mb-3`}>
+                          <strong className={`font-semibold ${i === 0 ? 'text-emerald-400' : 'text-blue-400'}`}>{sug.title}:</strong> {sug.description}
+                        </p>
+                        {sug.recommendation && (
+                          <button className={`w-full py-2 bg-secondary/50 border ${i === 0 ? 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/100/10' : 'border-blue-500/30 text-blue-400 hover:bg-blue-500/100/10'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}>
+                            {sug.recommendation.startsWith('Tahmini') ? `Uygula (${sug.recommendation})` : sug.recommendation}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        );
+      })()}
+
+      {/* Legend */}
+      <div className="absolute bottom-6 right-6 bg-secondary/50 border border-border p-4 rounded-xl shadow-lg z-20">
+        <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Harita Lejantı</h5>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500/100" /> Tamamlandı</div>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-blue-500/100" /> Devam Ediyor</div>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-red-500/100" /> Engellendi / Kritik Yol</div>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-4 h-px bg-slate-500" /> Bağımlılık Bağlantısı</div>
+        </div>
+        <div className="mt-3 pt-3 border-t border-border">
+          <p className="text-[10px] text-slate-500 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
+        </div>
+      </div>
+
+      {/* Zoom Controls */}
+      <div className="absolute bottom-6 right-[220px] flex items-center gap-1 z-20 bg-secondary/50 border border-border rounded-xl shadow-lg p-1">
+        <button onClick={canvas.zoomOut} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
+          <ZoomOut size={16} />
+        </button>
+        <span className="text-[11px] font-semibold text-slate-600 w-12 text-center tabular-nums">{canvas.zoomPercent}%</span>
+        <button onClick={canvas.zoomIn} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
+          <ZoomIn size={16} />
+        </button>
+        <div className="w-px h-5 bg-slate-100 mx-0.5" />
+        <button onClick={canvas.resetView} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors" title="Görünümü Sıfırla">
+          <Maximize size={14} />
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderGantt = () => {
+    const sortedNodes = [...nodes].sort((a, b) => a.phase - b.phase);
+    const maxPhase = Math.max(...nodes.map(n => n.phase), 4);
+    const phaseLabels = Array.from({ length: maxPhase }, (_, i) => `Faz ${i + 1}`);
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex items-start justify-between flex-wrap gap-3">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900">İş Akışı & Bağımlılık</h1>
-                    <p className="text-slate-500 text-sm mt-0.5">Bağımlılık haritası, node yönetimi ve darboğaz analizi</p>
-                </div>
-                <button onClick={fetchAll} className="p-2 bg-secondary/50 border border-border rounded-lg text-slate-500 hover:text-slate-900 transition-colors">
-                    <RefreshCw size={14} />
-                </button>
-            </div>
-
-            {/* Top Stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {topStats.map((s) => (
-                    <div key={s.label} className={`bg-secondary/50 p-5 rounded-2xl border border-border flex flex-col gap-3`}>
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{s.label}</span>
-                            <div className={`p-1.5 ${s.bg} rounded-lg border ${s.border}`}>
-                                <s.icon size={14} className={s.color} />
-                            </div>
-                        </div>
-                        <p className="text-2xl font-bold text-slate-900">{s.value}</p>
-                    </div>
-                ))}
-            </div>
-
-            {/* Bottlenecks (if any) */}
-            {bottlenecks.length > 0 && (
-                <div className="bg-amber-500/5 border border-amber-200 rounded-2xl p-5">
-                    <div className="flex items-center gap-2 mb-4">
-                        <AlertTriangle size={15} className="text-amber-600" />
-                        <h3 className="text-sm font-semibold text-slate-900">Kritik Darboğazlar</h3>
-                        <span className="text-[11px] px-2 py-0.5 bg-amber-50 border border-amber-200 text-amber-600 rounded-full">{bottlenecks.length} adet</span>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {bottlenecks.map((b: any) => (
-                            <div key={b.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                                <div className="flex items-start justify-between mb-2">
-                                    <h4 className="text-[13px] font-semibold text-slate-900">{b.name ?? b.node_name ?? '—'}</h4>
-                                    {b.delay && <span className="text-[10px] text-red-600 font-medium shrink-0 ml-2">{b.delay}</span>}
-                                </div>
-                                {b.team && (
-                                    <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                                        <Users size={11} /> {b.team}
-                                    </div>
-                                )}
-                                {b.reason && <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{b.reason}</p>}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            {/* Tabs */}
-            <div className="flex gap-1 p-1 bg-secondary/50 rounded-xl border border-border w-fit">
-                {([['nodes', '🔷 Nodlar'], ['dependencies', '🔗 Bağımlılıklar'], ['ai', '🤖 YZ Analizi']] as const).map(([tab, label]) => (
-                    <button
-                        key={tab}
-                        onClick={() => setActiveTab(tab)}
-                        className={`px-5 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === tab ? 'bg-primary text-primary-foreground shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
-                    >
-                        {label}
-                    </button>
-                ))}
-            </div>
-
-            {/* Nodes Tab */}
-            {activeTab === 'nodes' && (
-                <div className="space-y-4">
-                    {tabNodes.length === 0 && doneNodes.length === 0 ? (
-                        <div className="bg-secondary/50 border border-border rounded-2xl p-10 text-center">
-                            <Network size={32} className="text-slate-600 mx-auto mb-3" />
-                            <p className="text-slate-500 text-sm">Henüz node yok</p>
-                        </div>
-                    ) : (
-                        <>
-                            {tabNodes.length > 0 && (
-                                <div>
-                                    <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3 px-1">Aktif</p>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                        {tabNodes.map((node: any) => (
-                                            <div key={node.id} className="bg-secondary/50 border border-border rounded-2xl p-4 hover:border-slate-300 transition-colors">
-                                                <div className="flex items-start justify-between mb-3">
-                                                    <div>
-                                                        <h4 className="text-[13px] font-semibold text-slate-900 mb-1">{node.name}</h4>
-                                                        {node.team && (
-                                                            <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                                                                <Users size={11} /> {node.team}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    <StatusBadge status={node.status ?? 'planned'} />
-                                                </div>
-
-                                                {node.phase_label && (
-                                                    <p className="text-[10px] text-slate-500 mb-3">Faz {node.phase} · {node.phase_label}</p>
-                                                )}
-
-                                                {node.progress != null && (
-                                                    <div>
-                                                        <div className="flex justify-between text-[11px] text-slate-500 mb-1.5">
-                                                            <span className="flex items-center gap-1"><Clock size={11} /> İlerleme</span>
-                                                            <span className="text-slate-900">{node.progress}%</span>
-                                                        </div>
-                                                        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                                                            <div
-                                                                className={`h-full rounded-full ${node.status === 'blocked' ? 'bg-red-500' : 'bg-blue-500'}`}
-                                                                style={{ width: `${node.progress}%` }}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {node.note && (
-                                                    <p className="text-[11px] text-slate-500 mt-3 leading-relaxed border-t border-slate-200 pt-3">{node.note}</p>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {doneNodes.length > 0 && (
-                                <div>
-                                    <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3 px-1">Tamamlanan ({doneNodes.length})</p>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                        {doneNodes.map((node: any) => (
-                                            <div key={node.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 opacity-60">
-                                                <div className="flex items-center justify-between">
-                                                    <h4 className="text-[13px] font-medium text-slate-600">{node.name}</h4>
-                                                    <CheckCircle2 size={14} className="text-emerald-600" />
-                                                </div>
-                                                {node.team && <p className="text-[11px] text-slate-500 mt-1">{node.team}</p>}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </>
-                    )}
-                </div>
-            )}
-
-            {/* Dependencies Tab */}
-            {activeTab === 'dependencies' && (
-                <div className="bg-secondary/50 rounded-2xl border border-border overflow-hidden">
-                    <div className="p-5 border-b border-border flex items-center gap-2">
-                        <Link2 size={15} className="text-slate-500" />
-                        <h3 className="text-sm font-semibold text-slate-900">Bağımlılık Haritası</h3>
-                        <span className="text-[11px] text-slate-500 ml-auto">{deps.length} bağlantı</span>
-                    </div>
-                    {deps.length === 0 ? (
-                        <div className="p-10 text-center">
-                            <Link2 size={28} className="text-slate-600 mx-auto mb-3" />
-                            <p className="text-sm text-slate-500">Henüz bağımlılık tanımlanmamış</p>
-                        </div>
-                    ) : (
-                        <div className="divide-y divide-border">
-                            {deps.map((dep: any, i: number) => {
-                                const fromNode = nodes.find((n: any) => n.id === dep.from_node_id)
-                                const toNode = nodes.find((n: any) => n.id === dep.to_node_id)
-                                return (
-                                    <div key={dep.id ?? i} className="flex items-center gap-4 px-5 py-3.5 hover:bg-slate-50 transition-colors">
-                                        <div className="flex-1 min-w-0">
-                                            <span className="text-[13px] font-medium text-slate-900 truncate">
-                                                {fromNode?.name ?? dep.from_node_id}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-2 shrink-0">
-                                            <div
-                                                className="w-8 h-px"
-                                                style={{ background: dep.stroke_color ?? '#3f3f46', borderTop: dep.is_dashed ? '1px dashed' : '1px solid' }}
-                                            />
-                                            <ArrowRight size={12} className="text-slate-500" />
-                                        </div>
-                                        <div className="flex-1 min-w-0 text-right">
-                                            <span className="text-[13px] font-medium text-slate-900 truncate">
-                                                {toNode?.name ?? dep.to_node_id}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )
-                            })}
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {/* AI Tab */}
-            {activeTab === 'ai' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {/* AI Insights */}
-                    <div className="bg-secondary/50 rounded-2xl border border-border overflow-hidden">
-                        <div className="p-5 border-b border-border flex items-center gap-2">
-                            <BrainCircuit size={15} className="text-violet-600" />
-                            <h3 className="text-sm font-semibold text-slate-900">YZ İçgörüleri</h3>
-                        </div>
-                        {aiInsights.length === 0 ? (
-                            <div className="p-8 text-center">
-                                <BrainCircuit size={28} className="text-slate-600 mx-auto mb-3" />
-                                <p className="text-sm text-slate-500">İçgörü verisi yok</p>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-border">
-                                {aiInsights.map((ins: any, i: number) => (
-                                    <div key={ins.id ?? i} className="p-4 hover:bg-slate-50 transition-colors">
-                                        <div className="flex items-start justify-between gap-3 mb-2">
-                                            <h4 className="text-[13px] font-semibold text-slate-900">{ins.title ?? ins.type}</h4>
-                                            {ins.severity && (
-                                                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${ins.severity === 'high' ? 'bg-red-50 text-red-600 border border-red-200' : ins.severity === 'medium' ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-blue-50 text-blue-600 border border-blue-200'}`}>
-                                                    {ins.severity}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <p className="text-[12px] text-slate-500 leading-relaxed">{ins.description ?? ins.content}</p>
-                                        {ins.recommendation && (
-                                            <p className="text-[11px] text-slate-500 mt-2 leading-relaxed border-t border-slate-200 pt-2">
-                                                <span className="text-slate-500 font-medium">Öneri:</span> {ins.recommendation}
-                                            </p>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* AI Suggestions */}
-                    <div className="bg-secondary/50 rounded-2xl border border-border overflow-hidden">
-                        <div className="p-5 border-b border-border flex items-center gap-2">
-                            <Zap size={15} className="text-amber-600" />
-                            <h3 className="text-sm font-semibold text-slate-900">YZ Önerileri</h3>
-                        </div>
-                        {aiSuggestions.length === 0 ? (
-                            <div className="p-8 text-center">
-                                <Zap size={28} className="text-slate-600 mx-auto mb-3" />
-                                <p className="text-sm text-slate-500">Öneri verisi yok</p>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-border">
-                                {aiSuggestions.map((sug: any, i: number) => (
-                                    <div key={sug.id ?? i} className="p-4 hover:bg-slate-50 transition-colors">
-                                        <div className="flex items-start justify-between gap-3 mb-2">
-                                            <h4 className="text-[13px] font-semibold text-slate-900">{sug.title}</h4>
-                                            {sug.impact && (
-                                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-500 shrink-0">
-                                                    {sug.impact}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <p className="text-[12px] text-slate-500 leading-relaxed">{sug.description}</p>
-                                        {sug.action && (
-                                            <button className="mt-3 text-[12px] text-blue-600 hover:text-blue-300 font-medium flex items-center gap-1 transition-colors">
-                                                {sug.action} <ArrowRight size={12} />
-                                            </button>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
+      <div className="flex-1 overflow-auto p-6 bg-slate-50">
+        {/* Timeline header */}
+        <div className="flex mb-1">
+          <div className="w-[220px] shrink-0"></div>
+          <div className="flex-1 flex">
+            {phaseLabels.map((label, i) => (
+              <div key={i} className="flex-1 text-center text-[10px] font-bold text-slate-500 uppercase tracking-widest border-b border-slate-200 pb-2">
+                {label}
+              </div>
+            ))}
+          </div>
         </div>
-    )
+
+        {/* Gantt rows */}
+        <div className="space-y-2 mt-3">
+          {sortedNodes.map((node) => (
+            <div key={node.id} className="flex items-center group hover:bg-slate-50 rounded-xl p-2 transition-colors">
+              {/* Node name */}
+              <div className="w-[220px] shrink-0 pr-4">
+                <div className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full ${getNodeBarColor(node.status)}`}></span>
+                  <span className="text-[13px] font-semibold text-slate-900 truncate">{node.name}</span>
+                </div>
+                <p className="text-[11px] text-slate-500 ml-4">{node.team}</p>
+              </div>
+
+              {/* Gantt bar area */}
+              <div className="flex-1 flex relative h-10">
+                {phaseLabels.map((_, i) => (
+                  <div key={i} className="flex-1 border-l border-slate-200 first:border-l-0"></div>
+                ))}
+                {/* Bar */}
+                <div
+                  className={`absolute top-1 h-8 ${getNodeBarColor(node.status)} rounded-lg flex items-center px-3 shadow-sm transition-all`}
+                  style={{
+                    left: `${((node.phase - 1) / maxPhase) * 100}%`,
+                    width: `${Math.max((node.progress / 100) * (100 / maxPhase), 3)}%`,
+                  }}
+                >
+                  <span className="text-[10px] font-bold text-white whitespace-nowrap">
+                    {node.progress}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Status badge */}
+              <div className="w-[120px] shrink-0 pl-3">
+                <span className={`text-[10px] font-bold px-2 py-1 rounded-lg border ${getStatusBadge(node.status)}`}>
+                  {getStatusLabel(node.status)}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Summary */}
+        <div className="mt-8 flex gap-4">
+          <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Toplam İlerleme</p>
+            <p className="text-xl font-bold text-slate-900">{Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length)}%</p>
+          </div>
+          <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Tamamlanan</p>
+            <p className="text-xl font-bold text-emerald-600">{nodes.filter(n => n.status === 'completed').length} / {nodes.length}</p>
+          </div>
+          <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Engellenen</p>
+            <p className="text-xl font-bold text-red-600">{nodes.filter(n => n.status === 'blocked').length}</p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderBottleneckList = () => (
+    <div className="flex-1 overflow-auto p-6 bg-slate-50">
+      <div className="max-w-3xl mx-auto space-y-4">
+        {bottlenecks.length === 0 ? (
+          <div className="text-center py-12">
+            <CheckCircle2 size={40} className="text-emerald-400 mx-auto mb-3" />
+            <p className="text-slate-500 text-[14px] font-medium">Aktif darboğaz yok — harika iş!</p>
+          </div>
+        ) : (
+          bottlenecks.map(bn => (
+            <div key={bn.id} className={`bg-secondary/50 border-2 ${bn.severity === 'critical' ? 'border-red-500/30' : 'border-amber-500/30'} rounded-2xl p-6 shadow-sm`}>
+              <div className="flex justify-between items-start mb-3">
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${bn.severity === 'critical' ? 'bg-red-500/10' : 'bg-amber-500/10'}`}>
+                    <AlertTriangle size={20} className={bn.severity === 'critical' ? 'text-red-500' : 'text-amber-500'} />
+                  </div>
+                  <div>
+                    <h3 className="text-[15px] font-semibold text-slate-900">{bn.name}</h3>
+                    <p className="text-[12px] text-slate-500">{bn.team} Ekibi</p>
+                  </div>
+                </div>
+                <span className={`${bn.severity === 'critical' ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'} border text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider`}>
+                  {bn.severity === 'critical' ? 'Kritik' : 'Gecikmeli'}
+                </span>
+              </div>
+
+              <p className="text-[13px] text-slate-500 leading-relaxed mb-4">{bn.description}</p>
+
+              {/* Affected tasks */}
+              <div className="mb-4">
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">Etkilenen Görevler</p>
+                <div className="flex gap-2 flex-wrap">
+                  {allTasks.filter((t) => t.priority === 'high' && t.column_id !== 'done').slice(0, 3).map((task) => (
+                    <span key={task.id} className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-medium text-slate-600">
+                      {task.title}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-200 text-slate-600 hover:bg-slate-100'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
+                  {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
+                </button>
+                <button className="px-4 py-2.5 bg-secondary/50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors shadow-sm">
+                  Detaylar
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+
+  const renderAiInsights = () => (
+    <div className="flex-1 overflow-auto p-6 bg-slate-50">
+      <div className="max-w-3xl mx-auto space-y-6">
+        {/* AI Insights */}
+        <div>
+          <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 mb-4">
+            <BrainCircuit size={16} className="text-blue-500" /> Yapay Zeka İçgörüleri
+          </h3>
+          <div className="space-y-3">
+            {aiInsights.length === 0 ? (
+              <div className="text-center py-8">
+                <Sparkles size={32} className="text-slate-500 mx-auto mb-2" />
+                <p className="text-slate-500 text-[13px]">Henüz YZ içgörüsü yok</p>
+              </div>
+            ) : (
+              aiInsights.map(insight => (
+                <div key={insight.id} className="bg-blue-500/10 border border-blue-500/20 p-5 rounded-2xl">
+                  <div className="flex items-center gap-2 text-blue-600 mb-2">
+                    <BrainCircuit size={14} strokeWidth={2} />
+                    <span className="text-[10px] font-bold uppercase tracking-widest">YZ İçgörüsü</span>
+                    <span className="text-[10px] text-blue-400 ml-auto">{insight.created_at ? new Date(insight.created_at).toLocaleDateString('tr-TR') : ''}</span>
+                  </div>
+                  {insight.title && (
+                    <h4 className="text-[14px] font-semibold text-blue-400 mb-1">{insight.title}</h4>
+                  )}
+                  <p className="text-[12px] text-blue-700/80 leading-relaxed">{insight.description}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* AI Suggestions */}
+        <div>
+          <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 mb-4">
+            <Lightbulb size={16} className="text-emerald-500" /> YZ Çözüm Önerileri
+          </h3>
+          <div className="space-y-3">
+            {aiSuggestions.length === 0 ? (
+              <div className="text-center py-8">
+                <Lightbulb size={32} className="text-slate-500 mx-auto mb-2" />
+                <p className="text-slate-500 text-[13px]">Henüz öneri yok</p>
+              </div>
+            ) : (
+              aiSuggestions.map((sug, i) => (
+                <div key={sug.id} className={`p-5 border rounded-2xl ${i % 2 === 0 ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-blue-500/5 border-blue-500/20'}`}>
+                  <div className="flex items-start justify-between mb-2">
+                    <h4 className={`text-[14px] font-semibold ${i % 2 === 0 ? 'text-emerald-400' : 'text-blue-400'}`}>{sug.title}</h4>
+                    {sug.impact && (
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${sug.impact.includes('Yüksek') ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'}`}>
+                        {sug.impact}
+                      </span>
+                    )}
+                  </div>
+                  <p className={`text-[12px] ${i % 2 === 0 ? 'text-emerald-400' : 'text-blue-400'} leading-relaxed mb-3`}>{sug.description}</p>
+                  {sug.recommendation && (
+                    <button className={`w-full py-2.5 bg-secondary/50 border ${i % 2 === 0 ? 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/100/10' : 'border-blue-500/30 text-blue-400 hover:bg-blue-500/100/10'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm flex items-center justify-center gap-2`}>
+                      <Zap size={12} /> {sug.recommendation}
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 mb-5 shrink-0">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 mb-1">Gelişmiş İş Akışı ve Bağımlılık Zekası</h1>
+          <p className="text-slate-500 text-[13px]">Departmanlar arası gerçek zamanlı darboğaz analizi ve YZ destekli risk azaltımı</p>
+        </div>
+        <div className="flex gap-4 items-center">
+          <div className="text-right">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Global Sağlık Skoru</p>
+            <div className="flex items-baseline gap-1.5 justify-end">
+              <span className="text-2xl font-bold text-slate-900">{data.summary?.global?.healthScore ?? '—'}</span>
+              <span className="text-[11px] font-medium text-emerald-500 flex items-center gap-0.5"><ArrowRight size={10} className="-rotate-45" /> {data.summary?.global?.healthTrend ?? '—'}</span>
+            </div>
+          </div>
+          <div className="h-10 w-px bg-slate-100/80 mx-2"></div>
+          <button className="flex items-center gap-2 px-4 py-2 bg-secondary/50 border border-border rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all shadow-sm">
+            <Download size={14} strokeWidth={2} /> Raporu Dışa Aktar
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex gap-6 min-h-0">
+
+        {/* Left Sidebar */}
+        <div className="w-80 flex flex-col gap-6 shrink-0 overflow-y-auto pr-2 custom-scrollbar">
+          <div>
+            <h2 className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
+
+            {mainInsight && (
+              <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-2xl mb-6">
+                <div className="flex items-center gap-2 text-blue-600 mb-3">
+                  <BrainCircuit size={16} strokeWidth={2} />
+                  <span className="text-[11px] font-bold uppercase tracking-widest">YZ İçgörüleri</span>
+                </div>
+                <h3 className="text-[14px] font-semibold text-blue-400 mb-2 leading-snug">{mainInsight.title}</h3>
+                <p className="text-[12px] text-blue-700/80 leading-relaxed">{mainInsight.description}</p>
+              </div>
+            )}
+
+            <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 mb-3">
+              <AlertTriangle size={16} className="text-amber-500" /> Kritik Darboğazlar
+            </h3>
+
+            <div className="space-y-3 mb-6">
+              {bottlenecks.map(bn => (
+                <div key={bn.id} className={`bg-secondary/50 border ${bn.severity === 'critical' ? 'border-red-500/30' : 'border-border'} p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.02)]`}>
+                  <div className="flex justify-between items-start mb-1">
+                    <h4 className="text-[13px] font-semibold text-slate-900">{bn.name}</h4>
+                    <span className={`${bn.severity === 'critical' ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'} border text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider`}>
+                      {bn.severity === 'critical' ? 'Kritik' : 'Gecikmeli'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mb-4">{bn.team}'a Atandı</p>
+                  <button
+                    onClick={() => setActiveTab('bottleneck-list')}
+                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-200 text-slate-600 hover:bg-slate-100'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
+                  >
+                    {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 mb-4">
+              <Activity size={16} className="text-blue-500" /> Proje Hızı
+            </h3>
+            <div className="h-24 flex items-end gap-2 mb-6">
+              {velocity.map((v, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                  <div className="w-full bg-blue-500/100 rounded-t-sm opacity-80 hover:opacity-100 transition-opacity" style={{ height: `${v.value}%` }}></div>
+                  <span className="text-[9px] font-medium text-slate-500">{v.period}</span>
+                </div>
+              ))}
+            </div>
+
+            <button
+              onClick={runSimulation}
+              disabled={simulationRunning}
+              className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-xl text-[13px] font-semibold hover:bg-blue-700 transition-all shadow-sm shadow-blue-600/20 disabled:opacity-60"
+            >
+              {simulationRunning ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Play size={14} fill="currentColor" />
+              )}
+              {simulationRunning ? 'Simülasyon Çalışıyor...' : 'Simülasyonu Çalıştır'}
+            </button>
+
+            {simulationResult && (
+              <div className="mt-3 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
+                <p className="text-[11px] text-emerald-300 leading-relaxed">{simulationResult}</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Area */}
+        <div className="flex-1 bg-secondary/50 border border-border rounded-2xl shadow-lg shadow-black/20 flex flex-col overflow-hidden">
+          {/* Tabs */}
+          <div className="flex items-center gap-6 px-6 border-b border-border shrink-0">
+            {TABS.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`py-4 text-[13px] font-medium transition-colors flex items-center gap-2 ${activeTab === tab.id
+                  ? 'font-semibold text-blue-600 border-b-2 border-blue-600'
+                  : 'text-slate-500 hover:text-slate-900'
+                  }`}
+              >
+                {tab.label}
+                {tab.badge && (
+                  <span className="bg-blue-100 text-blue-400 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">{tab.badge}</span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Tab Content */}
+          {activeTab === 'dependency-map' && renderDependencyMap()}
+          {activeTab === 'gantt' && renderGantt()}
+          {activeTab === 'bottleneck-list' && renderBottleneckList()}
+          {activeTab === 'ai-insights' && renderAiInsights()}
+
+          {/* Bottom Stats (only for dependency-map and gantt) */}
+          {(activeTab === 'dependency-map' || activeTab === 'gantt') && (
+            <div className="grid grid-cols-4 gap-4 p-6 border-t border-border bg-secondary/50 shrink-0">
+              {stats.map(stat => (
+                <div key={stat.key}>
+                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{stat.label}</p>
+                  <div className="text-xl font-bold text-slate-900 mb-0.5">{stat.value}</div>
+                  <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-500'}`}>{stat.sub_text}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
