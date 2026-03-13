@@ -192,7 +192,7 @@ export default function TasksPage() {
 
                                         <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/[0.06]">
                                             <div className="flex items-center gap-2">
-                                                <img src={task.assignee_avatar} alt="Assignee" className="w-6 h-6 rounded-full border border-white/10" />
+                                                <img src={task.assignee_avatar ?? undefined} alt="Assignee" className="w-6 h-6 rounded-full border border-white/10" />
                                                 <span className="text-[11px] font-semibold text-zinc-400 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded flex items-center gap-1">
                                                     <Zap size={10} className="fill-amber-400 text-amber-400" /> {task.points}
                                                 </span>
