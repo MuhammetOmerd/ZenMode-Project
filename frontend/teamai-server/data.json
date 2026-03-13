@@ -1,0 +1,859 @@
+{
+  "columns": [
+    {
+      "id": "todo",
+      "title": "Yapılacaklar",
+      "position": 0
+    },
+    {
+      "id": "in-progress",
+      "title": "Devam Edenler",
+      "position": 1
+    },
+    {
+      "id": "review",
+      "title": "İncelemede",
+      "position": 2
+    },
+    {
+      "id": "done",
+      "title": "Tamamlananlar",
+      "position": 3
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TSK-101",
+      "title": "Kullanıcı Kimlik Doğrulama API Entegrasyonu",
+      "column_id": "in-progress",
+      "points": 150,
+      "tags": "[\"Backend\",\"Güvenlik\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev1",
+      "comments_count": 3,
+      "attachments_count": 1,
+      "ai_suggestion": "Ahmet bu modülde uzman. Tahmini tamamlanma: 2 gün.",
+      "ai_warning": null,
+      "progress": 65,
+      "priority": "high",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11T17:38:35.849Z"
+    },
+    {
+      "id": "TSK-102",
+      "title": "Dashboard UI Yenilemesi",
+      "column_id": "in-progress",
+      "points": 80,
+      "tags": "[\"Frontend\",\"Tasarım\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev2",
+      "comments_count": 0,
+      "attachments_count": 2,
+      "ai_suggestion": null,
+      "ai_warning": null,
+      "progress": null,
+      "priority": "medium",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11T17:38:23.199Z"
+    },
+    {
+      "id": "TSK-103",
+      "title": "Veritabanı Optimizasyonu",
+      "column_id": "review",
+      "points": 200,
+      "tags": "[\"Veritabanı\",\"Performans\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev3",
+      "comments_count": 5,
+      "attachments_count": 0,
+      "ai_suggestion": null,
+      "ai_warning": "İnceleme süresi beklenenden uzun sürüyor. Darboğaz riski!",
+      "progress": null,
+      "priority": "high",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": "TSK-104",
+      "title": "Ödeme Geçidi Entegrasyonu",
+      "column_id": "todo",
+      "points": 120,
+      "tags": "[\"Backend\",\"Finans\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev4",
+      "comments_count": 1,
+      "attachments_count": 3,
+      "ai_suggestion": null,
+      "ai_warning": null,
+      "progress": null,
+      "priority": "high",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": "TSK-105",
+      "title": "Bildirim Sistemi Kurulumu",
+      "column_id": "done",
+      "points": 90,
+      "tags": "[\"Backend\",\"Altyapı\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev1",
+      "comments_count": 2,
+      "attachments_count": 1,
+      "ai_suggestion": null,
+      "ai_warning": null,
+      "progress": 100,
+      "priority": "medium",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": "TSK-106",
+      "title": "Responsive Tasarım Düzenlemesi",
+      "column_id": "done",
+      "points": 60,
+      "tags": "[\"Frontend\",\"CSS\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev2",
+      "comments_count": 1,
+      "attachments_count": 0,
+      "ai_suggestion": null,
+      "ai_warning": null,
+      "progress": 100,
+      "priority": "low",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": "TSK-107",
+      "title": "Loglama Altyapısı",
+      "column_id": "done",
+      "points": 110,
+      "tags": "[\"DevOps\",\"Backend\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev3",
+      "comments_count": 4,
+      "attachments_count": 2,
+      "ai_suggestion": null,
+      "ai_warning": null,
+      "progress": 100,
+      "priority": "medium",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": "TSK-108",
+      "title": "Unit Test Coverage Artırımı",
+      "column_id": "done",
+      "points": 75,
+      "tags": "[\"Test\",\"Kalite\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev4",
+      "comments_count": 0,
+      "attachments_count": 1,
+      "ai_suggestion": null,
+      "ai_warning": null,
+      "progress": 100,
+      "priority": "low",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": "TSK-109",
+      "title": "CI/CD Pipeline Kurulumu",
+      "column_id": "done",
+      "points": 130,
+      "tags": "[\"DevOps\",\"Otomasyon\"]",
+      "assignee_avatar": "https://i.pravatar.cc/150?u=dev1",
+      "comments_count": 3,
+      "attachments_count": 2,
+      "ai_suggestion": null,
+      "ai_warning": null,
+      "progress": 100,
+      "priority": "high",
+      "created_at": "2026-03-11 00:53:52",
+      "updated_at": "2026-03-11 00:53:52"
+    }
+  ],
+  "users": [
+    {
+      "id": 1,
+      "name": "Ayşe Y.",
+      "avatar_url": "https://i.pravatar.cc/150?u=dev1",
+      "role": "Senior Backend",
+      "workload": 95,
+      "workload_status": "Aşırı Yük",
+      "workload_color": "bg-red-500"
+    },
+    {
+      "id": 2,
+      "name": "Mehmet D.",
+      "avatar_url": "https://i.pravatar.cc/150?u=dev2",
+      "role": "Frontend Lead",
+      "workload": 75,
+      "workload_status": "Dengeli",
+      "workload_color": "bg-emerald-500"
+    },
+    {
+      "id": 3,
+      "name": "Zeynep K.",
+      "avatar_url": "https://i.pravatar.cc/150?u=dev3",
+      "role": "Full Stack",
+      "workload": 40,
+      "workload_status": "Müsait",
+      "workload_color": "bg-amber-500"
+    },
+    {
+      "id": 4,
+      "name": "Ahmet B.",
+      "avatar_url": "https://i.pravatar.cc/150?u=dev4",
+      "role": "DevOps Engineer",
+      "workload": 82,
+      "workload_status": "Yoğun",
+      "workload_color": "bg-blue-500"
+    },
+    {
+      "id": 5,
+      "name": "Elif S.",
+      "avatar_url": "https://i.pravatar.cc/150?u=admin",
+      "role": "Project Manager",
+      "workload": 60,
+      "workload_status": "Dengeli",
+      "workload_color": "bg-emerald-500"
+    }
+  ],
+  "notifications": [
+    {
+      "id": 1,
+      "message": "TSK-103 inceleme süresi uzuyor, darboğaz riski mevcut.",
+      "type": "warning",
+      "is_read": 0,
+      "created_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": 2,
+      "message": "Ayşe Y. aşırı iş yükü altında, kaynak dengeleme önerisi.",
+      "type": "alert",
+      "is_read": 1,
+      "created_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": 3,
+      "message": "Sprint 14 başarıyla tamamlandı. Takım hızı: 42 pts.",
+      "type": "success",
+      "is_read": 1,
+      "created_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": 4,
+      "message": "API Entegrasyon Katmanı kritik darboğaz olarak işaretlendi.",
+      "type": "error",
+      "is_read": 0,
+      "created_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": 5,
+      "message": "Yeni güvenlik güncellemesi mevcut. Güncelleme planı oluşturuldu.",
+      "type": "info",
+      "is_read": 1,
+      "created_at": "2026-03-11 00:53:52"
+    }
+  ],
+  "workflow_nodes": [
+    {
+      "id": "concept-design",
+      "name": "Konsept Tasarım",
+      "phase": 1,
+      "phase_label": "Faz 1",
+      "team": "Tasarım Ekibi",
+      "progress": 100,
+      "status": "completed",
+      "position_x": 44,
+      "position_y": 90,
+      "note": null
+    },
+    {
+      "id": "requirements",
+      "name": "Gereksinimler",
+      "phase": 1,
+      "phase_label": "Faz 1",
+      "team": "Ürün Ekibi",
+      "progress": 100,
+      "status": "completed",
+      "position_x": 26,
+      "position_y": 286,
+      "note": null
+    },
+    {
+      "id": "core-architecture",
+      "name": "Çekirdek Mimari",
+      "phase": 2,
+      "phase_label": "Faz 2",
+      "team": "Mühendislik",
+      "progress": 65,
+      "status": "in-progress",
+      "position_x": 450,
+      "position_y": 200,
+      "note": null
+    },
+    {
+      "id": "api-services",
+      "name": "API Servisleri",
+      "phase": 3,
+      "phase_label": "Faz 3",
+      "team": "Backend Ekibi",
+      "progress": 12,
+      "status": "blocked",
+      "position_x": 750,
+      "position_y": 200,
+      "note": null
+    },
+    {
+      "id": "global-launch",
+      "name": "Global Lansman",
+      "phase": 4,
+      "phase_label": "Faz 4",
+      "team": "Sürüm",
+      "progress": 0,
+      "status": "pending",
+      "position_x": 1050,
+      "position_y": 200,
+      "note": null
+    }
+  ],
+  "workflow_dependencies": [
+    {
+      "id": 1,
+      "from_node_id": "concept-design",
+      "to_node_id": "core-architecture",
+      "stroke_color": "#10b981",
+      "is_dashed": 1,
+      "path_data": "M 250 150 C 350 150, 350 250, 450 250"
+    },
+    {
+      "id": 2,
+      "from_node_id": "requirements",
+      "to_node_id": "core-architecture",
+      "stroke_color": "#3b82f6",
+      "is_dashed": 1,
+      "path_data": "M 250 350 C 350 350, 350 250, 450 250"
+    },
+    {
+      "id": 3,
+      "from_node_id": "core-architecture",
+      "to_node_id": "api-services",
+      "stroke_color": "#3b82f6",
+      "is_dashed": 0,
+      "path_data": "M 650 250 L 750 250"
+    },
+    {
+      "id": 4,
+      "from_node_id": "api-services",
+      "to_node_id": "global-launch",
+      "stroke_color": "#ef4444",
+      "is_dashed": 0,
+      "path_data": "M 950 250 L 1050 250"
+    }
+  ],
+  "bottlenecks": [
+    {
+      "id": 1,
+      "name": "API Entegrasyon Katmanı",
+      "team": "Backend Ekibi",
+      "severity": "critical",
+      "description": "Frontend Ekibinden gelen API entegrasyon bağımlılıklarında gecikme tespit edildi."
+    },
+    {
+      "id": 2,
+      "name": "Güvenlik Uyumluluğu",
+      "team": "DevOps",
+      "severity": "delayed",
+      "description": "Güvenlik taraması ve uyumluluk kontrolleri bekleniyor."
+    }
+  ],
+  "workflow_stats": [
+    {
+      "key": "critical_paths",
+      "label": "Kritik Yollar",
+      "value": "12",
+      "sub_text": "-3% ortalamadan",
+      "sub_color": "text-red-500"
+    },
+    {
+      "key": "active_blockers",
+      "label": "Aktif Engeller",
+      "value": "4",
+      "sub_text": "Stabil",
+      "sub_color": "text-zinc-500"
+    },
+    {
+      "key": "resource_efficiency",
+      "label": "Kaynak Verimliliği",
+      "value": "88%",
+      "sub_text": "-1% kapasite",
+      "sub_color": "text-red-500"
+    },
+    {
+      "key": "estimated_delivery",
+      "label": "Tahmini Teslimat",
+      "value": "24 Eki",
+      "sub_text": "Hedef İçinde",
+      "sub_color": "text-blue-600"
+    }
+  ],
+  "departments": [
+    {
+      "id": 1,
+      "name": "Mühendislik",
+      "score": 94,
+      "bar_color": "bg-zinc-900",
+      "position": 0
+    },
+    {
+      "id": 2,
+      "name": "Ürün Tasarımı",
+      "score": 82,
+      "bar_color": "bg-zinc-700",
+      "position": 1
+    },
+    {
+      "id": 3,
+      "name": "Pazarlama & Büyüme",
+      "score": 68,
+      "bar_color": "bg-zinc-400",
+      "position": 2
+    },
+    {
+      "id": 4,
+      "name": "Müşteri Başarısı",
+      "score": 89,
+      "bar_color": "bg-zinc-800",
+      "position": 3
+    }
+  ],
+  "health_stats": [
+    {
+      "key": "global_pulse",
+      "title": "Global Nabız",
+      "value": "88",
+      "sub_text": "/100",
+      "trend": "+5.2%",
+      "is_alert": 0,
+      "icon": "Heart"
+    },
+    {
+      "key": "active_bottlenecks",
+      "title": "Aktif Darboğazlar",
+      "value": "14",
+      "sub_text": null,
+      "trend": "+2",
+      "is_alert": 1,
+      "icon": "AlertTriangle"
+    },
+    {
+      "key": "predicted_roi",
+      "title": "Öngörülen ROI",
+      "value": "$4.2M",
+      "sub_text": null,
+      "trend": "+12%",
+      "is_alert": 0,
+      "icon": "DollarSign"
+    },
+    {
+      "key": "on_track",
+      "title": "Yolunda Gidenler",
+      "value": "92",
+      "sub_text": "%",
+      "trend": "Stabil",
+      "is_alert": 0,
+      "icon": "Rocket"
+    }
+  ],
+  "roi_items": [
+    {
+      "id": 1,
+      "name": "YZ Akıllı Özetler",
+      "icon": "BrainCircuit",
+      "workspace": "Workspace Alpha",
+      "dev_cost": "$45,000",
+      "adoption_rate": "92%",
+      "revenue_impact": "+$124k /ay",
+      "health_status": "Mükemmel",
+      "health_color": "emerald"
+    },
+    {
+      "id": 2,
+      "name": "Hızlı İşlem Modülü",
+      "icon": "Zap",
+      "workspace": "Core Engine",
+      "dev_cost": "$28,500",
+      "adoption_rate": "78%",
+      "revenue_impact": "+$86k /ay",
+      "health_status": "İyi",
+      "health_color": "blue"
+    }
+  ],
+  "risk_stats": [
+    {
+      "key": "ai_confidence",
+      "title": "YZ Güven Skoru",
+      "value": "90.0%",
+      "unit": null,
+      "trend": "+0.6%",
+      "trend_up": 1,
+      "icon": "CheckCircle2",
+      "icon_color": "text-emerald-500",
+      "has_bar": 0
+    },
+    {
+      "key": "team_velocity",
+      "title": "Takım Hızı",
+      "value": "42",
+      "unit": "pts/spr",
+      "trend": "-3 pts",
+      "trend_up": 0,
+      "icon": "Zap",
+      "icon_color": "text-amber-500",
+      "has_bar": 0
+    },
+    {
+      "key": "risk_index",
+      "title": "Risk Endeksi",
+      "value": "Kritik",
+      "unit": null,
+      "trend": "Tehlike",
+      "trend_up": 0,
+      "icon": "AlertTriangle",
+      "icon_color": "text-blue-500",
+      "has_bar": 1
+    },
+    {
+      "key": "project_health",
+      "title": "Proje Sağlığı",
+      "value": "İyi",
+      "unit": null,
+      "trend": "Darboğaz yok",
+      "trend_up": 1,
+      "icon": "Heart",
+      "icon_color": "text-rose-500",
+      "has_bar": 0
+    }
+  ],
+  "risk_scenarios": [
+    {
+      "id": 1,
+      "type": "optimistic",
+      "name": "İyimser",
+      "estimated_end": "12 Eki, 2024",
+      "cost_diff": "-12% ($44k)",
+      "confidence": 55,
+      "is_active": 0,
+      "dot_color": "bg-emerald-500"
+    },
+    {
+      "id": 2,
+      "type": "realistic",
+      "name": "Gerçekçi",
+      "estimated_end": "05 Kas, 2024",
+      "cost_diff": "0% ($0k)",
+      "confidence": 71,
+      "is_active": 1,
+      "dot_color": "bg-blue-500"
+    },
+    {
+      "id": 3,
+      "type": "pessimistic",
+      "name": "Kötümser",
+      "estimated_end": "20 Ara, 2024",
+      "cost_diff": "+18% ($62k)",
+      "confidence": 92,
+      "is_active": 0,
+      "dot_color": "bg-amber-500"
+    }
+  ],
+  "risk_heatmap": [
+    {
+      "id": 1,
+      "position": 0,
+      "color_class": "bg-red-500/10 border border-red-500/20 text-red-500",
+      "value": 4.4
+    },
+    {
+      "id": 2,
+      "position": 1,
+      "color_class": "bg-emerald-500/20 border border-emerald-500/30 text-emerald-300",
+      "value": 1.4
+    },
+    {
+      "id": 3,
+      "position": 2,
+      "color_class": "bg-amber-500/10 border border-amber-500/20 text-amber-400",
+      "value": 2.6
+    },
+    {
+      "id": 4,
+      "position": 3,
+      "color_class": "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400",
+      "value": 0.6
+    },
+    {
+      "id": 5,
+      "position": 4,
+      "color_class": "bg-emerald-500/20 border border-emerald-500/30 text-emerald-300",
+      "value": 1.3
+    },
+    {
+      "id": 6,
+      "position": 5,
+      "color_class": "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400",
+      "value": 0.4
+    },
+    {
+      "id": 7,
+      "position": 6,
+      "color_class": "bg-emerald-500/20 border border-emerald-500/30 text-emerald-300",
+      "value": 1
+    },
+    {
+      "id": 8,
+      "position": 7,
+      "color_class": "bg-red-500/10 border border-red-500/20 text-red-500",
+      "value": 4.6
+    },
+    {
+      "id": 9,
+      "position": 8,
+      "color_class": "bg-emerald-500/20 border border-emerald-500/30 text-emerald-300",
+      "value": 1.5
+    },
+    {
+      "id": 10,
+      "position": 9,
+      "color_class": "bg-amber-500/10 border border-amber-500/20 text-amber-400",
+      "value": 2.2
+    },
+    {
+      "id": 11,
+      "position": 10,
+      "color_class": "bg-emerald-500/20 border border-emerald-500/30 text-emerald-300",
+      "value": 1
+    },
+    {
+      "id": 12,
+      "position": 11,
+      "color_class": "bg-red-500/10 border border-red-500/20 text-red-500",
+      "value": 4.9
+    },
+    {
+      "id": 13,
+      "position": 12,
+      "color_class": "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400",
+      "value": 0.2
+    },
+    {
+      "id": 14,
+      "position": 13,
+      "color_class": "bg-emerald-500/20 border border-emerald-500/30 text-emerald-300",
+      "value": 1.9
+    },
+    {
+      "id": 15,
+      "position": 14,
+      "color_class": "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400",
+      "value": 0.6
+    },
+    {
+      "id": 16,
+      "position": 15,
+      "color_class": "bg-red-500/10 border border-red-500/20 text-red-500",
+      "value": 4.9
+    }
+  ],
+  "risk_timeline": [
+    {
+      "id": 1,
+      "label": "Ağu",
+      "value": 51,
+      "is_current": 0,
+      "position": 0
+    },
+    {
+      "id": 2,
+      "label": "Eyl",
+      "value": 31,
+      "is_current": 0,
+      "position": 1
+    },
+    {
+      "id": 3,
+      "label": "Eki",
+      "value": 88,
+      "is_current": 0,
+      "position": 2
+    },
+    {
+      "id": 4,
+      "label": "Kas",
+      "value": 63,
+      "is_current": 1,
+      "position": 3
+    },
+    {
+      "id": 5,
+      "label": "Ara",
+      "value": 64,
+      "is_current": 0,
+      "position": 4
+    }
+  ],
+  "ai_suggestions": [
+    {
+      "id": 1,
+      "context": "risk",
+      "title": "Kaynak Darboğazı",
+      "impact": "Yüksek Etki",
+      "description": "Tahmine dayalı analiz, Sprint 15'te QA eksikliği öngörüyor.",
+      "recommendation": "4 günlük gecikmeyi önlemek için 1 Ekim'den itibaren Gamma Projesi'nden 2 dış kaynak tahsis edin."
+    },
+    {
+      "id": 2,
+      "context": "risk",
+      "title": "API Kapsam Kayması",
+      "impact": "Orta Etki",
+      "description": "Üçüncü taraf dokümantasyon güncellemeleri bekleniyor.",
+      "recommendation": null
+    },
+    {
+      "id": 3,
+      "context": "workflow",
+      "title": "Kaynak Kaydırma",
+      "impact": null,
+      "description": "Çekirdek Mimari (Faz 2) ekibinden 2 DevOps mühendisini geçici olarak bu faza atayın.",
+      "recommendation": "Tahmini Kazanç: +2 Gün"
+    },
+    {
+      "id": 4,
+      "context": "workflow",
+      "title": "Kapsam Daraltma",
+      "impact": null,
+      "description": "V2 endpoint'lerini bir sonraki sprinte erteleyerek sadece kritik V1 servislerine odaklanın.",
+      "recommendation": "Kapsamı Güncelle"
+    }
+  ],
+  "project_velocity": [
+    {
+      "id": 1,
+      "period": "Hafta 1",
+      "value": 40,
+      "position": 0
+    },
+    {
+      "id": 2,
+      "period": "Hafta 2",
+      "value": 60,
+      "position": 1
+    },
+    {
+      "id": 3,
+      "period": "Hafta 3",
+      "value": 45,
+      "position": 2
+    },
+    {
+      "id": 4,
+      "period": "Hafta 4",
+      "value": 80,
+      "position": 3
+    },
+    {
+      "id": 5,
+      "period": "Hafta 5",
+      "value": 100,
+      "position": 4
+    },
+    {
+      "id": 6,
+      "period": "Hafta 6",
+      "value": 70,
+      "position": 5
+    }
+  ],
+  "bottleneck_map_nodes": [
+    {
+      "id": 1,
+      "name": "Frontend Web",
+      "delay": "-4 gün",
+      "is_critical": 1,
+      "position_pct_x": 20,
+      "position_pct_y": 30,
+      "is_center": 0
+    },
+    {
+      "id": 2,
+      "name": "Mobile iOS",
+      "delay": "-6 gün",
+      "is_critical": 1,
+      "position_pct_x": 80,
+      "position_pct_y": 20,
+      "is_center": 0
+    },
+    {
+      "id": 3,
+      "name": "Dokümantasyon",
+      "delay": "Stabil",
+      "is_critical": 0,
+      "position_pct_x": 25,
+      "position_pct_y": 80,
+      "is_center": 0
+    },
+    {
+      "id": 4,
+      "name": "Analitik",
+      "delay": "Stabil",
+      "is_critical": 0,
+      "position_pct_x": 75,
+      "position_pct_y": 80,
+      "is_center": 0
+    },
+    {
+      "id": 5,
+      "name": "API GECİKMESİ",
+      "delay": "Temel Altyapı",
+      "is_critical": 1,
+      "position_pct_x": 50,
+      "position_pct_y": 50,
+      "is_center": 1
+    }
+  ],
+  "ai_insights": [
+    {
+      "id": 1,
+      "context": "workflow",
+      "title": "'Bulut Altyapısı' fazında olası 4 günlük gecikme.",
+      "description": "Frontend Ekibinden gelen API entegrasyon bağımlılıklarında gecikme tespit edildi (#API-42 tarafından engelleniyor).",
+      "created_at": "2026-03-11 00:53:52"
+    },
+    {
+      "id": 2,
+      "context": "health",
+      "title": null,
+      "description": "Pazarlama, Hukuk ekibinden geciken varlık onayları nedeniyle bir darboğaz yaşıyor.",
+      "created_at": "2026-03-11 00:53:52"
+    }
+  ],
+  "app_config": [
+    {
+      "key": "user_xp",
+      "value": "450",
+      "label": "Kullanıcı XP"
+    },
+    {
+      "key": "global_health_score",
+      "value": "92",
+      "label": "Global Sağlık Skoru"
+    },
+    {
+      "key": "global_health_trend",
+      "value": "2%",
+      "label": "Global Sağlık Trend"
+    },
+    {
+      "key": "total_delay_days",
+      "value": "12",
+      "label": "Toplam Biriken Gecikme (İş Günü)"
+    }
+  ],
+  "activity_log": []
+}

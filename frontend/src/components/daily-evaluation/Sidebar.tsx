@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -104,7 +105,7 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
       </div>
 
       <div className="p-4 border-t border-slate-200 space-y-2">
-        <a
+        <Link
           href="/dashboard"
           className={cn(
             "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group text-slate-600 hover:bg-slate-100",
@@ -114,7 +115,7 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
         >
           <ChevronLeft size={20} className="text-slate-400 group-hover:text-slate-600" />
           {!isCollapsed && <span className="font-medium text-sm">Back to Zenteam</span>}
-        </a>
+        </Link>
 
         <button
           onClick={toggleRole}
