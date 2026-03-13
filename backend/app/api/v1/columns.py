@@ -8,7 +8,7 @@ from app.data.data_store import get_table
 router = APIRouter()
 
 
-@router.get("/")
+@router.get("")
 async def list_columns():
     columns = get_table("columns")
     tasks = get_table("tasks")

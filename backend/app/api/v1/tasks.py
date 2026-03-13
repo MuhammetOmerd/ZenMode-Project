@@ -80,7 +80,7 @@ async def task_stats():
     return {"total": total, "done": done, "byColumn": by_column}
 
 
-@router.get("/")
+@router.get("")
 async def list_tasks(
     column_id: Optional[str] = None,
     priority: Optional[str] = None,
@@ -155,7 +155,7 @@ async def get_task(task_id: str):
     return _task_response(tasks[idx])
 
 
-@router.post("/", status_code=201)
+@router.post("", status_code=201)
 async def create_task(body: TaskCreate):
     columns = get_table("columns")
     col_id = body.column_id or "todo"

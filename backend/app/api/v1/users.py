@@ -33,7 +33,7 @@ class UserUpdate(BaseModel):
 
 # ── Routes ───────────────────────────────────────────────────────
 
-@router.get("/")
+@router.get("")
 async def list_users():
     return get_table("users")
 
@@ -47,7 +47,7 @@ async def get_user(user_id: str):
     return users[idx]
 
 
-@router.post("/", status_code=201)
+@router.post("", status_code=201)
 async def create_user(body: UserCreate):
     users = get_table("users")
     new_user = {

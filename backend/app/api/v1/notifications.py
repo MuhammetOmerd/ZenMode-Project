@@ -98,7 +98,7 @@ async def delete_read():
     return {"success": True, "message": f"{changes} okunmuş bildirim silindi."}
 
 
-@router.get("/")
+@router.get("")
 async def list_notifications(include_dynamic: Optional[str] = None):
     notifications = list(get_table("notifications"))
 
@@ -109,7 +109,7 @@ async def list_notifications(include_dynamic: Optional[str] = None):
     return sorted(notifications, key=lambda n: n.get("created_at", ""), reverse=True)
 
 
-@router.post("/", status_code=201)
+@router.post("", status_code=201)
 async def create_notification(body: NotificationCreate):
     if body.type and body.type not in ("info", "warning", "error", "success", "alert"):
         raise HTTPException(status_code=400, detail=f"Geçersiz bildirim tipi: '{body.type}'")

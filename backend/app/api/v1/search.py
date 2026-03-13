@@ -19,7 +19,7 @@ _PAGES = [
 ]
 
 
-@router.get("/")
+@router.get("")
 async def global_search(q: Optional[str] = None, type: Optional[str] = "all"):
     if not q or len(q.strip()) < 1:
         return {"tasks": [], "pages": [], "users": [], "total": 0}

@@ -32,7 +32,7 @@ def _ensure_log() -> list:
 
 # ── Routes ───────────────────────────────────────────────────────
 
-@router.get("/")
+@router.get("")
 async def list_activity(
     limit: Optional[int] = 20,
     offset: Optional[int] = 0,
@@ -56,7 +56,7 @@ async def list_activity(
     }
 
 
-@router.post("/", status_code=201)
+@router.post("", status_code=201)
 async def log_activity(body: ActivityCreate):
     if not body.action:
         raise HTTPException(status_code=400, detail="'action' alanı zorunludur.")
@@ -83,7 +83,7 @@ async def log_activity(body: ActivityCreate):
     return entry
 
 
-@router.delete("/")
+@router.delete("")
 async def clear_activity():
     log = _ensure_log()
     log.clear()
