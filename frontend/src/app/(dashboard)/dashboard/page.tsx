@@ -5,7 +5,7 @@ import Link from 'next/link'
 import {
     CheckSquare, Activity, ShieldAlert, Network, FileText,
     Trophy, BrainCircuit, Plus, ArrowRight, Loader2, AlertTriangle,
-    Zap, Clock, Users, Bell, ListTodo, Flame,
+    Zap, Users, Bell, ListTodo, Flame, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { tasksApi, dashboardApi, activityApi, notificationsApi } from '@/lib/api'
@@ -22,6 +22,7 @@ export default function DashboardPage() {
     const [data, setData] = useState<DashboardData | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [workflowModalOpen, setWorkflowModalOpen] = useState(false)
 
     const fetchAll = async () => {
         setLoading(true)
@@ -86,38 +87,50 @@ export default function DashboardPage() {
         {
             label: 'Toplam Görev',
             value: stats?.total ?? '—',
-            sub: `${stats?.done ?? 0} tamamlandı`,
+            sub: null,
+            subItems: [
+                { label: 'Devam Eden', value: stats?.['in-progress'] ?? stats?.inprogress ?? 0, color: 'text-amber-600', bg: 'bg-amber-50' },
+                { label: 'Tamamlanan', value: stats?.done ?? 0, color: 'text-teal-600', bg: 'bg-teal-50' },
+            ],
             icon: ListTodo,
             bg: 'bg-blue-50',
             border: 'border-blue-200',
             text: 'text-blue-600',
+            href: '/tasks',
         },
         {
-            label: 'Devam Eden',
-            value: stats?.['in-progress'] ?? stats?.inprogress ?? '—',
-            sub: `${stats?.blocked ?? 0} bloke`,
-            icon: Clock,
-            bg: 'bg-amber-50',
-            border: 'border-amber-200',
-            text: 'text-amber-600',
+            label: 'İş Akışı',
+            value: summary?.bottlenecks?.count ?? '—',
+            sub: 'darboğaz tespit edildi',
+            subItems: null,
+            icon: Network,
+            bg: 'bg-cyan-50',
+            border: 'border-cyan-200',
+            text: 'text-cyan-600',
+            href: null,
+            isWorkflowPreview: true,
         },
         {
             label: 'Sağlık Skoru',
             value: summary?.health?.score ?? '—',
             sub: summary?.health?.trend ? `+${summary.health.trend} bu hafta` : 'Stabil',
+            subItems: null,
             icon: Activity,
             bg: 'bg-emerald-50',
             border: 'border-emerald-200',
             text: 'text-emerald-600',
+            href: '/health-matrix',
         },
         {
             label: 'Risk / Darboğaz',
             value: summary?.risk?.confidence ?? '—',
             sub: `${summary?.bottlenecks?.count ?? 0} darboğaz`,
+            subItems: null,
             icon: ShieldAlert,
             bg: 'bg-rose-50',
             border: 'border-rose-200',
             text: 'text-rose-600',
+            href: '/risks',
         },
     ]
 
@@ -220,25 +233,55 @@ export default function DashboardPage() {
 
             {/* Top Stats */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {topCards.map((card) => (
-                    <div
-                        key={card.label}
-                        className={`bg-secondary/50 p-5 rounded-2xl border ${card.border} flex flex-col gap-3`}
-                    >
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                                {card.label}
-                            </span>
-                            <div className={`p-1.5 ${card.bg} rounded-lg border ${card.border}`}>
-                                <card.icon size={14} className={card.text} />
+                {topCards.map((card: any) => {
+                    const inner = (
+                        <>
+                            <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                    {card.label}
+                                </span>
+                                <div className={`p-1.5 ${card.bg} rounded-lg border ${card.border}`}>
+                                    <card.icon size={14} className={card.text} />
+                                </div>
                             </div>
-                        </div>
-                        <div>
-                            <p className="text-2xl font-bold text-slate-900">{card.value}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">{card.sub}</p>
-                        </div>
-                    </div>
-                ))}
+                            <div>
+                                <p className="text-2xl font-bold text-slate-900">{card.value}</p>
+                                {card.subItems ? (
+                                    <div className="flex gap-2 mt-1.5">
+                                        {card.subItems.map((item: any) => (
+                                            <div key={item.label} className={`flex items-center gap-1 px-2 py-0.5 ${item.bg} rounded-md`}>
+                                                <span className={`text-[11px] font-bold ${item.color}`}>{item.value}</span>
+                                                <span className="text-[10px] text-slate-500">{item.label}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-xs text-slate-500 mt-0.5">{card.sub}</p>
+                                )}
+                            </div>
+                        </>
+                    )
+                    if (card.isWorkflowPreview) {
+                        return (
+                            <button
+                                key={card.label}
+                                onClick={() => setWorkflowModalOpen(true)}
+                                className={`bg-secondary/50 p-5 rounded-2xl border ${card.border} flex flex-col gap-3 hover:shadow-md hover:-translate-y-0.5 transition-all text-left w-full`}
+                            >
+                                {inner}
+                            </button>
+                        )
+                    }
+                    return (
+                        <Link
+                            key={card.label}
+                            href={card.href}
+                            className={`bg-secondary/50 p-5 rounded-2xl border ${card.border} flex flex-col gap-3 hover:shadow-md hover:-translate-y-0.5 transition-all`}
+                        >
+                            {inner}
+                        </Link>
+                    )
+                })}
             </div>
 
             {/* Modules Grid */}
@@ -370,6 +413,90 @@ export default function DashboardPage() {
                     </Link>
                 </div>
             </div>
+
+            {/* Workflow Preview Modal */}
+            {workflowModalOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+                    onClick={() => setWorkflowModalOpen(false)}
+                >
+                    <div
+                        className="bg-white rounded-2xl border border-border shadow-2xl w-full max-w-lg mx-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Modal Header */}
+                        <div className="flex items-center justify-between p-5 border-b border-border">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-cyan-50 rounded-xl border border-cyan-200">
+                                    <Network size={16} className="text-cyan-600" />
+                                </div>
+                                <div>
+                                    <h2 className="text-sm font-semibold text-slate-900">İş Akışı & Bağımlılık</h2>
+                                    <p className="text-[11px] text-slate-500">Gerçek zamanlı darboğaz analizi</p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => setWorkflowModalOpen(false)}
+                                className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        {/* Stats Grid */}
+                        <div className="grid grid-cols-3 gap-3 p-5">
+                            <div className="p-3 bg-slate-50 border border-border rounded-xl text-center">
+                                <p className="text-2xl font-bold text-red-600">{summary?.bottlenecks?.count ?? 0}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">Darboğaz</p>
+                            </div>
+                            <div className="p-3 bg-slate-50 border border-border rounded-xl text-center">
+                                <p className="text-2xl font-bold text-emerald-600">{summary?.health?.score ?? '—'}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">Sağlık Skoru</p>
+                            </div>
+                            <div className="p-3 bg-slate-50 border border-border rounded-xl text-center">
+                                <p className="text-2xl font-bold text-slate-900">{summary?.risk?.confidence ?? '—'}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">Risk Güveni</p>
+                            </div>
+                        </div>
+
+                        {/* AI Insight */}
+                        <div className="px-5 pb-3">
+                            <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                                <div className="flex items-center gap-2 text-blue-600 mb-2">
+                                    <BrainCircuit size={13} />
+                                    <span className="text-[10px] font-bold uppercase tracking-wider">YZ İçgörüsü</span>
+                                </div>
+                                <p className="text-[12px] text-blue-700 leading-relaxed">
+                                    {summary?.bottlenecks?.count > 0
+                                        ? `${summary.bottlenecks.count} kritik darboğaz tespit edildi. İş akışını optimize etmek için workflow sayfasını incele.`
+                                        : 'Aktif darboğaz yok. İş akışı sağlıklı görünüyor.'}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Quick Stats Row */}
+                        <div className="px-5 pb-3">
+                            <div className="flex items-center justify-between text-[12px] text-slate-500 py-3 border-t border-border">
+                                <span>Global sağlık trendi</span>
+                                <span className="font-semibold text-emerald-600">
+                                    {summary?.health?.trend ? `+${summary.health.trend} bu hafta` : 'Stabil'}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Footer */}
+                        <div className="px-5 pb-5">
+                            <Link
+                                href="/workflow"
+                                onClick={() => setWorkflowModalOpen(false)}
+                                className="flex items-center justify-center gap-2 w-full py-2.5 bg-cyan-600 text-white rounded-xl text-sm font-medium hover:bg-cyan-500 transition-colors"
+                            >
+                                Tam Görünüme Geç <ArrowRight size={14} />
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

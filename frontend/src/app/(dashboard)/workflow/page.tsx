@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client'
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3 } from 'lucide-react';
@@ -60,7 +59,7 @@ export default function WorkflowPage() {
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center">
-        <Loader2 className="animate-spin text-slate-500" size={32} />
+        <Loader2 className="animate-spin text-slate-9000" size={32} />
       </div>
     );
   }
@@ -71,7 +70,7 @@ export default function WorkflowPage() {
         <div className="text-center">
           <AlertTriangle size={32} className="text-red-400 mx-auto mb-2" />
           <p className="text-slate-500 text-sm">Veriler yüklenirken hata oluştu</p>
-          <p className="text-slate-500 text-xs mt-1">{error}</p>
+          <p className="text-slate-9000 text-xs mt-1">{error}</p>
         </div>
       </div>
     );
@@ -231,7 +230,7 @@ export default function WorkflowPage() {
       case 'completed': return 'border-emerald-500';
       case 'in-progress': return 'border-blue-500';
       case 'blocked': return 'border-red-500';
-      default: return 'border-slate-200';
+      default: return 'border-slate-700';
     }
   };
 
@@ -249,7 +248,7 @@ export default function WorkflowPage() {
       case 'completed': return 'text-emerald-600';
       case 'in-progress': return 'text-blue-600';
       case 'blocked': return 'text-red-600';
-      default: return 'text-slate-500';
+      default: return 'text-slate-9000';
     }
   };
 
@@ -267,20 +266,21 @@ export default function WorkflowPage() {
       case 'completed': return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
       case 'in-progress': return 'bg-blue-500/10 text-blue-400 border-blue-500/30';
       case 'blocked': return 'bg-red-500/10 text-red-400 border-red-500/30';
-      default: return 'bg-slate-100 text-slate-500 border-slate-200';
+      default: return 'bg-slate-100 text-slate-500 border-slate-700';
     }
   };
 
   const runSimulation = () => {
     setSimulationRunning(true);
     setSimulationResult(null);
+    showToast('Simülasyon çalıştırılıyor...', 'info');
     setTimeout(() => {
       const blocked = nodes.filter(n => n.status === 'blocked').length;
       const avgProgress = Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length);
-      setSimulationResult(
-        `Simülasyon tamamlandı: ${blocked} engelli node, ortalama ilerleme %${avgProgress}. ` +
-        `Proje tahmini tamamlanma: ${blocked > 0 ? '~3 hafta gecikme riski' : 'Hedef içinde'}.`
-      );
+      const result = `Simülasyon tamamlandı: ${blocked} engelli node, ortalama ilerleme %${avgProgress}. ` +
+        `Proje tahmini tamamlanma: ${blocked > 0 ? '~3 hafta gecikme riski' : 'Hedef içinde'}.`;
+      setSimulationResult(result);
+      showToast(result, 'success');
       setSimulationRunning(false);
     }, 2000);
   };
@@ -338,7 +338,7 @@ export default function WorkflowPage() {
         >
           <Link2 size={14} />
         </button>
-        <div className="w-px h-5 bg-slate-100 mx-0.5" />
+        <div className="w-px h-5 bg-slate-700 mx-0.5" />
         <button
           onClick={() => { setNewNodePos({ x: 400, y: 300 }); setShowNewNodeDialog(true); }}
           className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 transition-colors"
@@ -431,27 +431,27 @@ export default function WorkflowPage() {
             >
               {/* Drag handle indicator */}
               <div className="absolute -top-1 left-1/2 -translate-x-1/2 opacity-0 hover:opacity-50 transition-opacity">
-                <GripVertical size={12} className="text-slate-500" />
+                <GripVertical size={12} className="text-slate-9000" />
               </div>
 
               {isEditing ? (
                 /* Inline Edit Form */
                 <div className="space-y-2" onClick={e => e.stopPropagation()}>
-                  <input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[13px] font-semibold text-slate-900 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="İsim" />
-                  <input value={editForm.team} onChange={e => setEditForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
+                  <input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[13px] font-semibold text-slate-900 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="İsim" />
+                  <input value={editForm.team} onChange={e => setEditForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
                   <div className="flex gap-1">
-                    <input type="number" min={0} max={100} value={editForm.progress} onChange={e => setEditForm(p => ({ ...p, progress: +e.target.value }))} className="w-16 text-[11px] border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                    <select value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} className="flex-1 text-[11px] border border-slate-200 rounded-lg px-1 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input type="number" min={0} max={100} value={editForm.progress} onChange={e => setEditForm(p => ({ ...p, progress: +e.target.value }))} className="w-16 text-[11px] border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <select value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} className="flex-1 text-[11px] border border-slate-700 rounded-lg px-1 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
                       <option value="pending">Bekliyor</option>
                       <option value="in-progress">Devam Ediyor</option>
                       <option value="completed">Tamamlandı</option>
                       <option value="blocked">Engellendi</option>
                     </select>
                   </div>
-                  <textarea value={editForm.note} onChange={e => setEditForm(p => ({ ...p, note: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" rows={2} placeholder="Not ekle..." />
+                  <textarea value={editForm.note} onChange={e => setEditForm(p => ({ ...p, note: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" rows={2} placeholder="Not ekle..." />
                   <div className="flex gap-1">
                     <button onClick={saveEditing} className="flex-1 py-1 bg-blue-600 text-white text-[10px] font-semibold rounded-lg hover:bg-blue-700 flex items-center justify-center gap-1"><Save size={10} /> Kaydet</button>
-                    <button onClick={() => setEditingNodeId(null)} className="px-2 py-1 bg-slate-100 text-slate-500 text-[10px] font-semibold rounded-lg hover:bg-slate-100"><X size={10} /></button>
+                    <button onClick={() => setEditingNodeId(null)} className="px-2 py-1 bg-slate-100 text-slate-500 text-[10px] font-semibold rounded-lg hover:bg-slate-700"><X size={10} /></button>
                   </div>
                 </div>
               ) : (
@@ -459,7 +459,7 @@ export default function WorkflowPage() {
                 <>
                   <div className="flex justify-between items-start mb-2">
                     <span className={`text-[10px] font-bold ${getPhaseTextColor(node.status)} uppercase tracking-wider`}>{node.phase_label}</span>
-                    <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-slate-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-slate-500" /></button>
+                    <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-slate-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-slate-9000" /></button>
                   </div>
                   <h4 className="text-[14px] font-semibold text-slate-900 mb-1">{node.name}</h4>
                   <p className="text-[11px] text-slate-500 mb-3">{node.team} &bull; {node.progress}%</p>
@@ -485,7 +485,7 @@ export default function WorkflowPage() {
 
       {/* Context Menu */}
       {contextMenu && (
-        <div className="fixed z-50 bg-white border border-slate-200 rounded-xl shadow-2xl py-1 min-w-[160px]" style={{ left: contextMenu.x, top: contextMenu.y }}>
+        <div className="fixed z-50 bg-white border border-slate-700 rounded-xl shadow-2xl py-1 min-w-[160px]" style={{ left: contextMenu.x, top: contextMenu.y }}>
           {contextMenu.nodeId && (
             <>
               <button onClick={() => { const n = localNodes.find(nd => nd.id === contextMenu.nodeId); if (n) startEditing(n); setContextMenu(null); }} className="w-full px-3 py-2 text-left text-[12px] font-medium text-slate-600 hover:bg-slate-100 flex items-center gap-2"><Edit3 size={12} /> Düzenle</button>
@@ -502,17 +502,17 @@ export default function WorkflowPage() {
       {showNewNodeDialog && (
         <>
           <div className="absolute inset-0 bg-zinc-900/20 z-30" onClick={() => setShowNewNodeDialog(false)} />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 bg-secondary/50 border border-slate-200 rounded-2xl shadow-2xl p-5 w-[280px]">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 bg-secondary/50 border border-slate-700 rounded-2xl shadow-2xl p-5 w-[280px]">
             <h3 className="text-[14px] font-semibold text-slate-900 mb-3 flex items-center gap-2"><Plus size={14} className="text-blue-500" /> Yeni Node Oluştur</h3>
             <div className="space-y-2">
-              <input value={newNodeForm.name} onChange={e => setNewNodeForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[12px] border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Node adı" autoFocus />
-              <input value={newNodeForm.team} onChange={e => setNewNodeForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[12px] border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip adı" />
-              <select value={newNodeForm.phase} onChange={e => setNewNodeForm(p => ({ ...p, phase: +e.target.value }))} className="w-full text-[12px] border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <input value={newNodeForm.name} onChange={e => setNewNodeForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[12px] border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Node adı" autoFocus />
+              <input value={newNodeForm.team} onChange={e => setNewNodeForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[12px] border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip adı" />
+              <select value={newNodeForm.phase} onChange={e => setNewNodeForm(p => ({ ...p, phase: +e.target.value }))} className="w-full text-[12px] border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value={1}>Faz 1</option><option value={2}>Faz 2</option><option value={3}>Faz 3</option><option value={4}>Faz 4</option>
               </select>
               <div className="flex gap-2 pt-1">
                 <button onClick={createNode} className="flex-1 py-2 bg-blue-600 text-white text-[12px] font-semibold rounded-lg hover:bg-blue-700">Oluştur</button>
-                <button onClick={() => setShowNewNodeDialog(false)} className="px-4 py-2 bg-slate-100 text-slate-500 text-[12px] font-semibold rounded-lg hover:bg-slate-100">İptal</button>
+                <button onClick={() => setShowNewNodeDialog(false)} className="px-4 py-2 bg-slate-100 text-slate-500 text-[12px] font-semibold rounded-lg hover:bg-slate-700">İptal</button>
               </div>
             </div>
           </div>
@@ -531,11 +531,11 @@ export default function WorkflowPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="bg-red-500/10 text-red-600 border border-red-500/20 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">Kritik Darboğaz</span>
-                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{node.phase_label}</span>
+                    <span className="text-[10px] font-bold text-slate-9000 uppercase tracking-wider">{node.phase_label}</span>
                   </div>
                   <h3 className="text-lg font-semibold text-slate-900">{node.name}</h3>
                 </div>
-                <button onClick={() => setSelectedNode(null)} className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
+                <button onClick={() => setSelectedNode(null)} className="p-2 text-slate-9000 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
                   <X size={18} />
                 </button>
               </div>
@@ -588,7 +588,7 @@ export default function WorkflowPage() {
 
       {/* Legend */}
       <div className="absolute bottom-6 right-6 bg-secondary/50 border border-border p-4 rounded-xl shadow-lg z-20">
-        <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Harita Lejantı</h5>
+        <h5 className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-3">Harita Lejantı</h5>
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500/100" /> Tamamlandı</div>
           <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-blue-500/100" /> Devam Ediyor</div>
@@ -596,7 +596,7 @@ export default function WorkflowPage() {
           <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-4 h-px bg-slate-500" /> Bağımlılık Bağlantısı</div>
         </div>
         <div className="mt-3 pt-3 border-t border-border">
-          <p className="text-[10px] text-slate-500 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
+          <p className="text-[10px] text-slate-9000 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
         </div>
       </div>
 
@@ -609,7 +609,7 @@ export default function WorkflowPage() {
         <button onClick={canvas.zoomIn} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
           <ZoomIn size={16} />
         </button>
-        <div className="w-px h-5 bg-slate-100 mx-0.5" />
+        <div className="w-px h-5 bg-slate-700 mx-0.5" />
         <button onClick={canvas.resetView} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors" title="Görünümü Sıfırla">
           <Maximize size={14} />
         </button>
@@ -629,7 +629,7 @@ export default function WorkflowPage() {
           <div className="w-[220px] shrink-0"></div>
           <div className="flex-1 flex">
             {phaseLabels.map((label, i) => (
-              <div key={i} className="flex-1 text-center text-[10px] font-bold text-slate-500 uppercase tracking-widest border-b border-slate-200 pb-2">
+              <div key={i} className="flex-1 text-center text-[10px] font-bold text-slate-9000 uppercase tracking-widest border-b border-slate-700 pb-2">
                 {label}
               </div>
             ))}
@@ -639,7 +639,7 @@ export default function WorkflowPage() {
         {/* Gantt rows */}
         <div className="space-y-2 mt-3">
           {sortedNodes.map((node) => (
-            <div key={node.id} className="flex items-center group hover:bg-slate-50 rounded-xl p-2 transition-colors">
+            <div key={node.id} className="flex items-center group hover:bg-slate-700/50 rounded-xl p-2 transition-colors">
               {/* Node name */}
               <div className="w-[220px] shrink-0 pr-4">
                 <div className="flex items-center gap-2">
@@ -681,15 +681,15 @@ export default function WorkflowPage() {
         {/* Summary */}
         <div className="mt-8 flex gap-4">
           <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Toplam İlerleme</p>
+            <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">Toplam İlerleme</p>
             <p className="text-xl font-bold text-slate-900">{Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length)}%</p>
           </div>
           <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Tamamlanan</p>
+            <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">Tamamlanan</p>
             <p className="text-xl font-bold text-emerald-600">{nodes.filter(n => n.status === 'completed').length} / {nodes.length}</p>
           </div>
           <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Engellenen</p>
+            <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">Engellenen</p>
             <p className="text-xl font-bold text-red-600">{nodes.filter(n => n.status === 'blocked').length}</p>
           </div>
         </div>
@@ -727,10 +727,10 @@ export default function WorkflowPage() {
 
               {/* Affected tasks */}
               <div className="mb-4">
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">Etkilenen Görevler</p>
+                <p className="text-[11px] font-bold text-slate-9000 uppercase tracking-widest mb-2">Etkilenen Görevler</p>
                 <div className="flex gap-2 flex-wrap">
                   {allTasks.filter((t) => t.priority === 'high' && t.column_id !== 'done').slice(0, 3).map((task) => (
-                    <span key={task.id} className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-medium text-slate-600">
+                    <span key={task.id} className="px-2.5 py-1 bg-slate-100 border border-slate-700 rounded-lg text-[11px] font-medium text-slate-600">
                       {task.title}
                     </span>
                   ))}
@@ -738,10 +738,10 @@ export default function WorkflowPage() {
               </div>
 
               <div className="flex gap-3">
-                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-200 text-slate-600 hover:bg-slate-100'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
+                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
                   {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
                 </button>
-                <button className="px-4 py-2.5 bg-secondary/50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors shadow-sm">
+                <button className="px-4 py-2.5 bg-secondary/50 border border-slate-700 rounded-xl text-[12px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors shadow-sm">
                   Detaylar
                 </button>
               </div>
@@ -763,8 +763,8 @@ export default function WorkflowPage() {
           <div className="space-y-3">
             {aiInsights.length === 0 ? (
               <div className="text-center py-8">
-                <Sparkles size={32} className="text-slate-500 mx-auto mb-2" />
-                <p className="text-slate-500 text-[13px]">Henüz YZ içgörüsü yok</p>
+                <Sparkles size={32} className="text-slate-9000 mx-auto mb-2" />
+                <p className="text-slate-9000 text-[13px]">Henüz YZ içgörüsü yok</p>
               </div>
             ) : (
               aiInsights.map(insight => (
@@ -792,8 +792,8 @@ export default function WorkflowPage() {
           <div className="space-y-3">
             {aiSuggestions.length === 0 ? (
               <div className="text-center py-8">
-                <Lightbulb size={32} className="text-slate-500 mx-auto mb-2" />
-                <p className="text-slate-500 text-[13px]">Henüz öneri yok</p>
+                <Lightbulb size={32} className="text-slate-9000 mx-auto mb-2" />
+                <p className="text-slate-9000 text-[13px]">Henüz öneri yok</p>
               </div>
             ) : (
               aiSuggestions.map((sug, i) => (
@@ -831,13 +831,13 @@ export default function WorkflowPage() {
         </div>
         <div className="flex gap-4 items-center">
           <div className="text-right">
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Global Sağlık Skoru</p>
+            <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-0.5">Global Sağlık Skoru</p>
             <div className="flex items-baseline gap-1.5 justify-end">
               <span className="text-2xl font-bold text-slate-900">{data.summary?.global?.healthScore ?? '—'}</span>
               <span className="text-[11px] font-medium text-emerald-500 flex items-center gap-0.5"><ArrowRight size={10} className="-rotate-45" /> {data.summary?.global?.healthTrend ?? '—'}</span>
             </div>
           </div>
-          <div className="h-10 w-px bg-slate-100/80 mx-2"></div>
+          <div className="h-10 w-px bg-slate-700/80 mx-2"></div>
           <button className="flex items-center gap-2 px-4 py-2 bg-secondary/50 border border-border rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all shadow-sm">
             <Download size={14} strokeWidth={2} /> Raporu Dışa Aktar
           </button>
@@ -850,7 +850,7 @@ export default function WorkflowPage() {
         {/* Left Sidebar */}
         <div className="w-80 flex flex-col gap-6 shrink-0 overflow-y-auto pr-2 custom-scrollbar">
           <div>
-            <h2 className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
+            <h2 className="text-[11px] font-bold text-slate-9000 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
 
             {mainInsight && (
               <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-2xl mb-6">
@@ -879,7 +879,7 @@ export default function WorkflowPage() {
                   <p className="text-[11px] text-slate-500 mb-4">{bn.team}'a Atandı</p>
                   <button
                     onClick={() => setActiveTab('bottleneck-list')}
-                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-200 text-slate-600 hover:bg-slate-100'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
+                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
                   >
                     {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
                   </button>
@@ -894,7 +894,7 @@ export default function WorkflowPage() {
               {velocity.map((v, i) => (
                 <div key={i} className="flex-1 flex flex-col items-center gap-1">
                   <div className="w-full bg-blue-500/100 rounded-t-sm opacity-80 hover:opacity-100 transition-opacity" style={{ height: `${v.value}%` }}></div>
-                  <span className="text-[9px] font-medium text-slate-500">{v.period}</span>
+                  <span className="text-[9px] font-medium text-slate-9000">{v.period}</span>
                 </div>
               ))}
             </div>
@@ -952,7 +952,7 @@ export default function WorkflowPage() {
             <div className="grid grid-cols-4 gap-4 p-6 border-t border-border bg-secondary/50 shrink-0">
               {stats.map(stat => (
                 <div key={stat.key}>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">{stat.label}</p>
+                  <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">{stat.label}</p>
                   <div className="text-xl font-bold text-slate-900 mb-0.5">{stat.value}</div>
                   <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-500'}`}>{stat.sub_text}</p>
                 </div>

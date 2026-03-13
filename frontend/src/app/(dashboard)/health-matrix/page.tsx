@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client'
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
@@ -11,8 +10,14 @@ const iconMap = {
   Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, Zap,
 };
 
+interface AllDepartmentsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  departments: Array<{ name: string; score: number; bar_color: string }>;
+}
+
 // ─── Modal Component for All Departments ─────────────────────────
-function AllDepartmentsModal({ isOpen, onClose, departments }) {
+function AllDepartmentsModal({ isOpen, onClose, departments }: AllDepartmentsModalProps) {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200">
@@ -22,7 +27,7 @@ function AllDepartmentsModal({ isOpen, onClose, departments }) {
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
             <Activity size={18} className="text-emerald-500" /> Tüm Departmanlar
           </h2>
-          <button onClick={onClose} className="p-1.5 text-slate-500 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
+          <button onClick={onClose} className="p-1.5 text-slate-9000 hover:text-slate-600 hover:bg-slate-700 rounded-lg transition-colors">
             <X size={18} />
           </button>
         </div>
@@ -40,7 +45,7 @@ function AllDepartmentsModal({ isOpen, onClose, departments }) {
           ))}
         </div>
         <div className="p-4 border-t border-border bg-slate-50 flex justify-end">
-          <button onClick={onClose} className="px-4 py-2 bg-secondary/50 border border-slate-200 text-slate-600 text-[13px] font-medium rounded-lg hover:bg-slate-100 hover:border-slate-200 transition-colors shadow-sm">
+          <button onClick={onClose} className="px-4 py-2 bg-secondary/50 border border-slate-700 text-slate-600 text-[13px] font-medium rounded-lg hover:bg-slate-100 hover:border-slate-600 transition-colors shadow-sm">
             Kapat
           </button>
         </div>
@@ -64,7 +69,7 @@ export default function HealthMatrixPage() {
     bottleneckMap: healthApi.getBottleneckMap,
     aiInsight: healthApi.getAiInsight,
     summary: dashboardApi.getSummary,
-  });
+  }) as { data: any; loading: boolean; error: null | string };
 
   if (loading) {
     return (
@@ -109,7 +114,7 @@ export default function HealthMatrixPage() {
         <div className="text-center">
           <AlertTriangle size={32} className="text-red-400 mx-auto mb-2" />
           <p className="text-slate-500 text-sm">Veriler yüklenirken hata oluştu</p>
-          <p className="text-slate-500 text-xs mt-1">{error}</p>
+          <p className="text-slate-9000 text-xs mt-1">{error}</p>
         </div>
       </div>
     );
@@ -121,8 +126,8 @@ export default function HealthMatrixPage() {
   const mapNodes = data.bottleneckMap || [];
   const aiInsight = data.aiInsight || { description: '' };
 
-  const centerNode = mapNodes.find(n => n.is_center);
-  const edgeNodes = mapNodes.filter(n => !n.is_center);
+  const centerNode = mapNodes.find((n: any) => n.is_center);
+  const edgeNodes = mapNodes.filter((n: any) => !n.is_center);
 
   // Filter ROI items based on selection (mock filtering by hiding some items if 30 days is selected)
   const filteredRoi = roiFilter === '30' ? roiItems.slice(0, 3) : roiItems;
@@ -161,7 +166,7 @@ export default function HealthMatrixPage() {
                 </span>
               </div>
               <p className="text-[12px] font-medium text-slate-500 mb-1">{stat.title}</p>
-              <div className="text-2xl font-semibold tracking-tight text-slate-900">{stat.value}<span className="text-sm text-slate-500 font-medium ml-0.5">{stat.sub_text}</span></div>
+              <div className="text-2xl font-semibold tracking-tight text-slate-900">{stat.value}<span className="text-sm text-slate-9000 font-medium ml-0.5">{stat.sub_text}</span></div>
             </motion.div>
           );
         })}
@@ -232,7 +237,7 @@ export default function HealthMatrixPage() {
             {edgeNodes.map(node => (
               <div
                 key={node.id}
-                className={`absolute bg-secondary/50 border ${node.is_critical ? 'border-red-500/30' : 'border-slate-200'} p-2.5 rounded-xl shadow-sm text-center z-10 min-w-[100px] ${!node.is_critical ? 'opacity-80' : ''}`}
+                className={`absolute bg-secondary/50 border ${node.is_critical ? 'border-red-500/30' : 'border-slate-700'} p-2.5 rounded-xl shadow-sm text-center z-10 min-w-[100px] ${!node.is_critical ? 'opacity-80' : ''}`}
                 style={{ top: `${node.position_pct_y}%`, left: `${node.position_pct_x}%`, transform: 'translate(-50%, -50%)' }}
               >
                 <p className="text-[12px] font-semibold text-slate-900">{node.name}</p>
@@ -264,7 +269,7 @@ export default function HealthMatrixPage() {
           <select
             value={roiFilter}
             onChange={(e) => setRoiFilter(e.target.value)}
-            className="bg-secondary/50 border border-border text-[12px] font-medium text-slate-600 rounded-lg px-3 py-1.5 outline-none hover:border-slate-200 transition-colors shadow-sm"
+            className="bg-secondary/50 border border-border text-[12px] font-medium text-slate-600 rounded-lg px-3 py-1.5 outline-none hover:border-slate-600 transition-colors shadow-sm"
           >
             <option value="30">Son 30 Gün</option>
             <option value="90">Son 90 Gün</option>
@@ -275,7 +280,7 @@ export default function HealthMatrixPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-border">
+              <tr className="text-[11px] font-medium text-slate-9000 uppercase tracking-wider border-b border-border">
                 <th className="pb-4 font-medium">Özellik Sürümü</th>
                 <th className="pb-4 font-medium">Çalışma Alanı</th>
                 <th className="pb-4 font-medium">Geliştirme Maliyeti</th>
@@ -293,7 +298,7 @@ export default function HealthMatrixPage() {
                 };
                 const colors = colorMap[item.health_color] || colorMap.emerald;
                 return (
-                  <tr key={item.id} className={`${i < filteredRoi.length - 1 ? 'border-b border-slate-800' : ''} group hover:bg-slate-50 transition-colors`}>
+                  <tr key={item.id} className={`${i < filteredRoi.length - 1 ? 'border-b border-slate-200' : ''} group hover:bg-slate-50 transition-colors`}>
                     <td className="py-4 flex items-center gap-3 font-semibold text-slate-900">
                       <div className="bg-slate-100 p-1.5 rounded-md text-slate-600 border border-slate-200"><IconComp size={14} /></div>
                       {item.name}
