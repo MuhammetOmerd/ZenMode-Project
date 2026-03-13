@@ -19,8 +19,5 @@ class User(Base, UUIDMixin, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False)
     
-    # Relationships will be added as modules are developed
-    # teams = relationship("TeamMember", back_populates="user")
-    # tasks = relationship("Task", back_populates="assignee")
-    # daily_reports = relationship("DailyReport", back_populates="user")
-    # rewards = relationship("Reward", back_populates="user")
+    # Relationships
+    team_memberships = relationship("TeamMember", back_populates="user", lazy="selectin")
