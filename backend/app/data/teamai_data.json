@@ -1,6 +1,39 @@
 {
-  "tasks": [],
-  "columns": [],
+  "tasks": [
+    {
+      "id": "TSK-1773489061006",
+      "title": "sdgv",
+      "column_id": "todo",
+      "points": 0,
+      "tags": "[\"Veritaban\\u0131\"]",
+      "assignee_avatar": null,
+      "priority": "medium",
+      "created_at": "2026-03-14T11:51:01.006421+00:00",
+      "updated_at": "2026-03-14T11:51:04.643516+00:00"
+    }
+  ],
+  "columns": [
+    {
+      "id": "todo",
+      "title": "Yapılacaklar",
+      "position": 0
+    },
+    {
+      "id": "in-progress",
+      "title": "Devam Edenler",
+      "position": 1
+    },
+    {
+      "id": "review",
+      "title": "İncelemede",
+      "position": 2
+    },
+    {
+      "id": "done",
+      "title": "Tamamlananlar",
+      "position": 3
+    }
+  ],
   "health_stats": [],
   "bottlenecks": [],
   "risk_stats": [],
