@@ -1,3 +1,4 @@
+'use client'
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Search, Bell, Zap, Command, User, Settings, LogOut } from 'lucide-react';
 import { useApi } from '../hooks/useApi';

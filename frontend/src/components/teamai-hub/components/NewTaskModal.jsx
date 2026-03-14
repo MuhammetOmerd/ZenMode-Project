@@ -1,3 +1,4 @@
+'use client'
 import React, { useState } from 'react';
 import { X, Zap, Tag, User, AlertTriangle, Layers } from 'lucide-react';
 import { tasksApi } from '../lib/api';

@@ -52,15 +52,15 @@ export default function LoginPage() {
             // Save to store (also persists to localStorage)
             setAuth(tokenResponse.access_token, user)
 
-            // Redirect to dashboard
-            router.push('/dashboard')
+            // Redirect to dashboard (replace so back button doesn't return to login)
+            router.replace('/dashboard')
         } catch (err: any) {
             if (err.response?.status === 401) {
                 setError('Email veya şifre hatalı')
             } else if (err.response?.data?.detail) {
                 setError(err.response.data.detail)
             } else {
-                setError('Bir hata oluştu. Lütfen tekrar deneyin.')
+                setError('Bağlantı hatası. Backend sunucusunun çalıştığından emin olun.')
             }
         } finally {
             setIsLoading(false)

@@ -39,4 +39,3 @@ def delete_daily_log(log_id: int):
     global MOCK_LOGS
     MOCK_LOGS = [l for l in MOCK_LOGS if l["id"] != log_id]
     return {"message": "Deleted log"}
-

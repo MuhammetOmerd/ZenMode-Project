@@ -1,9 +1,9 @@
 import axios from 'axios'
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-
+// Next.js rewrites proxy kullanıyoruz (/api/* -> backend:8000/api/*)
+// Bu sayede CORS sorunu olmaz ve Docker içinden de çalışır
 export const api = axios.create({
-    baseURL: `${API_URL}/api`,
+    baseURL: '/api',
     headers: {
         'Content-Type': 'application/json',
     },
@@ -30,7 +30,7 @@ api.interceptors.response.use(
     }
 )
 
-// Auth API
+// ── Auth API ────────────────────────────────────────────────────────
 export const authApi = {
     login: async (email: string, password: string) => {
         const formData = new FormData()
@@ -51,33 +51,362 @@ export const authApi = {
     },
 }
 
-// Tasks API
+// ── Tasks API ───────────────────────────────────────────────────────
 export const tasksApi = {
-    list: async (teamId?: string) => {
-        const response = await api.get('/tasks', { params: { team_id: teamId } })
+    list: async (params?: {
+        column_id?: string
+        priority?: string
+        search?: string
+        assignee?: string
+        sort_by?: string
+        sort_order?: string
+        page?: number
+        limit?: number
+    }) => {
+        const response = await api.get('/tasks', { params })
         return response.data
     },
-    create: async (data: any) => {
+    getById: async (taskId: string) => {
+        const response = await api.get(`/tasks/${taskId}`)
+        return response.data
+    },
+    create: async (data: {
+        id?: string
+        title: string
+        column_id?: string
+        points?: number
+        priority?: string
+        tags?: string[]
+        assignee_avatar?: string
+    }) => {
         const response = await api.post('/tasks', data)
         return response.data
     },
-    // TODO: Add more task endpoints
+    update: async (taskId: string, data: {
+        title?: string
+        column_id?: string
+        points?: number
+        tags?: string[]
+        assignee_avatar?: string
+        comments_count?: number
+        attachments_count?: number
+        ai_suggestion?: string
+        ai_warning?: string
+        progress?: number
+        priority?: string
+    }) => {
+        const response = await api.put(`/tasks/${taskId}`, data)
+        return response.data
+    },
+    move: async (taskId: string, column_id: string) => {
+        const response = await api.patch(`/tasks/${taskId}/move`, { column_id })
+        return response.data
+    },
+    delete: async (taskId: string) => {
+        const response = await api.delete(`/tasks/${taskId}`)
+        return response.data
+    },
+    stats: async () => {
+        const response = await api.get('/tasks/stats')
+        return response.data
+    },
+    batch: async (data: {
+        action: 'move' | 'delete' | 'update_priority'
+        task_ids: string[]
+        column_id?: string
+        priority?: string
+    }) => {
+        const response = await api.post('/tasks/batch', data)
+        return response.data
+    },
 }
 
-// Daily Reports API
-export const dailyReportsApi = {
+// ── Columns API ─────────────────────────────────────────────────────
+export const columnsApi = {
     list: async () => {
-        const response = await api.get('/daily-reports')
+        const response = await api.get('/columns')
+        return response.data
+    },
+}
+
+// ── Dashboard API ───────────────────────────────────────────────────
+export const dashboardApi = {
+    summary: async () => {
+        const response = await api.get('/dashboard/summary')
+        return response.data
+    },
+}
+
+// ── Notifications API ───────────────────────────────────────────────
+export const notificationsApi = {
+    list: async (includeDynamic?: boolean) => {
+        const response = await api.get('/notifications', {
+            params: includeDynamic ? { include_dynamic: 'true' } : undefined,
+        })
+        return response.data
+    },
+    create: async (data: { message: string; type?: string }) => {
+        const response = await api.post('/notifications', data)
+        return response.data
+    },
+    unreadCount: async () => {
+        const response = await api.get('/notifications/unread-count')
+        return response.data
+    },
+    markAsRead: async (notifId: string) => {
+        const response = await api.patch(`/notifications/${notifId}/read`)
+        return response.data
+    },
+    markAllRead: async () => {
+        const response = await api.patch('/notifications/read-all')
+        return response.data
+    },
+    deleteRead: async () => {
+        const response = await api.delete('/notifications/read')
+        return response.data
+    },
+    delete: async (notifId: string) => {
+        const response = await api.delete(`/notifications/${notifId}`)
+        return response.data
+    },
+}
+
+// ── Workflow API ────────────────────────────────────────────────────
+export const workflowApi = {
+    listNodes: async () => {
+        const response = await api.get('/workflow/nodes')
+        return response.data
+    },
+    createNode: async (data: {
+        id: string
+        name: string
+        phase?: number
+        phase_label?: string
+        team?: string
+        progress?: number
+        status?: string
+        position_x?: number
+        position_y?: number
+        note?: string
+    }) => {
+        const response = await api.post('/workflow/nodes', data)
+        return response.data
+    },
+    updateNode: async (nodeId: string, data: {
+        name?: string
+        phase?: number
+        phase_label?: string
+        team?: string
+        progress?: number
+        status?: string
+        position_x?: number
+        position_y?: number
+        note?: string
+    }) => {
+        const response = await api.put(`/workflow/nodes/${nodeId}`, data)
+        return response.data
+    },
+    deleteNode: async (nodeId: string) => {
+        const response = await api.delete(`/workflow/nodes/${nodeId}`)
+        return response.data
+    },
+    listDependencies: async () => {
+        const response = await api.get('/workflow/dependencies')
+        return response.data
+    },
+    createDependency: async (data: {
+        from_node_id: string
+        to_node_id: string
+        stroke_color?: string
+        is_dashed?: boolean
+        path_data?: string
+    }) => {
+        const response = await api.post('/workflow/dependencies', data)
+        return response.data
+    },
+    deleteDependency: async (depId: string) => {
+        const response = await api.delete(`/workflow/dependencies/${depId}`)
+        return response.data
+    },
+    listBottlenecks: async () => {
+        const response = await api.get('/workflow/bottlenecks')
+        return response.data
+    },
+    stats: async () => {
+        const response = await api.get('/workflow/stats')
+        return response.data
+    },
+    velocity: async () => {
+        const response = await api.get('/workflow/velocity')
+        return response.data
+    },
+    aiInsights: async () => {
+        const response = await api.get('/workflow/ai-insights')
+        return response.data
+    },
+    aiSuggestions: async () => {
+        const response = await api.get('/workflow/ai-suggestions')
+        return response.data
+    },
+}
+
+// ── Risk API ────────────────────────────────────────────────────────
+export const riskApi = {
+    stats: async () => {
+        const response = await api.get('/risk/stats')
+        return response.data
+    },
+    timeline: async () => {
+        const response = await api.get('/risk/timeline')
+        return response.data
+    },
+    heatmap: async () => {
+        const response = await api.get('/risk/heatmap')
+        return response.data
+    },
+    scenarios: async () => {
+        const response = await api.get('/risk/scenarios')
+        return response.data
+    },
+    suggestions: async () => {
+        const response = await api.get('/risk/suggestions')
+        return response.data
+    },
+    createScenario: async (data: {
+        type: 'optimistic' | 'realistic' | 'pessimistic'
+        name: string
+        estimated_end?: string
+        cost_diff?: string
+        confidence?: number
+        is_active?: boolean
+        dot_color?: string
+    }) => {
+        const response = await api.post('/risk/scenarios', data)
+        return response.data
+    },
+    updateScenario: async (scenarioId: string, data: {
+        type?: string
+        name?: string
+        estimated_end?: string
+        cost_diff?: string
+        confidence?: number
+        is_active?: boolean
+        dot_color?: string
+    }) => {
+        const response = await api.put(`/risk/scenarios/${scenarioId}`, data)
+        return response.data
+    },
+    deleteScenario: async (scenarioId: string) => {
+        const response = await api.delete(`/risk/scenarios/${scenarioId}`)
+        return response.data
+    },
+    simulate: async () => {
+        const response = await api.post('/risk/simulate')
+        return response.data
+    },
+}
+
+// ── Users API ───────────────────────────────────────────────────────
+export const usersApi = {
+    list: async () => {
+        const response = await api.get('/users')
+        return response.data
+    },
+    getById: async (userId: string) => {
+        const response = await api.get(`/users/${userId}`)
+        return response.data
+    },
+    create: async (data: {
+        name: string
+        avatar_url?: string
+        role?: string
+        workload?: number
+        workload_status?: string
+        workload_color?: string
+    }) => {
+        const response = await api.post('/users', data)
+        return response.data
+    },
+    update: async (userId: string, data: {
+        name?: string
+        avatar_url?: string
+        role?: string
+        workload?: number
+        workload_status?: string
+        workload_color?: string
+    }) => {
+        const response = await api.put(`/users/${userId}`, data)
+        return response.data
+    },
+    delete: async (userId: string) => {
+        const response = await api.delete(`/users/${userId}`)
+        return response.data
+    },
+}
+
+// ── Activity API ────────────────────────────────────────────────────
+export const activityApi = {
+    list: async (params?: { limit?: number; offset?: number; type?: string }) => {
+        const response = await api.get('/activity', { params })
+        return response.data
+    },
+    log: async (data: {
+        action: string
+        type?: string
+        entity_id?: string
+        entity_name?: string
+        details?: string
+    }) => {
+        const response = await api.post('/activity', data)
+        return response.data
+    },
+    clear: async () => {
+        const response = await api.delete('/activity')
+        return response.data
+    },
+}
+
+// ── Search API ──────────────────────────────────────────────────────
+export const searchApi = {
+    global: async (q: string, type?: 'all' | 'tasks' | 'pages' | 'users') => {
+        const response = await api.get('/search', { params: { q, type } })
+        return response.data
+    },
+}
+
+// ── AI API ──────────────────────────────────────────────────────────
+export const aiApi = {
+    chat: async (message: string) => {
+        const response = await api.post('/ai/chat', { message })
+        return response.data
+    },
+    analyze: async (type?: 'risk' | 'workflow' | 'health' | 'workload' | 'general') => {
+        const response = await api.post('/ai/analyze', { type })
+        return response.data
+    },
+}
+
+// ── Daily Reports API ───────────────────────────────────────────────
+export const dailyReportsApi = {
+    list: async (params?: { team_id?: string; start_date?: string; end_date?: string }) => {
+        const response = await api.get('/daily-reports', { params })
         return response.data
     },
     submit: async (data: any) => {
         const response = await api.post('/daily-reports', data)
         return response.data
     },
-    // TODO: Add more endpoints
+    getById: async (reportId: string) => {
+        const response = await api.get(`/daily-reports/${reportId}`)
+        return response.data
+    },
+    validate: async (reportId: string) => {
+        const response = await api.post(`/daily-reports/${reportId}/validate`)
+        return response.data
+    },
 }
 
-// Teams API
+// ── Teams API ───────────────────────────────────────────────────────
 export const teamsApi = {
     list: async () => {
         const response = await api.get('/teams')
@@ -87,18 +416,96 @@ export const teamsApi = {
         const response = await api.post('/teams', data)
         return response.data
     },
-    // TODO: Add more endpoints
 }
 
-// Rewards API
+// ── Rewards API ─────────────────────────────────────────────────────
 export const rewardsApi = {
-    list: async () => {
-        const response = await api.get('/rewards')
+    list: async (teamId?: string) => {
+        const response = await api.get('/rewards', { params: teamId ? { team_id: teamId } : undefined })
         return response.data
     },
     leaderboard: async (teamId: string) => {
         const response = await api.get('/rewards/leaderboard', { params: { team_id: teamId } })
         return response.data
     },
-    // TODO: Add more endpoints
+    badges: async () => {
+        const response = await api.get('/rewards/badges')
+        return response.data
+    },
+    myRewards: async () => {
+        const response = await api.get('/rewards/my-rewards')
+        return response.data
+    },
+}
+
+// -- Health API (health.py)
+export const healthApi = {
+    stats: async () => {
+        const response = await api.get('/health/stats')
+        return response.data
+    },
+    departments: async () => {
+        const response = await api.get('/health/departments')
+        return response.data
+    },
+    roi: async () => {
+        const response = await api.get('/health/roi')
+        return response.data
+    },
+    bottleneckMap: async () => {
+        const response = await api.get('/health/bottleneck-map')
+        return response.data
+    },
+    aiInsight: async () => {
+        const response = await api.get('/health/ai-insight')
+        return response.data
+    },
+    createDepartment: async (data: Record<string, unknown>) => {
+        const response = await api.post('/health/departments', data)
+        return response.data
+    },
+    updateDepartment: async (deptId: string, data: Record<string, unknown>) => {
+        const response = await api.put(`/health/departments/${deptId}`, data)
+        return response.data
+    },
+    deleteDepartment: async (deptId: string) => {
+        const response = await api.delete(`/health/departments/${deptId}`)
+        return response.data
+    },
+}
+
+// -- Export API (export.py)
+export const exportApi = {
+    dashboard: async () => {
+        const response = await api.get('/export/dashboard', { responseType: 'text' })
+        return response.data
+    },
+    json: async () => {
+        const response = await api.get('/export/json')
+        return response.data
+    },
+    csv: async () => {
+        const response = await api.get('/export/csv', { responseType: 'text' })
+        return response.data
+    },
+}
+
+// -- Daily Logs API (daily_logs.py - Muhammet Omer tarafından eklendi)
+export const dailyLogsApi = {
+    list: async (targetDate: string) => {
+        const response = await api.get('/daily-logs', { params: { target_date: targetDate } })
+        return response.data
+    },
+    create: async (data: Record<string, unknown>) => {
+        const response = await api.post('/daily-logs', data)
+        return response.data
+    },
+    update: async (logId: string, data: Record<string, unknown>) => {
+        const response = await api.put(`/daily-logs/${logId}`, data)
+        return response.data
+    },
+    delete: async (logId: string) => {
+        const response = await api.delete(`/daily-logs/${logId}`)
+        return response.data
+    },
 }

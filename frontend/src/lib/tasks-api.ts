@@ -1,63 +1,75 @@
-const API_BASE = 'http://localhost:3001/api';
+/**
+ * tasks-api.ts — Merkezi api.ts üzerinden çalışır.
+ * Auth token otomatik eklenir (axios interceptor sayesinde).
+ */
+import { tasksApi as _tasksApi, columnsApi, dashboardApi as _dashboardApi } from './api'
 
-async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
-    const res = await fetch(`${API_BASE}${endpoint}`, {
-        headers: { 'Content-Type': 'application/json' },
-        ...options,
-    });
-    if (!res.ok) {
-        throw new Error(`API error: ${res.status} ${res.statusText}`);
-    }
-    return res.json();
-}
-
-// --- Types ---
+// ── Types ────────────────────────────────────────────────────────────
 
 export interface Column {
-    id: string;
-    title: string;
-    position: number;
-    count: number;
+    id: string
+    title: string
+    position: number
+    count: number
 }
 
 export interface Task {
-    id: string;
-    title: string;
-    column_id: string;
-    points: number;
-    tags: string[];
-    assignee_avatar: string;
-    comments_count: number;
-    attachments_count: number;
-    ai_suggestion: string | null;
-    ai_warning: string | null;
-    progress: number | null;
-    priority: string;
-    created_at: string;
-    updated_at: string;
+    id: string
+    title: string
+    column_id: string
+    points: number
+    tags: string[]
+    assignee_avatar: string | null
+    comments_count: number
+    attachments_count: number
+    ai_suggestion: string | null
+    ai_warning: string | null
+    progress: number | null
+    priority: string
+    created_at: string
+    updated_at: string
 }
 
 export interface DashboardSummary {
-    health: { score: string; trend: string };
-    bottlenecks: { count: number };
-    risk: { confidence: string };
-    global: { healthScore: string; healthTrend: string };
-    totalDelayDays: string;
-    userXp: string;
+    health: { score: string; trend: string }
+    bottlenecks: { count: number }
+    risk: { confidence: string }
+    global: { healthScore: string; healthTrend: string }
+    tasks: {
+        total: number
+        done: number
+        inProgress: number
+        highPriority: number
+        completionRate: number
+        recentlyCompleted: { id: string; title: string; updated_at: string }[]
+    }
+    totalDelayDays: string
+    userXp: string
+    unreadNotifications: number
 }
 
-// --- API modules ---
+// ── API (geriye dönük uyumlu + yeni metodlar) ────────────────────────
 
 export const tasksApi = {
-    getAll: () => fetchApi<Task[]>('/tasks'),
-    getColumns: () => fetchApi<Column[]>('/columns'),
-    getById: (id: string) => fetchApi<Task>(`/tasks/${id}`),
-    create: (data: Partial<Task>) => fetchApi<Task>('/tasks', { method: 'POST', body: JSON.stringify(data) }),
-    update: (id: string, data: Partial<Task>) => fetchApi<Task>(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-    move: (id: string, column_id: string) => fetchApi<Task>(`/tasks/${id}/move`, { method: 'PATCH', body: JSON.stringify({ column_id }) }),
-    delete: (id: string) => fetchApi<{ success: boolean }>(`/tasks/${id}`, { method: 'DELETE' }),
-};
+    // Eski isimler (mevcut bileşenler için)
+    getAll: () => _tasksApi.list(),
+    getColumns: () => columnsApi.list(),
+
+    // Yeni / tam isimler
+    list: (params?: Parameters<typeof _tasksApi.list>[0]) => _tasksApi.list(params),
+    getById: (id: string) => _tasksApi.getById(id),
+    create: (data: Parameters<typeof _tasksApi.create>[0]) => _tasksApi.create(data),
+    update: (id: string, data: Parameters<typeof _tasksApi.update>[1]) => _tasksApi.update(id, data),
+    move: (id: string, column_id: string) => _tasksApi.move(id, column_id),
+    delete: (id: string) => _tasksApi.delete(id),
+    stats: () => _tasksApi.stats(),
+    batch: (data: Parameters<typeof _tasksApi.batch>[0]) => _tasksApi.batch(data),
+}
 
 export const dashboardApi = {
-    getSummary: () => fetchApi<DashboardSummary>('/dashboard/summary'),
-};
+    // Eski isim (mevcut bileşenler için)
+    getSummary: () => _dashboardApi.summary(),
+
+    // Yeni isim
+    summary: () => _dashboardApi.summary(),
+}

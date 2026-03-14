@@ -21,7 +21,7 @@ class SmartFillRequest(BaseModel):
     draft: str
 
 
-@router.get("/", response_model=List[DailyReportResponse])
+@router.get("", response_model=List[DailyReportResponse])
 async def list_daily_reports(
     team_id: str = None,
     start_date: date = None,
@@ -32,7 +32,7 @@ async def list_daily_reports(
     return list(MOCK_REPORTS.values())
 
 
-@router.post("/", response_model=DailyReportResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=DailyReportResponse, status_code=status.HTTP_201_CREATED)
 async def submit_daily_report(
     report_data: DailyReportCreate,
     db: AsyncSession = Depends(get_db)

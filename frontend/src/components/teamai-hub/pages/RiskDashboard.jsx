@@ -1,3 +1,4 @@
+'use client'
 import React, { useState, useCallback } from 'react';
 import { Download, Play, CheckCircle2, Zap, AlertTriangle, Heart, ArrowRight, Plus, TrendingUp, BarChart3, Loader2, X, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useMultiApi } from '../hooks/useApi';

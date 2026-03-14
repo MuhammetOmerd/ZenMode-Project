@@ -1,3 +1,4 @@
+'use client'
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Command, LayoutDashboard, Activity, Network, ShieldAlert, FileText, Users, X, ChevronRight, Loader2 } from 'lucide-react';

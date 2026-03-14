@@ -24,14 +24,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const verifyAuth = async () => {
             const storedToken = token || (typeof window !== 'undefined' ? localStorage.getItem('token') : null)
 
-            if (storedToken) {
-                try {
-                    const user = await authApi.me()
-                    setAuth(storedToken, user)
-                } catch (error) {
-                    // Token invalid - clear everything
-                    logout()
-                }
+            // Token yoksa direkt bitir — API çağrısı yapma
+            if (!storedToken) {
+                setIsVerifying(false)
+                return
+            }
+
+            try {
+                const user = await authApi.me()
+                setAuth(storedToken, user)
+            } catch (error) {
+                // Token invalid - clear everything
+                logout()
             }
 
             setIsVerifying(false)
@@ -60,8 +64,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
     }, [isAuthenticated, pathname, _hasHydrated, isVerifying, router])
 
-    // Show loading while hydrating or verifying
-    if (!_hasHydrated || isVerifying) {
+    // Hydration bekleniyor — kısa loading göster
+    if (!_hasHydrated) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-background">
+                <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+            </div>
+        )
+    }
+
+    // Token doğrulanıyor ama public sayfadaysa direkt göster (bekleme yok)
+    const isPublic = publicRoutes.includes(pathname)
+    if (isVerifying && isPublic) {
+        return <>{children}</>
+    }
+
+    // Protected route'ta token doğrulanıyor — loading göster
+    if (isVerifying) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">
                 <div className="text-center">
@@ -74,3 +93,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return <>{children}</>
 }
+
