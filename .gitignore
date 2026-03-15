@@ -61,3 +61,8 @@ htmlcov/
 
 # ChromaDB
 chroma_data/
+
+# Tool Caches
+.playwright-mcp/
+.claude/
+
