@@ -1,9 +1,9 @@
 'use client'
 import React, { useState, useCallback } from 'react';
 import { Download, Play, CheckCircle2, Zap, AlertTriangle, Heart, ArrowRight, Plus, TrendingUp, BarChart3, Loader2, X, ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import { useMultiApi } from '@/components/teamai-hub/hooks/useApi';
-import { riskApi, exportApi } from '@/components/teamai-hub/lib/api';
-import { useToast } from '@/components/teamai-hub/components/Toast';
+import { useMultiApi } from '@/components/shared/hooks/useApi';
+import { riskApi, exportApi } from '@/components/shared/lib/api';
+import { useToast } from '@/components/shared/Toast';
 
 const iconMap = {
   CheckCircle2, Zap, AlertTriangle, Heart,

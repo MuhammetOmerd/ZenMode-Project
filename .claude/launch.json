@@ -10,11 +10,9 @@
     },
     {
       "name": "backend",
-      "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--reload"],
-      "port": 8000,
-      "cwd": "backend",
-      "autoPort": true
+      "runtimeExecutable": "docker-compose",
+      "runtimeArgs": ["up", "--build"],
+      "port": 8000
     },
     {
       "name": "teamai-backend",

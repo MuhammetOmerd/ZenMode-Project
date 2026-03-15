@@ -70,7 +70,7 @@ const INITIAL_TEAM_MEMBERS = [
     }
 ];
 
-import NewMemberModal from '@/components/teamai-hub/components/NewMemberModal';
+import NewMemberModal from '@/components/shared/NewMemberModal';
 
 export default function TeamPage() {
     const [teamMembers, setTeamMembers] = useState(INITIAL_TEAM_MEMBERS);

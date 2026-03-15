@@ -2,9 +2,9 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, TrendingUp, Zap, Loader2, X } from 'lucide-react';
-import { useMultiApi } from '@/components/teamai-hub/hooks/useApi';
-import { healthApi, dashboardApi } from '@/components/teamai-hub/lib/api';
-import HealthReportModal from '@/components/teamai-hub/components/HealthReportModal';
+import { useMultiApi } from '@/components/shared/hooks/useApi';
+import { healthApi, dashboardApi } from '@/components/shared/lib/api';
+import HealthReportModal from '@/components/shared/HealthReportModal';
 
 const iconMap = {
   Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, Zap,
