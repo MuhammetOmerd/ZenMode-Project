@@ -5,7 +5,7 @@ import {
     TrendingUp, Building2, DollarSign, BrainCircuit,
     Loader2, CheckCircle2, Printer
 } from 'lucide-react';
-import { healthApi, dashboardApi } from '../lib/api';
+import { healthApi, dashboardApi } from './lib/api';
 
 export default function HealthReportModal({ isOpen, onClose }) {
     const [loading, setLoading] = useState(true);
