@@ -15,12 +15,12 @@ interface Notification {
     is_dynamic?: boolean
 }
 
-const TYPE_CONFIG: Record<NotifType, { icon: React.ReactNode; text: string; dot: string }> = {
-    info:    { icon: <Info size={13} />,          text: 'text-blue-500',    dot: 'bg-blue-500'    },
-    warning: { icon: <AlertTriangle size={13} />, text: 'text-amber-500',   dot: 'bg-amber-500'   },
-    error:   { icon: <XCircle size={13} />,       text: 'text-red-500',     dot: 'bg-red-500'     },
-    success: { icon: <CheckCircle2 size={13} />,  text: 'text-emerald-500', dot: 'bg-emerald-500' },
-    alert:   { icon: <Zap size={13} />,           text: 'text-violet-500',  dot: 'bg-violet-500'  },
+const TYPE_CONFIG: Record<NotifType, { icon: React.ReactNode; text: string; dot: string; bg: string }> = {
+    info:    { icon: <Info size={12} />,          text: 'text-blue-500',    dot: 'bg-blue-400',    bg: 'bg-blue-50'    },
+    warning: { icon: <AlertTriangle size={12} />, text: 'text-amber-500',   dot: 'bg-amber-400',   bg: 'bg-amber-50'   },
+    error:   { icon: <XCircle size={12} />,       text: 'text-red-500',     dot: 'bg-red-400',     bg: 'bg-red-50'     },
+    success: { icon: <CheckCircle2 size={12} />,  text: 'text-emerald-500', dot: 'bg-emerald-400', bg: 'bg-emerald-50' },
+    alert:   { icon: <Zap size={12} />,           text: 'text-violet-500',  dot: 'bg-violet-400',  bg: 'bg-violet-50'  },
 }
 
 function timeAgo(dateStr: string) {
@@ -36,20 +36,13 @@ function timeAgo(dateStr: string) {
 export default function NotificationBell() {
     const router = useRouter()
     const [open, setOpen] = useState(false)
+    const [visible, setVisible] = useState(false)   // controls CSS transition
     const [notifications, setNotifications] = useState<Notification[]>([])
     const [unreadCount, setUnreadCount] = useState(0)
     const [loading, setLoading] = useState(false)
     const [markingAll, setMarkingAll] = useState(false)
     const ref = useRef<HTMLDivElement>(null)
-
-    // Close on outside click
-    useEffect(() => {
-        const handler = (e: MouseEvent) => {
-            if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-        }
-        document.addEventListener('mousedown', handler)
-        return () => document.removeEventListener('mousedown', handler)
-    }, [])
+    const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
     // Poll unread count
     useEffect(() => {
@@ -76,11 +69,21 @@ export default function NotificationBell() {
         }
     }, [])
 
-    const handleOpen = () => {
-        setOpen(v => {
-            if (!v) loadNotifications()
-            return !v
-        })
+    const handleEnter = () => {
+        if (leaveTimer.current) clearTimeout(leaveTimer.current)
+        if (!open) {
+            setOpen(true)
+            loadNotifications()
+            // tiny delay so DOM mounts before transition fires
+            requestAnimationFrame(() => requestAnimationFrame(() => setVisible(true)))
+        }
+    }
+
+    const handleLeave = () => {
+        leaveTimer.current = setTimeout(() => {
+            setVisible(false)
+            setTimeout(() => setOpen(false), 220)
+        }, 120)
     }
 
     const markAllRead = async (e: React.MouseEvent) => {
@@ -97,35 +100,58 @@ export default function NotificationBell() {
 
     const goToInbox = () => {
         setOpen(false)
+        setVisible(false)
         router.push('/inbox')
     }
 
     return (
-        <div ref={ref} className="relative">
+        <div
+            ref={ref}
+            className="relative"
+            onMouseEnter={handleEnter}
+            onMouseLeave={handleLeave}
+        >
             {/* Bell button */}
             <button
-                onClick={handleOpen}
-                className={`relative p-2 rounded-xl transition-colors ${
-                    open ? 'bg-blue-50 text-blue-600' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+                onClick={goToInbox}
+                className={`relative p-2 rounded-xl transition-all duration-200 ${
+                    open
+                        ? 'bg-slate-100 text-slate-700 scale-95'
+                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
                 }`}
             >
-                <Bell size={19} />
+                <Bell size={18} strokeWidth={1.8} />
                 {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center leading-none">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-0.5 bg-red-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center leading-none shadow-sm">
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                 )}
             </button>
 
-            {/* Dropdown */}
+            {/* Floating dropdown */}
             {open && (
-                <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                <div
+                    style={{
+                        opacity: visible ? 1 : 0,
+                        transform: visible ? 'translateY(0) scale(1)' : 'translateY(-8px) scale(0.96)',
+                        transition: 'opacity 0.28s cubic-bezier(0.16,1,0.3,1), transform 0.28s cubic-bezier(0.16,1,0.3,1)',
+                        background: 'rgba(255,255,255,0.82)',
+                        backdropFilter: 'blur(24px) saturate(1.8)',
+                        WebkitBackdropFilter: 'blur(24px) saturate(1.8)',
+                        border: '1px solid rgba(255,255,255,0.55)',
+                        boxShadow: '0 2px 24px rgba(0,0,0,0.07), 0 1px 4px rgba(0,0,0,0.04)',
+                    }}
+                    className="absolute right-0 top-full mt-3 w-[320px] rounded-2xl z-50 overflow-hidden"
+                >
+                    {/* Arrow */}
+                    <div style={{ background: 'rgba(255,255,255,0.82)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', border: '1px solid rgba(255,255,255,0.55)' }} className="absolute -top-[5px] right-[14px] w-[10px] h-[10px] rotate-45 z-10 border-r-0 border-b-0" />
+
                     {/* Header */}
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                    <div className="flex items-center justify-between px-4 pt-4 pb-3">
                         <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-slate-800">Bildirimler</span>
+                            <span className="text-sm font-bold text-slate-800 tracking-tight">Bildirimler</span>
                             {unreadCount > 0 && (
-                                <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full">
+                                <span className="px-1.5 py-[1px] bg-blue-600 text-white text-[9px] font-bold rounded-full leading-none">
                                     {unreadCount}
                                 </span>
                             )}
@@ -134,46 +160,53 @@ export default function NotificationBell() {
                             <button
                                 onClick={markAllRead}
                                 disabled={markingAll}
-                                className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-medium transition-colors"
+                                className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-blue-600 font-medium transition-colors"
                             >
-                                {markingAll
-                                    ? <Loader2 size={11} className="animate-spin" />
-                                    : <CheckCheck size={11} />}
+                                {markingAll ? <Loader2 size={10} className="animate-spin" /> : <CheckCheck size={10} />}
                                 Tümünü okundu işaretle
                             </button>
                         )}
                     </div>
 
+                    {/* Divider */}
+                    <div className="h-px mx-3" style={{ background: 'rgba(0,0,0,0.06)' }} />
+
                     {/* List */}
-                    <div className="max-h-72 overflow-y-auto">
+                    <div className="max-h-[280px] overflow-y-auto py-1">
                         {loading ? (
                             <div className="flex items-center justify-center py-10">
-                                <Loader2 size={20} className="animate-spin text-blue-400" />
+                                <Loader2 size={18} className="animate-spin text-blue-300" />
                             </div>
                         ) : notifications.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-10 gap-2 text-slate-400">
-                                <Bell size={22} className="text-slate-200" />
-                                <p className="text-xs">Bildirim yok</p>
+                            <div className="flex flex-col items-center justify-center py-10 gap-2 text-slate-300">
+                                <Bell size={20} strokeWidth={1.5} />
+                                <p className="text-[11px]">Bildirim yok</p>
                             </div>
                         ) : (
-                            notifications.map((n, i) => {
+                            notifications.map((n) => {
                                 const cfg = TYPE_CONFIG[n.type as NotifType] ?? TYPE_CONFIG.info
                                 const isUnread = n.is_read === 0
                                 return (
                                     <div
                                         key={n.id}
-                                        className={`flex items-start gap-3 px-4 py-3 transition-colors ${
-                                            isUnread ? 'bg-blue-50/40' : 'hover:bg-slate-50'
-                                        } ${i !== 0 ? 'border-t border-slate-100' : ''}`}
+                                        className={`flex items-start gap-3 px-4 py-2.5 mx-1 my-0.5 rounded-xl transition-colors cursor-default ${
+                                            isUnread ? '' : ''
+                                        }`}
+                                        style={{ background: isUnread ? 'rgba(255,255,255,0.6)' : 'transparent' }}
                                     >
-                                        <div className={`shrink-0 mt-0.5 ${cfg.text}`}>{cfg.icon}</div>
+                                        {/* Type icon pill */}
+                                        <div className={`shrink-0 mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center ${cfg.bg} ${cfg.text}`}>
+                                            {cfg.icon}
+                                        </div>
                                         <div className="flex-1 min-w-0">
-                                            <p className={`text-xs leading-relaxed line-clamp-2 ${isUnread ? 'text-slate-800 font-medium' : 'text-slate-500'}`}>
+                                            <p className={`text-[11.5px] leading-relaxed line-clamp-2 ${isUnread ? 'text-slate-700 font-medium' : 'text-slate-400'}`}>
                                                 {n.message}
                                             </p>
-                                            <p className="text-[10px] text-slate-400 mt-1">{timeAgo(n.created_at)}</p>
+                                            <p className="text-[10px] text-slate-300 mt-0.5">{timeAgo(n.created_at)}</p>
                                         </div>
-                                        {isUnread && <div className={`shrink-0 w-1.5 h-1.5 rounded-full mt-1.5 ${cfg.dot}`} />}
+                                        {isUnread && (
+                                            <div className={`shrink-0 w-1.5 h-1.5 rounded-full mt-1.5 ${cfg.dot}`} />
+                                        )}
                                     </div>
                                 )
                             })
@@ -181,10 +214,13 @@ export default function NotificationBell() {
                     </div>
 
                     {/* Footer */}
-                    <div className="border-t border-slate-100 p-2">
+                    <div className="p-2 pt-1">
                         <button
                             onClick={goToInbox}
-                            className="w-full py-2 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
+                            className="w-full py-2 text-[11.5px] font-semibold text-slate-500 hover:text-blue-600 rounded-xl transition-all duration-150"
+                                style={{ background: 'transparent' }}
+                                onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.04)')}
+                                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                         >
                             Tümünü Gör →
                         </button>
