@@ -1,22 +1,20 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useParams } from 'next/navigation'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { teamsApi } from '@/lib/api'
 
 export default function WorkspaceLayout({
     children,
-    params,
 }: {
     children: React.ReactNode
-    params: { workspaceId: string }
 }) {
     const router = useRouter()
+    const { workspaceId } = useParams<{ workspaceId: string }>()
     const { activeWorkspace, setActiveWorkspace } = useWorkspaceStore()
     const { user } = useAuthStore()
-    const { workspaceId } = params
 
     useEffect(() => {
         // If workspace is already set and matches, skip
