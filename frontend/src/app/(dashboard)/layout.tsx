@@ -1,5 +1,5 @@
 import { Sidebar } from '@/components/layout/sidebar'
-import { ToastProvider } from '@/components/teamai-hub/components/Toast'
+import { ToastProvider } from '@/components/shared/Toast'
 
 export default function DashboardLayout({
     children,

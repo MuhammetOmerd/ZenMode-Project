@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { authApi } from '@/lib/api'
 
 // Public routes - accessible without authentication
-const publicRoutes = ['/', '/login', '/register', '/daily-evaluation', '/teamai-hub']
+const publicRoutes = ['/', '/login', '/register', '/daily-evaluation']
 
 // Auth only routes - if logged in, redirect to /dashboard
 const authOnlyRoutes = ['/', '/login', '/register']

@@ -1,10 +1,10 @@
 'use client'
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3 } from 'lucide-react';
-import { useMultiApi } from '@/components/teamai-hub/hooks/useApi';
-import { workflowApi, dashboardApi, tasksApi } from '@/components/teamai-hub/lib/api';
-import { useCanvas } from '@/components/teamai-hub/hooks/useCanvas';
-import { useToast } from '@/components/teamai-hub/components/Toast';
+import { useMultiApi } from '@/components/shared/hooks/useApi';
+import { workflowApi, dashboardApi, tasksApi } from '@/components/shared/lib/api';
+import { useCanvas } from '@/components/shared/hooks/useCanvas';
+import { useToast } from '@/components/shared/Toast';
 
 export default function WorkflowPage() {
   const { showToast } = useToast();

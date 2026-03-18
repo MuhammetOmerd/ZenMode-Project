@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
-    Trophy, Settings, LogOut, BrainCircuit, Activity, Network, Download,
+    Trophy, Settings, LogOut, Activity, Network, Download,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -18,7 +18,6 @@ const navItems = [
     { href: '/workflow',         icon: Network,         label: 'İş Akışı & Bağımlılık' },
     { href: '/rewards',          icon: Trophy,          label: 'Ödüller' },
     { href: '/export',           icon: Download,        label: 'Dışa Aktarım' },
-    { href: '/teamai-hub',       icon: BrainCircuit,    label: 'TeamAI Hub' },
 ]
 
 export function Sidebar() {

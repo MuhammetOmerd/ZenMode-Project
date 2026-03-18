@@ -5,7 +5,7 @@ import Link from 'next/link'
 import {
     CheckSquare, Activity, ShieldAlert, Network, FileText,
     Trophy, BrainCircuit, Plus, ArrowRight, Loader2, AlertTriangle,
-    Zap, Users, Bell, ListTodo, Flame, X,
+    Zap, Users, Bell, ListTodo, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { tasksApi, dashboardApi, activityApi, notificationsApi } from '@/lib/api'
@@ -404,13 +404,7 @@ export default function DashboardPage() {
                         </div>
                     </div>
 
-                    <Link
-                        href="/teamai-hub"
-                        className="mt-4 flex items-center justify-center gap-2 p-2.5 bg-violet-50 border border-violet-200 rounded-xl text-[12px] font-medium text-violet-300 hover:bg-violet-500/20 transition-colors"
-                    >
-                        <Flame size={12} />
-                        TeamAI Hub&apos;ı Aç
-                    </Link>
+
                 </div>
             </div>
 
