@@ -2,11 +2,13 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
-    Trophy, Settings, LogOut, Activity, Network,
+    Trophy, Settings, LogOut, Activity, Network, Inbox,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
+import { notificationsApi } from '@/lib/api'
 
 const navItems = [
     { href: '/dashboard',        icon: LayoutDashboard, label: 'Dashboard' },
@@ -17,13 +19,26 @@ const navItems = [
     { href: '/health-matrix',    icon: Activity,        label: 'Sağlık Matrisi' },
     { href: '/workflow',         icon: Network,         label: 'İş Akışı & Bağımlılık' },
     { href: '/rewards',          icon: Trophy,          label: 'Ödüller' },
-
+    { href: '/inbox',            icon: Inbox,           label: 'Gelen Kutusu' },
 ]
 
 export function Sidebar() {
     const pathname = usePathname()
     const router = useRouter()
     const { user, logout } = useAuthStore()
+    const [unreadCount, setUnreadCount] = useState(0)
+
+    useEffect(() => {
+        const fetchCount = async () => {
+            try {
+                const data = await notificationsApi.unreadCount()
+                setUnreadCount(data?.count ?? 0)
+            } catch {}
+        }
+        fetchCount()
+        const interval = setInterval(fetchCount, 30000)
+        return () => clearInterval(interval)
+    }, [])
 
     const handleLogout = () => {
         logout()
@@ -60,7 +75,12 @@ export function Sidebar() {
                                 size={18}
                                 className={isActive ? 'text-blue-600' : 'text-slate-400'}
                             />
-                            <span>{item.label}</span>
+                            <span className="flex-1">{item.label}</span>
+                            {item.href === '/inbox' && unreadCount > 0 && (
+                                <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full leading-none">
+                                    {unreadCount > 99 ? '99+' : unreadCount}
+                                </span>
+                            )}
                         </Link>
                     )
                 })}
