@@ -1,303 +1,400 @@
 'use client'
-import React, { useState } from 'react';
-import { Users, Mail, Phone, Calendar, Star, TrendingUp, Filter, AlertTriangle, ShieldCheck, UserPlus, FileText, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+    Users, AlertTriangle, CheckCircle2, UserPlus, TrendingUp,
+    Filter, Loader2, RefreshCw, Plus, Folder, ArrowLeft, Trash2,
+    Crown, ShieldCheck,
+} from 'lucide-react';
+import { teamsApi, profilesApi } from '@/lib/api';
+import NewMemberModal from '@/components/shared/NewMemberModal';
+import CreateTeamWizard from '@/components/shared/CreateTeamWizard';
 
-const INITIAL_TEAM_MEMBERS = [
-    {
-        id: 'u1',
-        name: 'Ahmet Yılmaz',
-        role: 'Frontend Developer',
-        email: 'ahmet.y@example.com',
-        avatar: 'https://i.pravatar.cc/150?u=dev1',
-        status: 'active',
-        workload: 85, // percentage
-        activeTasks: 12,
-        completedTasks: 45,
-        rating: 4.8,
-        skills: ['React', 'TypeScript', 'Tailwind'],
-    },
-    {
-        id: 'u2',
-        name: 'Ayşe Kaya',
-        role: 'Backend Developer',
-        email: 'ayse.k@example.com',
-        avatar: 'https://i.pravatar.cc/150?u=dev2',
-        status: 'away',
-        workload: 40,
-        activeTasks: 5,
-        completedTasks: 89,
-        rating: 4.9,
-        skills: ['Node.js', 'Python', 'PostgreSQL'],
-    },
-    {
-        id: 'u3',
-        name: 'Mehmet Demir',
-        role: 'UX Designer',
-        email: 'mehmet.d@example.com',
-        avatar: 'https://i.pravatar.cc/150?u=dev3',
-        status: 'active',
-        workload: 95,
-        activeTasks: 8,
-        completedTasks: 34,
-        rating: 4.7,
-        skills: ['Figma', 'Prototyping', 'User Research'],
-    },
-    {
-        id: 'u4',
-        name: 'Zeynep Çelik',
-        role: 'Product Manager',
-        email: 'zeynep.c@example.com',
-        avatar: 'https://i.pravatar.cc/150?u=dev4',
-        status: 'offline',
-        workload: 60,
-        activeTasks: 15,
-        completedTasks: 120,
-        rating: 5.0,
-        skills: ['Agile', 'Scrum', 'Strategy'],
-    },
-    {
-        id: 'u5',
-        name: 'Can Aslan',
-        role: 'QA Engineer',
-        email: 'can.a@example.com',
-        avatar: 'https://i.pravatar.cc/150?u=dev5',
-        status: 'active',
-        workload: 20,
-        activeTasks: 3,
-        completedTasks: 210,
-        rating: 4.6,
-        skills: ['Cypress', 'Jest', 'Automation'],
-    }
+// ── Constants ────────────────────────────────────────────────────────────────
+
+const WORKLOAD_STATUS_MAP: Record<string, { pct: number; color: string; label: string }> = {
+    idle:       { pct: 5,  color: 'bg-slate-400',   label: 'Boşta' },
+    light:      { pct: 25, color: 'bg-emerald-500', label: 'Hafif' },
+    balanced:   { pct: 50, color: 'bg-emerald-500', label: 'Dengeli' },
+    heavy:      { pct: 75, color: 'bg-amber-500',   label: 'Yoğun' },
+    overloaded: { pct: 95, color: 'bg-red-500',     label: 'Kritik' },
+};
+
+const ROLE_LABELS: Record<string, { label: string; color: string; icon?: React.ReactNode }> = {
+    owner:  { label: 'Sahip',    color: 'text-amber-600 bg-amber-50 border-amber-200',  icon: <Crown size={10} /> },
+    admin:  { label: 'Yönetici', color: 'text-blue-600 bg-blue-50 border-blue-200',     icon: <ShieldCheck size={10} /> },
+    member: { label: 'Üye',      color: 'text-slate-600 bg-slate-50 border-slate-200',  icon: null },
+};
+
+const WORKSPACE_COLORS = [
+    'bg-blue-500', 'bg-violet-500', 'bg-emerald-500',
+    'bg-amber-500', 'bg-rose-500',  'bg-cyan-500', 'bg-indigo-500',
 ];
 
-import NewMemberModal from '@/components/shared/NewMemberModal';
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function getInitials(name: string) {
+    const parts = (name || '?').split(' ');
+    const initials = parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : parts[0][0];
+    const AVATAR_COLORS = ['bg-blue-500','bg-violet-500','bg-emerald-500','bg-amber-500','bg-rose-500','bg-cyan-500'];
+    const color = AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
+    return { initials: initials.toUpperCase(), color };
+}
+
+function workspaceColor(name: string) {
+    return WORKSPACE_COLORS[(name.charCodeAt(0) || 0) % WORKSPACE_COLORS.length];
+}
+
+function timeAgo(dateStr: string) {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const days = Math.floor(diff / 86400000);
+    if (days === 0) return 'Bugün oluşturuldu';
+    if (days === 1) return 'Dün güncellendi';
+    if (days < 7)  return `${days} gün önce`;
+    if (days < 30) return `${Math.floor(days / 7)} hafta önce`;
+    return `${Math.floor(days / 30)} ay önce`;
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
 
 export default function TeamPage() {
-    const [teamMembers, setTeamMembers] = useState(INITIAL_TEAM_MEMBERS);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [filterRole, setFilterRole] = useState('All');
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [teams, setTeams]               = useState<any[]>([]);
+    const [selectedTeam, setSelectedTeam] = useState<any>(null);
+    const [members, setMembers]           = useState<any[]>([]);
+    const [workload, setWorkload]         = useState<any[]>([]);
+    const [loading, setLoading]           = useState(true);
+    const [membersLoading, setMembersLoading] = useState(false);
+    const [error, setError]               = useState('');
+    const [searchTerm, setSearchTerm]     = useState('');
+    const [filterRole, setFilterRole]     = useState('All');
+    const [isAddModalOpen, setIsAddModalOpen]       = useState(false);
+    const [isWizardOpen, setIsWizardOpen]           = useState(false);
 
-    const filteredMembers = teamMembers.filter(member => {
-        const matchesSearch = member.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            member.role.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesRole = filterRole === 'All' || member.role.includes(filterRole);
-        return matchesSearch && matchesRole;
+    // ── Data fetching ──────────────────────────────────────────────────────────
+
+    const loadTeams = useCallback(async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const data = await teamsApi.list();
+            setTeams(data || []);
+        } catch (e: any) {
+            setError(e?.response?.data?.detail || 'Takımlar yüklenemedi.');
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => { loadTeams(); }, [loadTeams]);
+
+    const loadMembers = useCallback(async (team: any) => {
+        setMembersLoading(true);
+        try {
+            const [membersData, workloadData] = await Promise.all([
+                teamsApi.getMembers(team.id),
+                profilesApi.workload(team.id).catch(() => ({ members: [] })),
+            ]);
+            setMembers(membersData || []);
+            setWorkload((workloadData as any)?.members || []);
+        } finally {
+            setMembersLoading(false);
+        }
+    }, []);
+
+    const handleSelectTeam = useCallback((team: any) => {
+        setSelectedTeam(team);
+        setSearchTerm('');
+        setFilterRole('All');
+        loadMembers(team);
+    }, [loadMembers]);
+
+    // ── Actions ────────────────────────────────────────────────────────────────
+
+    const handleWizardCreated = async (created: any) => {
+        setIsWizardOpen(false);
+        await loadTeams();
+        handleSelectTeam(created);
+    };
+
+    const handleAddMember = async (email: string, role: string) => {
+        if (!selectedTeam) throw new Error('Aktif takım bulunamadı.');
+        await teamsApi.addMember(selectedTeam.id, { email, role });
+        await loadMembers(selectedTeam);
+        await loadTeams();
+    };
+
+    // ── Derived data ───────────────────────────────────────────────────────────
+
+    const enriched = members.map((m: any) => {
+        const wl = workload.find((w: any) => w.user_id === m.user_id) || {} as any;
+        const wlStatus = WORKLOAD_STATUS_MAP[wl.workload_status || 'idle'];
+        return {
+            ...m,
+            activeTasks:       wl.active_tasks        ?? 0,
+            completedThisWeek: wl.completed_this_week ?? 0,
+            overdueTasks:      wl.overdue_tasks        ?? 0,
+            workloadPct:   wlStatus.pct,
+            workloadColor: wlStatus.color,
+            workloadLabel: wlStatus.label,
+        };
     });
 
-    const totalTasks = teamMembers.reduce((acc, curr) => acc + curr.activeTasks, 0);
-    const avgWorkload = Math.round(teamMembers.reduce((acc, curr) => acc + curr.workload, 0) / teamMembers.length);
-    const overloadedMembers = teamMembers.filter(m => m.workload > 80).length;
+    const filtered = enriched.filter((m: any) => {
+        const matchSearch =
+            (m.full_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (m.email     || '').toLowerCase().includes(searchTerm.toLowerCase());
+        const matchRole = filterRole === 'All' || m.role === filterRole;
+        return matchSearch && matchRole;
+    });
 
-    return (
-        <div className="h-full flex flex-col pt-0 pb-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* Header section */}
+    const totalTasks     = enriched.reduce((acc: number, m: any) => acc + m.activeTasks, 0);
+    const avgWorkload    = enriched.length ? Math.round(enriched.reduce((a: number, m: any) => a + m.workloadPct, 0) / enriched.length) : 0;
+    const overloadedCount = enriched.filter((m: any) => m.workloadPct >= 90).length;
+
+    // ── Render: loading / error ────────────────────────────────────────────────
+
+    if (loading) return (
+        <div className="h-full flex items-center justify-center">
+            <Loader2 size={32} className="animate-spin text-blue-500" />
+        </div>
+    );
+
+    if (error) return (
+        <div className="h-full flex flex-col items-center justify-center gap-4 text-slate-500">
+            <AlertTriangle size={40} className="text-amber-400" />
+            <p className="text-sm font-medium">{error}</p>
+            <button onClick={loadTeams} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+                <RefreshCw size={14} /> Tekrar Dene
+            </button>
+        </div>
+    );
+
+    // ── Render: workspace detail (members view) ────────────────────────────────
+
+    if (selectedTeam) return (
+        <div className="h-full flex flex-col pt-0 pb-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {/* Header */}
             <div className="flex justify-between items-center mb-6 px-1">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Takım Yönetimi</h1>
-                    <p className="text-sm font-medium text-slate-500 mt-1">Ekip üyeleri, iş yükü analizi ve performans takibi</p>
+                <div className="flex items-center gap-3">
+                    <button onClick={() => { setSelectedTeam(null); setMembers([]); setWorkload([]); }} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors">
+                        <ArrowLeft size={18} />
+                    </button>
+                    <div className={`w-10 h-10 rounded-xl ${workspaceColor(selectedTeam.name)} flex items-center justify-center text-white shadow-sm`}>
+                        <Folder size={18} />
+                    </div>
+                    <div>
+                        <h1 className="text-xl font-bold text-slate-900">{selectedTeam.name}</h1>
+                        <p className="text-xs text-slate-400">{selectedTeam.description || timeAgo(selectedTeam.created_at)}</p>
+                    </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button className="flex items-center gap-2 px-4 py-2 bg-secondary/50 border border-slate-700 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-100 transition-colors shadow-sm">
-                        <FileText size={16} /> Rapor Al
+                    <button onClick={() => loadMembers(selectedTeam)} className="flex items-center gap-2 px-3 py-2 bg-secondary/50 border border-slate-200 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-100 transition-colors">
+                        <RefreshCw size={14} />
                     </button>
                     <button onClick={() => setIsAddModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
-                        <UserPlus size={16} /> Yeni Üye
+                        <UserPlus size={15} /> Üye Ekle
                     </button>
                 </div>
             </div>
 
             {/* KPI Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 px-1 shrink-0">
-                <div className="bg-secondary/50 p-5 rounded-2xl border border-border shadow-lg shadow-black/20 hover:border-blue-500/30 transition-colors group">
-                    <div className="flex justify-between items-start mb-4">
-                        <div className="bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 text-blue-600 group-hover:scale-110 transition-transform">
-                            <Users size={20} strokeWidth={2} />
-                        </div>
-                        <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">+2 Yeni</span>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 px-1 shrink-0">
+                {[
+                    { icon: <Users size={18} />, label: 'Toplam Üye', value: members.length, color: 'blue' },
+                    { icon: <TrendingUp size={18} />, label: 'Ort. İş Yükü', value: `%${avgWorkload}`, color: 'amber' },
+                    { icon: <AlertTriangle size={18} />, label: 'Kritik', value: `${overloadedCount} kişi`, color: 'red' },
+                    { icon: <CheckCircle2 size={18} />, label: 'Aktif Görev', value: totalTasks, color: 'emerald' },
+                ].map(({ icon, label, value, color }) => (
+                    <div key={label} className="bg-secondary/50 p-4 rounded-2xl border border-border shadow-sm hover:border-blue-200 transition-colors group">
+                        <div className={`bg-${color}-500/10 p-2 rounded-xl border border-${color}-500/20 text-${color}-600 w-fit mb-3 group-hover:scale-110 transition-transform`}>{icon}</div>
+                        <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-0.5">{label}</p>
+                        <div className="text-xl font-bold text-slate-900">{value}</div>
                     </div>
-                    <div>
-                        <h3 className="text-[12px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Toplam Üye</h3>
-                        <div className="text-2xl font-bold text-slate-900">{teamMembers.length}</div>
-                    </div>
-                </div>
-
-                <div className="bg-secondary/50 p-5 rounded-2xl border border-border shadow-lg shadow-black/20 hover:border-amber-500/30 transition-colors group">
-                    <div className="flex justify-between items-start mb-4">
-                        <div className="bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20 text-amber-600 group-hover:scale-110 transition-transform">
-                            <TrendingUp size={20} strokeWidth={2} />
-                        </div>
-                        {avgWorkload > 70 && <span className="text-[11px] font-semibold text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">Yüksek</span>}
-                    </div>
-                    <div>
-                        <h3 className="text-[12px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Ortalama İş Yükü</h3>
-                        <div className="text-2xl font-bold text-slate-900">%{avgWorkload}</div>
-                    </div>
-                </div>
-
-                <div className="bg-secondary/50 p-5 rounded-2xl border border-border shadow-lg shadow-black/20 hover:border-red-500/30 transition-colors group">
-                    <div className="flex justify-between items-start mb-4">
-                        <div className="bg-red-500/10 p-2.5 rounded-xl border border-red-500/20 text-red-600 group-hover:scale-110 transition-transform">
-                            <AlertTriangle size={20} strokeWidth={2} />
-                        </div>
-                    </div>
-                    <div>
-                        <h3 className="text-[12px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Kritik Kapasite</h3>
-                        <div className="text-2xl font-bold text-slate-900">{overloadedMembers} <span className="text-sm text-slate-9000 font-medium">kişi &gt; %80</span></div>
-                    </div>
-                </div>
-
-                <div className="bg-secondary/50 p-5 rounded-2xl border border-border shadow-lg shadow-black/20 hover:border-emerald-500/30 transition-colors group">
-                    <div className="flex justify-between items-start mb-4">
-                        <div className="bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/20 text-emerald-600 group-hover:scale-110 transition-transform">
-                            <CheckCircle2 size={20} strokeWidth={2} />
-                        </div>
-                    </div>
-                    <div>
-                        <h3 className="text-[12px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Aktif Görevler</h3>
-                        <div className="text-2xl font-bold text-slate-900">{totalTasks}</div>
-                    </div>
-                </div>
+                ))}
             </div>
 
-            {/* Main Content Area */}
+            {/* Members table */}
             <div className="flex-1 bg-secondary/50 rounded-2xl border border-border shadow-sm overflow-hidden flex flex-col mx-1">
-                {/* Toolbar */}
-                <div className="p-4 border-b border-border bg-slate-50 flex flex-col sm:flex-row justify-between items-center gap-4">
-                    <div className="relative w-full sm:w-80">
-                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                            <Users className="h-4 w-4 text-slate-9000" />
-                        </div>
-                        <input
-                            type="text"
-                            className="block w-full pl-10 pr-3 py-2 border border-slate-700 rounded-lg bg-secondary/50 text-sm placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-slate-700 transition-shadow"
-                            placeholder="İsim veya role göre ara..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
+                <div className="p-4 border-b border-border bg-slate-50 flex flex-col sm:flex-row justify-between items-center gap-3">
+                    <div className="relative w-full sm:w-72">
+                        <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input type="text" className="block w-full pl-10 pr-3 py-2 border border-slate-200 rounded-lg bg-white text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/10" placeholder="İsim veya e-posta ara..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                     </div>
-
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <div className="relative flex-1 sm:w-48">
-                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <Filter className="h-4 w-4 text-slate-9000" />
-                            </div>
-                            <select
-                                className="block w-full pl-10 pr-8 py-2 border border-slate-700 rounded-lg bg-secondary/50 text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-slate-700 appearance-none"
-                                value={filterRole}
-                                onChange={(e) => setFilterRole(e.target.value)}
-                            >
-                                <option value="All">Tüm Roller</option>
-                                <option value="Developer">Developers</option>
-                                <option value="Designer">Designers</option>
-                                <option value="Manager">Managers</option>
-                                <option value="QA">QA</option>
-                            </select>
-                        </div>
+                    <div className="relative w-full sm:w-44">
+                        <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <select className="block w-full pl-10 pr-8 py-2 border border-slate-200 rounded-lg bg-white text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/10 appearance-none" value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
+                            <option value="All">Tüm Roller</option>
+                            <option value="owner">Sahip</option>
+                            <option value="admin">Yönetici</option>
+                            <option value="member">Üye</option>
+                        </select>
                     </div>
                 </div>
 
-                {/* User List */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar">
-                    <table className="w-full text-left border-collapse">
-                        <thead className="bg-secondary/50 sticky top-0 z-10 shadow-[0_1px_0_rgba(0,0,0,0.05)]">
-                            <tr>
-                                <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-[35%]">Çalışan</th>
-                                <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">İş Yükü</th>
-                                <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider text-center">Görevler</th>
-                                <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Uzmanlık</th>
-                                <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider text-right">Durum</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-zinc-100">
-                            {filteredMembers.map((member) => (
-                                <tr key={member.id} className="hover:bg-slate-50 transition-colors group cursor-pointer">
-                                    <td className="py-4 px-6">
-                                        <div className="flex items-center gap-4">
-                                            <div className="relative">
-                                                <img className="h-10 w-10 rounded-full object-cover border border-slate-200" src={member.avatar} alt="" />
-                                                <span className={`absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full ring-2 ring-white
-                          ${member.status === 'active' ? 'bg-emerald-500/100' :
-                                                        member.status === 'away' ? 'bg-amber-500/100' : 'bg-slate-500'}`}
-                                                />
-                                            </div>
-                                            <div>
-                                                <div className="font-semibold text-slate-900 text-sm">{member.name}</div>
-                                                <div className="text-[12px] text-slate-500">{member.role}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    <td className="py-4 px-6">
-                                        <div className="flex items-center gap-3">
-                                            <div className="flex-1 h-2 bg-slate-50 border border-border rounded-full overflow-hidden max-w-[120px]">
-                                                <div
-                                                    className={`h-full rounded-full transition-all duration-500 ${member.workload > 85 ? 'bg-red-500/100' :
-                                                        member.workload > 60 ? 'bg-amber-500/100' : 'bg-emerald-500/100'
-                                                        }`}
-                                                    style={{ width: `${member.workload}%` }}
-                                                ></div>
-                                            </div>
-                                            <span className={`text-xs font-semibold w-9 ${member.workload > 85 ? 'text-red-600' :
-                                                member.workload > 60 ? 'text-amber-600' : 'text-emerald-600'
-                                                }`}>
-                                                %{member.workload}
-                                            </span>
-                                        </div>
-                                    </td>
-
-                                    <td className="py-4 px-6 text-center">
-                                        <div className="inline-flex flex-col items-center justify-center">
-                                            <span className="text-sm font-bold text-slate-900">{member.activeTasks}</span>
-                                            <span className="text-[10px] text-slate-9000 uppercase tracking-wider font-semibold">Aktif</span>
-                                        </div>
-                                    </td>
-
-                                    <td className="py-4 px-6">
-                                        <div className="flex gap-1.5 flex-wrap max-w-[200px]">
-                                            {member.skills.slice(0, 3).map(skill => (
-                                                <span key={skill} className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-50 text-slate-500 border border-slate-700/30">
-                                                    {skill}
-                                                </span>
-                                            ))}
-                                            {member.skills.length > 3 && (
-                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-9000 border border-slate-200">
-                                                    +{member.skills.length - 3}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </td>
-
-                                    <td className="py-4 px-6 text-right">
-                                        <button className="px-3 py-1.5 bg-secondary/50 border border-slate-700 hover:border-slate-600 text-slate-600 rounded-lg text-xs font-medium transition-all shadow-sm opacity-0 group-hover:opacity-100 translate-x-2 group-hover:translate-x-0">
-                                            Profili Gör
-                                        </button>
-                                        <div className="group-hover:hidden flex items-center justify-end gap-1 text-slate-9000">
-                                            <Star className="fill-amber-400 text-amber-400 h-3.5 w-3.5" />
-                                            <span className="text-sm font-semibold text-slate-600">{member.rating}</span>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-
-                            {filteredMembers.length === 0 && (
+                <div className="flex-1 overflow-y-auto">
+                    {membersLoading ? (
+                        <div className="flex items-center justify-center py-16">
+                            <Loader2 size={24} className="animate-spin text-blue-400" />
+                        </div>
+                    ) : (
+                        <table className="w-full text-left border-collapse">
+                            <thead className="bg-secondary/50 sticky top-0 z-10 shadow-[0_1px_0_rgba(0,0,0,0.05)]">
                                 <tr>
-                                    <td colSpan={5} className="py-12 text-center text-slate-500">
-                                        <Users size={32} className="mx-auto text-slate-9000 mb-3" />
-                                        <p className="text-sm font-medium">Arama kriterlerine uygun üye bulunamadı.</p>
-                                    </td>
+                                    <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-[30%]">Çalışan</th>
+                                    <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Rol</th>
+                                    <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">İş Yükü</th>
+                                    <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider text-center">Aktif</th>
+                                    <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider text-center">Bu Hafta ✓</th>
+                                    <th className="py-3 px-6 text-[11px] font-semibold text-slate-500 uppercase tracking-wider text-right">Gecikme</th>
                                 </tr>
-                            )}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody className="divide-y divide-zinc-100">
+                                {filtered.map((m: any) => {
+                                    const { initials, color } = getInitials(m.full_name || m.email || '?');
+                                    const roleInfo = ROLE_LABELS[m.role] || ROLE_LABELS.member;
+                                    return (
+                                        <tr key={m.id} className="hover:bg-slate-50 transition-colors cursor-pointer">
+                                            <td className="py-4 px-6">
+                                                <div className="flex items-center gap-4">
+                                                    <div className={`h-9 w-9 rounded-full ${color} flex items-center justify-center text-white text-sm font-bold shrink-0`}>{initials}</div>
+                                                    <div>
+                                                        <div className="font-semibold text-slate-900 text-sm">{m.full_name || 'İsimsiz'}</div>
+                                                        <div className="text-[12px] text-slate-400">{m.email}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="py-4 px-6">
+                                                <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${roleInfo.color}`}>
+                                                    {roleInfo.icon} {roleInfo.label}
+                                                </span>
+                                            </td>
+                                            <td className="py-4 px-6">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden max-w-[100px]">
+                                                        <div className={`h-full rounded-full ${m.workloadColor}`} style={{ width: `${m.workloadPct}%` }} />
+                                                    </div>
+                                                    <span className="text-xs font-medium text-slate-500 w-14">{m.workloadLabel}</span>
+                                                </div>
+                                            </td>
+                                            <td className="py-4 px-6 text-center"><span className="text-sm font-bold text-slate-900">{m.activeTasks}</span></td>
+                                            <td className="py-4 px-6 text-center"><span className="text-sm font-semibold text-emerald-600">{m.completedThisWeek}</span></td>
+                                            <td className="py-4 px-6 text-right">
+                                                {m.overdueTasks > 0
+                                                    ? <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 bg-red-50 px-2 py-0.5 rounded-full"><AlertTriangle size={10} /> {m.overdueTasks}</span>
+                                                    : <span className="text-xs text-slate-300">—</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                                {filtered.length === 0 && !membersLoading && (
+                                    <tr><td colSpan={6} className="py-12 text-center"><Users size={28} className="mx-auto text-slate-200 mb-3" /><p className="text-sm text-slate-400">Üye bulunamadı.</p></td></tr>
+                                )}
+                            </tbody>
+                        </table>
+                    )}
                 </div>
             </div>
-            {/* New Member Modal */}
-            <NewMemberModal
-                isOpen={isAddModalOpen}
-                onClose={() => setIsAddModalOpen(false)}
-                onAdd={(newMember) => setTeamMembers(prev => [...prev, newMember])}
-            />
+
+            <NewMemberModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onAdd={handleAddMember} />
+        </div>
+    );
+
+    // ── Render: workspace grid ─────────────────────────────────────────────────
+
+    return (
+        <div className="h-full flex flex-col pt-0 pb-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {/* Header */}
+            <div className="flex justify-between items-center mb-6 px-1">
+                <div>
+                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Çalışma Alanları</h1>
+                    <p className="text-sm text-slate-500 mt-1">Takımlarını yönet ve performansı takip et</p>
+                </div>
+                <div className="flex items-center gap-3">
+                    <button onClick={loadTeams} className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 transition-colors">
+                        <RefreshCw size={15} />
+                    </button>
+                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
+                        <Plus size={16} /> Yeni Takım
+                    </button>
+                </div>
+            </div>
+
+            {/* Workspace grid or empty state */}
+            {teams.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center gap-4 text-slate-400">
+                    <div className="w-20 h-20 rounded-2xl bg-slate-100 flex items-center justify-center">
+                        <Folder size={36} className="text-slate-300" />
+                    </div>
+                    <p className="text-sm font-medium">Henüz takım yok</p>
+                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+                        <Plus size={15} /> İlk Takımı Oluştur
+                    </button>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-1 overflow-y-auto">
+                    {teams.map((team: any) => {
+                        const color = workspaceColor(team.name);
+                        return (
+                            <div
+                                key={team.id}
+                                onClick={() => handleSelectTeam(team)}
+                                className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hover:shadow-md hover:border-blue-200 transition-all cursor-pointer group relative flex flex-col gap-4"
+                            >
+                                {/* Card header */}
+                                <div className="flex items-start justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className={`w-12 h-12 rounded-xl ${color} flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform`}>
+                                            <Folder size={22} />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-slate-800 leading-tight">{team.name}</h3>
+                                            <p className="text-xs text-slate-400 mt-0.5">{timeAgo(team.created_at)}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {team.description && (
+                                    <p className="text-sm text-slate-500 leading-relaxed line-clamp-2">{team.description}</p>
+                                )}
+
+                                {/* Stats row */}
+                                <div className="flex items-center gap-4 pt-2 border-t border-slate-100">
+                                    <div className="flex items-center gap-1.5 text-slate-500">
+                                        <Users size={14} />
+                                        <span className="text-xs font-semibold">{team.member_count} üye</span>
+                                    </div>
+                                    {team.industry && (
+                                        <span className="text-xs text-slate-400 bg-slate-50 px-2 py-0.5 rounded-full border border-slate-100">{team.industry}</span>
+                                    )}
+                                    <div className="ml-auto">
+                                        <span className="text-xs font-semibold text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            Görüntüle →
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+
+                    {/* Add new workspace card */}
+                    <button
+                        onClick={() => setIsWizardOpen(true)}
+                        className="rounded-2xl border-2 border-dashed border-slate-200 p-6 hover:border-blue-300 hover:bg-blue-50/30 transition-all flex flex-col items-center justify-center gap-3 text-slate-400 hover:text-blue-500 cursor-pointer min-h-[160px]"
+                    >
+                        <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center group-hover:bg-blue-100">
+                            <Plus size={22} />
+                        </div>
+                        <p className="text-sm font-semibold">Yeni Takım Ekle</p>
+                    </button>
+                </div>
+            )}
+
+            {isWizardOpen && (
+                <CreateTeamWizard
+                    onClose={() => setIsWizardOpen(false)}
+                    onCreated={handleWizardCreated}
+                />
+            )}
         </div>
     );
 }

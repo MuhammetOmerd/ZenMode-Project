@@ -477,6 +477,25 @@ export const teamsApi = {
         const response = await api.post('/teams', data)
         return response.data
     },
+    getTeam: async (teamId: string) => {
+        const response = await api.get(`/teams/${teamId}`)
+        return response.data
+    },
+    getMembers: async (teamId: string) => {
+        const response = await api.get(`/teams/${teamId}/members`)
+        return response.data
+    },
+    addMember: async (teamId: string, data: { email: string; role: string }) => {
+        const response = await api.post(`/teams/${teamId}/members`, data)
+        return response.data
+    },
+    removeMember: async (teamId: string, userId: string) => {
+        await api.delete(`/teams/${teamId}/members/${userId}`)
+    },
+    changeMemberRole: async (teamId: string, userId: string, role: string) => {
+        const response = await api.patch(`/teams/${teamId}/members/${userId}/role`, { role })
+        return response.data
+    },
 }
 
 // ── Rewards API ─────────────────────────────────────────────────────

@@ -23,13 +23,27 @@ router = APIRouter()
 # Team endpoints
 # ──────────────────────────────────────────────
 
-@router.get("", response_model=List[TeamResponse])
+@router.get("", response_model=List[TeamDetailResponse])
 async def list_teams(
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
 ):
-    """List all teams for the current user."""
-    return await crud_team.get_user_teams(db=db, user_id=current_user.id)
+    """List all teams for the current user with member counts."""
+    teams = await crud_team.get_user_teams(db=db, user_id=current_user.id)
+    return [
+        TeamDetailResponse(
+            id=t.id,
+            name=t.name,
+            description=t.description,
+            industry=t.industry,
+            owner_id=t.owner_id,
+            created_at=t.created_at,
+            updated_at=t.updated_at,
+            member_count=len(t.members),
+            members=[],
+        )
+        for t in teams
+    ]
 
 
 @router.post("", response_model=TeamResponse, status_code=status.HTTP_201_CREATED)
