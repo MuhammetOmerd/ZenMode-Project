@@ -574,6 +574,158 @@ export const exportApi = {
     },
 }
 
+// ── Skill Tree API ─────────────────────────────────────────────
+export const skillTreeApi = {
+    categories: async () => {
+        const response = await api.get('/skill-tree/categories')
+        return response.data
+    },
+    thresholds: async () => {
+        const response = await api.get('/skill-tree/thresholds')
+        return response.data
+    },
+    getUserSkills: async (userId: string) => {
+        const response = await api.get(`/skill-tree/user/${userId}`)
+        return response.data
+    },
+    getTeamMatrix: async (teamId?: string) => {
+        const response = await api.get('/skill-tree/team-matrix', { params: teamId ? { team_id: teamId } : undefined })
+        return response.data
+    },
+    create: async (data: { user_id: string; skill_name: string; category: string; level?: number; xp?: number }) => {
+        const response = await api.post('/skill-tree', data)
+        return response.data
+    },
+    update: async (skillId: string, data: { skill_name?: string; category?: string; level?: number; xp?: number }) => {
+        const response = await api.put(`/skill-tree/${skillId}`, data)
+        return response.data
+    },
+    delete: async (skillId: string) => {
+        const response = await api.delete(`/skill-tree/${skillId}`)
+        return response.data
+    },
+    gainXP: async (data: { user_id: string; skill_name: string; xp_amount: number }) => {
+        const response = await api.post('/skill-tree/gain-xp', data)
+        return response.data
+    },
+    aiGaps: async (userId: string) => {
+        const response = await api.get(`/skill-tree/ai-gaps/${userId}`)
+        return response.data
+    },
+}
+
+// ── Time Tracking API ──────────────────────────────────────────
+export const timeTrackingApi = {
+    start: async (data: { user_id: string; task_id: string; task_title?: string }) => {
+        const response = await api.post('/time-tracking/start', data)
+        return response.data
+    },
+    stop: async (data: { user_id: string; task_id: string; notes?: string }) => {
+        const response = await api.post('/time-tracking/stop', data)
+        return response.data
+    },
+    getActive: async (userId: string) => {
+        const response = await api.get(`/time-tracking/active/${userId}`)
+        return response.data
+    },
+    addManual: async (data: { user_id: string; task_id: string; task_title?: string; duration_minutes: number; date?: string; notes?: string }) => {
+        const response = await api.post('/time-tracking/manual', data)
+        return response.data
+    },
+    getUserEntries: async (userId: string, days?: number) => {
+        const response = await api.get(`/time-tracking/user/${userId}`, { params: days ? { days } : undefined })
+        return response.data
+    },
+    weeklyReport: async (userId: string) => {
+        const response = await api.get(`/time-tracking/weekly-report/${userId}`)
+        return response.data
+    },
+    delete: async (entryId: string) => {
+        const response = await api.delete(`/time-tracking/${entryId}`)
+        return response.data
+    },
+}
+
+// ── Sprint Planning API ────────────────────────────────────────
+export const sprintsApi = {
+    list: async (teamId?: string) => {
+        const response = await api.get('/sprints', { params: teamId ? { team_id: teamId } : undefined })
+        return response.data
+    },
+    getById: async (sprintId: string) => {
+        const response = await api.get(`/sprints/${sprintId}`)
+        return response.data
+    },
+    create: async (data: { name: string; goal?: string; start_date: string; end_date: string; team_id?: string }) => {
+        const response = await api.post('/sprints', data)
+        return response.data
+    },
+    update: async (sprintId: string, data: { name?: string; goal?: string; start_date?: string; end_date?: string; status?: string }) => {
+        const response = await api.put(`/sprints/${sprintId}`, data)
+        return response.data
+    },
+    delete: async (sprintId: string) => {
+        const response = await api.delete(`/sprints/${sprintId}`)
+        return response.data
+    },
+    backlogItems: async (sprintId?: number, column?: string) => {
+        const response = await api.get('/sprints/backlog/items', { params: { sprint_id: sprintId, column } })
+        return response.data
+    },
+    createBacklogItem: async (data: { title: string; description?: string; story_points?: number; priority?: string; sprint_id?: number; assignee_id?: string; labels?: string[]; column?: string }) => {
+        const response = await api.post('/sprints/backlog/items', data)
+        return response.data
+    },
+    updateBacklogItem: async (itemId: string, data: Record<string, unknown>) => {
+        const response = await api.put(`/sprints/backlog/items/${itemId}`, data)
+        return response.data
+    },
+    deleteBacklogItem: async (itemId: string) => {
+        const response = await api.delete(`/sprints/backlog/items/${itemId}`)
+        return response.data
+    },
+    moveBacklogItem: async (itemId: string, column: string) => {
+        const response = await api.patch(`/sprints/backlog/items/${itemId}/move`, null, { params: { column } })
+        return response.data
+    },
+    estimate: async (title: string, description?: string) => {
+        const response = await api.post('/sprints/estimate', null, { params: { title, description } })
+        return response.data
+    },
+    velocity: async (teamId?: string) => {
+        const response = await api.get('/sprints/velocity', { params: teamId ? { team_id: teamId } : undefined })
+        return response.data
+    },
+}
+
+// ── Mood / Wellbeing API ───────────────────────────────────────
+export const moodApi = {
+    labels: async () => {
+        const response = await api.get('/mood/labels')
+        return response.data
+    },
+    submit: async (data: { user_id: string; score: number; note?: string; energy_level?: number; stress_level?: number }) => {
+        const response = await api.post('/mood', data)
+        return response.data
+    },
+    getToday: async (userId: string) => {
+        const response = await api.get(`/mood/today/${userId}`)
+        return response.data
+    },
+    getUserHistory: async (userId: string, days?: number) => {
+        const response = await api.get(`/mood/user/${userId}`, { params: days ? { days } : undefined })
+        return response.data
+    },
+    teamTrend: async (days?: number) => {
+        const response = await api.get('/mood/team-trend', { params: days ? { days } : undefined })
+        return response.data
+    },
+    healthIntegration: async () => {
+        const response = await api.get('/mood/health-integration')
+        return response.data
+    },
+}
+
 // -- Daily Logs API (daily_logs.py - Muhammet Omer tarafından eklendi)
 export const dailyLogsApi = {
     list: async (targetDate: string) => {

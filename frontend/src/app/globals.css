@@ -46,11 +46,35 @@ html, body {
   color: #1e293b;
 }
 
+html.dark,
 html.dark body {
-  background-color: #0b1120 !important;
+  background-color: #0b1120;
   color: #e2e8f0;
 }
 
+/* ── Dark mode global overrides ──────────────────────────────── */
+/* Card & panel backgrounds */
+.dark .bg-white          { background-color: #111827; }
+.dark .bg-slate-50       { background-color: #1a2540; }
+.dark .bg-slate-100      { background-color: #1e2d47; }
+.dark .bg-slate-200      { background-color: #243050; }
+
+/* Text */
+.dark .text-slate-900    { color: #f1f5f9; }
+.dark .text-slate-800    { color: #e2e8f0; }
+.dark .text-slate-700    { color: #cbd5e1; }
+.dark .text-slate-600    { color: #94a3b8; }
+.dark .text-slate-500    { color: #64748b; }
+
+/* Borders */
+.dark .border-slate-200  { border-color: #1e3a5f; }
+.dark .border-slate-300  { border-color: #263a5a; }
+
+/* Hover states */
+.dark .hover\:bg-slate-50:hover  { background-color: #1a2540; }
+.dark .hover\:bg-slate-100:hover { background-color: #1e2d47; }
+
+/* ── Scrollbar ────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: #f0f2f5; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
