@@ -25,7 +25,7 @@ export default function LoginPage() {
     // Redirect authenticated users immediately
     useEffect(() => {
         if (_hasHydrated && isAuthenticated) {
-            router.replace('/dashboard')
+            router.replace('/workspaces')
         }
     }, [_hasHydrated, isAuthenticated, router])
 
@@ -53,7 +53,7 @@ export default function LoginPage() {
             setAuth(tokenResponse.access_token, user)
 
             // Redirect to dashboard (replace so back button doesn't return to login)
-            router.replace('/dashboard')
+            router.replace('/workspaces')
         } catch (err: any) {
             if (err.response?.status === 401) {
                 setError('Email veya şifre hatalı')

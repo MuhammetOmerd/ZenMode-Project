@@ -6,27 +6,35 @@ import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
+    Folder, ChevronLeft,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
+import { useWorkspaceStore } from '@/stores/workspace-store'
 import { notificationsApi } from '@/lib/api'
 
-const navItems = [
-    { href: '/dashboard',        icon: LayoutDashboard, label: 'Dashboard' },
-    { href: '/tasks',            icon: CheckSquare,     label: 'Görevler' },
-    { href: '/daily-evaluation', icon: FileText,        label: 'Gün Sonu Değerlendirme' },
-    { href: '/team',             icon: Users,           label: 'Takım' },
-    { href: '/risks',            icon: AlertTriangle,   label: 'Risk Analizi' },
-    { href: '/health-matrix',    icon: Activity,        label: 'Sağlık Matrisi' },
-    { href: '/workflow',         icon: Network,         label: 'İş Akışı & Bağımlılık' },
-    { href: '/rewards',          icon: Trophy,          label: 'Ödüller' },
-    { href: '/inbox',            icon: Inbox,           label: 'Gelen Kutusu' },
-    { href: '/export',           icon: Download,        label: 'Dışa Aktarım' },
+const globalNavItems = [
+    { href: '/workspaces', icon: Folder, label: 'Çalışma Alanları' },
+    { href: '/inbox', icon: Inbox, label: 'Gelen Kutusu' },
+]
+
+const workspaceNavItems = [
+    { path: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { path: 'tasks', icon: CheckSquare, label: 'Görevler' },
+    { path: 'daily-log', icon: FileText, label: 'Daily Log' },
+    { path: 'team', icon: Users, label: 'Takım' },
+    { path: 'risks', icon: AlertTriangle, label: 'Risk Analizi' },
+    { path: 'health-matrix', icon: Activity, label: 'Sağlık Matrisi' },
+    { path: 'workflow', icon: Network, label: 'İş Akışı & Bağımlılık' },
+    { path: 'rewards', icon: Trophy, label: 'Ödüller' },
+    { path: 'export', icon: Download, label: 'Dışa Aktarım' },
+    { path: 'settings', icon: Settings, label: 'Ayarlar' },
 ]
 
 export function Sidebar() {
     const pathname = usePathname()
     const router = useRouter()
     const { user, logout } = useAuthStore()
+    const { activeWorkspace } = useWorkspaceStore()
     const [unreadCount, setUnreadCount] = useState(0)
 
     useEffect(() => {
@@ -46,6 +54,8 @@ export function Sidebar() {
         router.push('/')
     }
 
+    const isInWorkspace = pathname.startsWith('/w/') && activeWorkspace
+
     return (
         <aside className="w-64 bg-white border-r border-slate-200 flex flex-col shadow-sm">
             {/* Logo */}
@@ -60,7 +70,8 @@ export function Sidebar() {
 
             {/* Nav */}
             <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-                {navItems.map((item) => {
+                {/* Global nav items (always visible) */}
+                {globalNavItems.map((item) => {
                     const isActive = pathname === item.href
                     return (
                         <Link
@@ -85,6 +96,48 @@ export function Sidebar() {
                         </Link>
                     )
                 })}
+
+                {/* Workspace-specific nav items */}
+                {isInWorkspace && activeWorkspace && (
+                    <>
+                        {/* Separator with workspace name */}
+                        <div className="pt-4 pb-2 px-3">
+                            <div className="flex items-center gap-2">
+                                <div className="h-px flex-1 bg-slate-200" />
+                            </div>
+                            <div className="flex items-center gap-2 mt-3 mb-1">
+                                <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
+                                    <span className="text-white font-bold text-[10px]">{activeWorkspace.name.substring(0, 2).toUpperCase()}</span>
+                                </div>
+                                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider truncate flex-1">
+                                    {activeWorkspace.name}
+                                </span>
+                            </div>
+                        </div>
+
+                        {workspaceNavItems.map((item) => {
+                            const href = `/w/${activeWorkspace.id}/${item.path}`
+                            const isActive = pathname === href || pathname.startsWith(href + '/')
+                            return (
+                                <Link
+                                    key={item.path}
+                                    href={href}
+                                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                                        isActive
+                                            ? 'bg-blue-50 text-blue-700'
+                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                    }`}
+                                >
+                                    <item.icon
+                                        size={18}
+                                        className={isActive ? 'text-blue-600' : 'text-slate-400'}
+                                    />
+                                    <span>{item.label}</span>
+                                </Link>
+                            )
+                        })}
+                    </>
+                )}
             </nav>
 
             {/* Footer */}
@@ -95,13 +148,6 @@ export function Sidebar() {
                         <p className="text-xs text-slate-400 truncate">{user.email}</p>
                     </div>
                 )}
-                <Link
-                    href="/settings"
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                >
-                    <Settings size={18} className="text-slate-400" />
-                    <span>Ayarlar</span>
-                </Link>
                 <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"

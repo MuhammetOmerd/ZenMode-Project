@@ -8,10 +8,13 @@ import { tasksApi, dashboardApi, type Task, type Column } from '@/lib/tasks-api'
 import NewTaskModal from '@/components/tasks/NewTaskModal';
 import TaskDetailModal from '@/components/tasks/TaskDetailModal';
 import { useToast } from '@/components/shared/Toast';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 
 export default function TasksPage() {
     const { showToast } = useToast();
     const router = useRouter();
+    const { activeWorkspace } = useWorkspaceStore();
+    const wsPrefix = activeWorkspace ? `/w/${activeWorkspace.id}` : '';
     const { data, loading, error, refetch } = useMultiApi({
         columns: tasksApi.getColumns,
         tasks: tasksApi.getAll,
@@ -128,7 +131,7 @@ export default function TasksPage() {
             {/* Top Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5 shrink-0">
                 {/* Health Matrix */}
-                <div onClick={() => router.push('/health-matrix')} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-emerald-300 hover:bg-emerald-50/30">
+                <div onClick={() => router.push(`${wsPrefix}/health-matrix`)} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-emerald-300 hover:bg-emerald-50/30">
                     <div className="flex items-center gap-4">
                         <div className="bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 text-emerald-600">
                             <Activity size={20} strokeWidth={2} />
@@ -144,7 +147,7 @@ export default function TasksPage() {
                 </div>
 
                 {/* Workflow */}
-                <div onClick={() => router.push('/workflow')} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-blue-300 hover:bg-blue-50/30">
+                <div onClick={() => router.push(`${wsPrefix}/workflow`)} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-blue-300 hover:bg-blue-50/30">
                     <div className="flex items-center gap-4">
                         <div className="bg-blue-50 p-2.5 rounded-xl border border-blue-200 text-blue-600">
                             <Network size={20} strokeWidth={2} />
@@ -160,7 +163,7 @@ export default function TasksPage() {
                 </div>
 
                 {/* Risk */}
-                <div onClick={() => router.push('/risks')} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-amber-300 hover:bg-amber-50/30">
+                <div onClick={() => router.push(`${wsPrefix}/risks`)} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-amber-300 hover:bg-amber-50/30">
                     <div className="flex items-center gap-4">
                         <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200 text-amber-600">
                             <ShieldAlert size={20} strokeWidth={2} />

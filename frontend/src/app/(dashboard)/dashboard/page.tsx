@@ -8,6 +8,7 @@ import {
     Zap, Users, Bell, ListTodo, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
+import { useWorkspaceStore } from '@/stores/workspace-store'
 import { tasksApi, dashboardApi, activityApi, notificationsApi } from '@/lib/api'
 
 interface DashboardData {
@@ -19,6 +20,8 @@ interface DashboardData {
 
 export default function DashboardPage() {
     const { user } = useAuthStore()
+    const { activeWorkspace } = useWorkspaceStore()
+    const wsPrefix = activeWorkspace ? `/w/${activeWorkspace.id}` : ''
     const [data, setData] = useState<DashboardData | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -96,7 +99,7 @@ export default function DashboardPage() {
             bg: 'bg-blue-50',
             border: 'border-blue-200',
             text: 'text-blue-600',
-            href: '/tasks',
+            href: `${wsPrefix}/tasks`,
         },
         {
             label: 'İş Akışı',
@@ -119,7 +122,7 @@ export default function DashboardPage() {
             bg: 'bg-emerald-50',
             border: 'border-emerald-200',
             text: 'text-emerald-600',
-            href: '/health-matrix',
+            href: `${wsPrefix}/health-matrix`,
         },
         {
             label: 'Risk / Darboğaz',
@@ -130,13 +133,13 @@ export default function DashboardPage() {
             bg: 'bg-rose-50',
             border: 'border-rose-200',
             text: 'text-rose-600',
-            href: '/risks',
+            href: `${wsPrefix}/risks`,
         },
     ]
 
     const modules = [
         {
-            href: '/tasks',
+            href: `${wsPrefix}/tasks`,
             icon: CheckSquare,
             label: 'Görev Panosu',
             desc: 'Kanban görünümü, AI önerileri ve batch operasyonları',
@@ -146,9 +149,9 @@ export default function DashboardPage() {
             iconColor: 'text-blue-600',
         },
         {
-            href: '/daily-evaluation',
+            href: `${wsPrefix}/daily-log`,
             icon: FileText,
-            label: 'Gün Sonu Değerlendirme',
+            label: 'Daily Log',
             desc: 'Günlük rapor, performans takibi ve AI destekli analiz',
             gradient: 'from-violet-500/10 to-purple-500/10',
             border: 'border-violet-200 hover:border-violet-500/50',
@@ -156,7 +159,7 @@ export default function DashboardPage() {
             iconColor: 'text-violet-600',
         },
         {
-            href: '/workflow',
+            href: `${wsPrefix}/workflow`,
             icon: Network,
             label: 'İş Akışı & Bağımlılık',
             desc: 'Bağımlılık haritası, Gantt ve darboğaz analizi',
@@ -166,7 +169,7 @@ export default function DashboardPage() {
             iconColor: 'text-cyan-600',
         },
         {
-            href: '/health-matrix',
+            href: `${wsPrefix}/health-matrix`,
             icon: Activity,
             label: 'Sağlık Matrisi',
             desc: 'Departman sağlığı, ROI ve proje nabzı takibi',
@@ -176,7 +179,7 @@ export default function DashboardPage() {
             iconColor: 'text-emerald-600',
         },
         {
-            href: '/risks',
+            href: `${wsPrefix}/risks`,
             icon: ShieldAlert,
             label: 'Risk Simülasyonu',
             desc: 'Risk analizi, senaryo karşılaştırması ve heatmap',
@@ -186,7 +189,7 @@ export default function DashboardPage() {
             iconColor: 'text-amber-600',
         },
         {
-            href: '/rewards',
+            href: `${wsPrefix}/rewards`,
             icon: Trophy,
             label: 'Ödüller & Rozetler',
             desc: 'Puanlar, rozetler ve takım liderlik tablosu',
@@ -222,7 +225,7 @@ export default function DashboardPage() {
                         </div>
                     )}
                     <Link
-                        href="/tasks"
+                        href={`${wsPrefix}/tasks`}
                         className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-500 transition-all"
                     >
                         <Plus size={14} />
@@ -320,7 +323,7 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between mb-4">
                         <h3 className="text-sm font-semibold text-slate-900">Son Aktiviteler</h3>
                         <Link
-                            href="/tasks"
+                            href={`${wsPrefix}/tasks`}
                             className="text-[11px] text-slate-500 hover:text-slate-600 transition-colors"
                         >
                             Tümünü Gör →
@@ -481,7 +484,7 @@ export default function DashboardPage() {
                         {/* Footer */}
                         <div className="px-5 pb-5">
                             <Link
-                                href="/workflow"
+                                href={`${wsPrefix}/workflow`}
                                 onClick={() => setWorkflowModalOpen(false)}
                                 className="flex items-center justify-center gap-2 w-full py-2.5 bg-cyan-600 text-white rounded-xl text-sm font-medium hover:bg-cyan-500 transition-colors"
                             >

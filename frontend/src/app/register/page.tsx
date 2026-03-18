@@ -30,7 +30,7 @@ export default function RegisterPage() {
     // Redirect authenticated users immediately
     useEffect(() => {
         if (_hasHydrated && isAuthenticated) {
-            router.replace('/dashboard')
+            router.replace('/workspaces')
         }
     }, [_hasHydrated, isAuthenticated, router])
 
@@ -62,7 +62,7 @@ export default function RegisterPage() {
             setAuth(tokenResponse.access_token, user)
 
             // Redirect to dashboard (replace so back button doesn't return to register)
-            router.replace('/dashboard')
+            router.replace('/workspaces')
         } catch (err: any) {
             if (err.response?.data?.detail) {
                 setError(err.response.data.detail)
