@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
+    GitBranch, Clock, Sparkles, Smile,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { notificationsApi } from '@/lib/api'
@@ -19,6 +20,10 @@ const navItems = [
     { href: '/health-matrix',    icon: Activity,        label: 'Sağlık Matrisi' },
     { href: '/workflow',         icon: Network,         label: 'İş Akışı & Bağımlılık' },
     { href: '/rewards',          icon: Trophy,          label: 'Ödüller' },
+    { href: '/skill-tree',       icon: Sparkles,        label: 'Yetenek Ağacı' },
+    { href: '/time-tracking',    icon: Clock,           label: 'Zaman Takibi' },
+    { href: '/sprints',          icon: GitBranch,       label: 'Sprint Planlama' },
+    { href: '/mood',             icon: Smile,           label: 'Mood Tracker' },
     { href: '/inbox',            icon: Inbox,           label: 'Gelen Kutusu' },
     { href: '/export',           icon: Download,        label: 'Dışa Aktarım' },
 ]
