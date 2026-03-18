@@ -27,10 +27,11 @@ export default function RegisterPage() {
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
 
-    // Redirect authenticated users immediately
+    // Redirect authenticated users — if onboarding done go to workspaces, else onboarding
     useEffect(() => {
         if (_hasHydrated && isAuthenticated) {
-            router.replace('/workspaces')
+            const done = localStorage.getItem('zenteam-onboarding-done')
+            router.replace(done ? '/workspaces' : '/onboarding')
         }
     }, [_hasHydrated, isAuthenticated, router])
 
@@ -61,8 +62,8 @@ export default function RegisterPage() {
 
             setAuth(tokenResponse.access_token, user)
 
-            // Redirect to dashboard (replace so back button doesn't return to register)
-            router.replace('/workspaces')
+            // Yeni kullanıcı → onboarding'e gönder
+            router.replace('/onboarding')
         } catch (err: any) {
             if (err.response?.data?.detail) {
                 setError(err.response.data.detail)

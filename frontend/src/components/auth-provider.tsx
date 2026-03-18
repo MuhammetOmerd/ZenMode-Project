@@ -6,9 +6,9 @@ import { useAuthStore } from '@/stores/auth-store'
 import { authApi } from '@/lib/api'
 
 // Public routes - accessible without authentication
-const publicRoutes = ['/', '/login', '/register']
+const publicRoutes = ['/', '/login', '/register', '/onboarding']
 
-// Auth only routes - if logged in, redirect to /dashboard
+// Auth only routes - if logged in, redirect to /workspaces
 const authOnlyRoutes = ['/', '/login', '/register']
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
