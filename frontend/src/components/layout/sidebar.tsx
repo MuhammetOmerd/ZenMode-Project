@@ -42,7 +42,7 @@ export function Sidebar() {
             try {
                 const data = await notificationsApi.unreadCount()
                 setUnreadCount(data?.count ?? 0)
-            } catch {}
+            } catch { }
         }
         fetchCount()
         const interval = setInterval(fetchCount, 30000)
@@ -57,14 +57,14 @@ export function Sidebar() {
     const isInWorkspace = pathname.startsWith('/w/') && activeWorkspace
 
     return (
-        <aside className="w-64 bg-white border-r border-slate-200 flex flex-col shadow-sm">
+        <aside className="w-64 bg-white dark:bg-[#0f1629] border-r border-slate-200 dark:border-slate-800 flex flex-col shadow-sm">
             {/* Logo */}
-            <div className="px-6 py-5 border-b border-slate-200">
+            <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
                         <span className="text-white font-bold text-sm">Z</span>
                     </div>
-                    <span className="font-bold text-lg text-slate-800 tracking-tight">ZenTeam</span>
+                    <span className="font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight">ZenTeam</span>
                 </div>
             </div>
 
@@ -77,15 +77,14 @@ export function Sidebar() {
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                                isActive
-                                    ? 'bg-blue-50 text-blue-700'
-                                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                            }`}
+                            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
+                                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
+                                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
+                                }`}
                         >
                             <item.icon
                                 size={18}
-                                className={isActive ? 'text-blue-600' : 'text-slate-400'}
+                                className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}
                             />
                             <span className="flex-1">{item.label}</span>
                             {item.href === '/inbox' && unreadCount > 0 && (
@@ -122,11 +121,10 @@ export function Sidebar() {
                                 <Link
                                     key={item.path}
                                     href={href}
-                                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                                        isActive
+                                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
                                             ? 'bg-blue-50 text-blue-700'
                                             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                                    }`}
+                                        }`}
                                 >
                                     <item.icon
                                         size={18}
@@ -141,16 +139,16 @@ export function Sidebar() {
             </nav>
 
             {/* Footer */}
-            <div className="px-3 py-4 border-t border-slate-200 space-y-0.5">
+            <div className="px-3 py-4 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
                 {user && (
                     <div className="px-3 py-2 mb-1">
-                        <p className="text-sm font-semibold text-slate-800">{user.full_name}</p>
-                        <p className="text-xs text-slate-400 truncate">{user.email}</p>
+                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{user.full_name}</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{user.email}</p>
                     </div>
                 )}
                 <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 >
                     <LogOut size={18} />
                     <span>Çıkış Yap</span>

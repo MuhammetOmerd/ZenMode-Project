@@ -123,7 +123,7 @@ export default function SettingsPage() {
         rightEl?: React.ReactNode
     }) => (
         <div>
-            <label className="text-xs font-medium text-slate-500 mb-1.5 block">{label}</label>
+            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5 block">{label}</label>
             <div className="relative">
                 <input
                     type={type}
@@ -131,7 +131,7 @@ export default function SettingsPage() {
                     onChange={onChange}
                     placeholder={placeholder}
                     disabled={disabled}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-zinc-500 focus:outline-none focus:border-blue-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors pr-10"
+                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder-zinc-500 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors pr-10"
                 />
                 {rightEl && (
                     <div className="absolute right-3 top-1/2 -translate-y-1/2">{rightEl}</div>
@@ -167,8 +167,8 @@ export default function SettingsPage() {
         <div className="max-w-3xl space-y-6">
             {/* Header */}
             <div>
-                <h1 className="text-2xl font-bold text-slate-900">Ayarlar</h1>
-                <p className="text-slate-500 text-sm mt-0.5">Hesap ve uygulama tercihlerini yönet</p>
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Ayarlar</h1>
+                <p className="text-slate-500 dark:text-slate-400 text-sm mt-0.5">Hesap ve uygulama tercihlerini yönet</p>
             </div>
 
             <div className="flex gap-6 items-start">
@@ -181,7 +181,7 @@ export default function SettingsPage() {
                             className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm transition-all ${
                                 activeSection === s.id
                                     ? 'bg-primary text-primary-foreground font-medium shadow-sm'
-                                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
                             }`}
                         >
                             <s.icon size={14} />
@@ -196,19 +196,19 @@ export default function SettingsPage() {
                     {/* ── Profile ──────────────────────────────── */}
                     {activeSection === 'profile' && (
                         <div className="bg-secondary/50 rounded-2xl border border-border p-6">
-                            <h2 className="text-base font-semibold text-slate-900 mb-5">Profil Bilgileri</h2>
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-5">Profil Bilgileri</h2>
 
                             {/* Avatar row */}
-                            <div className="flex items-center gap-4 mb-6 p-4 bg-slate-50 rounded-xl border border-slate-200">
-                                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500/30 to-violet-500/30 border border-slate-200 flex items-center justify-center text-xl font-bold text-slate-900 shrink-0">
+                            <div className="flex items-center gap-4 mb-6 p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500/30 to-violet-500/30 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xl font-bold text-slate-900 dark:text-slate-100 shrink-0">
                                     {profile.full_name?.[0]?.toUpperCase() ??
                                      profile.email?.[0]?.toUpperCase() ?? '?'}
                                 </div>
                                 <div>
-                                    <p className="text-sm font-medium text-slate-900">
+                                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                                         {profile.full_name || 'İsim yok'}
                                     </p>
-                                    <p className="text-xs text-slate-500">{profile.email}</p>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">{profile.email}</p>
                                 </div>
                             </div>
 
@@ -236,7 +236,7 @@ export default function SettingsPage() {
                     {/* ── Security ──────────────────────────────── */}
                     {activeSection === 'security' && (
                         <div className="bg-secondary/50 rounded-2xl border border-border p-6">
-                            <h2 className="text-base font-semibold text-slate-900 mb-5">Şifre Değiştir</h2>
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-5">Şifre Değiştir</h2>
 
                             <form onSubmit={handleChangePassword} className="space-y-4">
                                 {(
@@ -289,7 +289,7 @@ export default function SettingsPage() {
                     {/* ── Notifications ──────────────────────────────── */}
                     {activeSection === 'notifications' && (
                         <div className="bg-secondary/50 rounded-2xl border border-border p-6">
-                            <h2 className="text-base font-semibold text-slate-900 mb-5">
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-5">
                                 Bildirim Tercihleri
                             </h2>
 
@@ -335,19 +335,19 @@ export default function SettingsPage() {
                                 ).map((item) => (
                                     <div
                                         key={item.key}
-                                        className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200 hover:border-white/15 transition-colors"
+                                        className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-white/15 transition-colors"
                                     >
                                         <div className="flex items-start gap-3">
                                             <div>
                                                 <div className="flex items-center gap-2">
-                                                    <p className="text-sm font-medium text-slate-900">
+                                                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                                                         {item.label}
                                                     </p>
-                                                    <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded border border-slate-200">
+                                                    <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 rounded border border-slate-200 dark:border-slate-600">
                                                         {item.tag}
                                                     </span>
                                                 </div>
-                                                <p className="text-xs text-slate-500 mt-0.5">{item.desc}</p>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{item.desc}</p>
                                             </div>
                                         </div>
                                         <button
@@ -427,7 +427,7 @@ export default function SettingsPage() {
                         <div className="space-y-4">
                             {/* Logout */}
                             <div className="bg-secondary/50 rounded-2xl border border-border p-6">
-                                <h2 className="text-base font-semibold text-slate-900 mb-1">
+                                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
                                     Oturum Yönetimi
                                 </h2>
                                 <p className="text-xs text-slate-500 mb-4">
@@ -435,7 +435,7 @@ export default function SettingsPage() {
                                 </p>
                                 <button
                                     onClick={handleLogout}
-                                    className="flex items-center gap-2 px-5 py-2.5 bg-zinc-700 text-slate-900 rounded-xl text-sm font-medium hover:bg-zinc-600 transition-all"
+                                    className="flex items-center gap-2 px-5 py-2.5 bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl text-sm font-medium hover:bg-slate-300 dark:hover:bg-slate-600 transition-all"
                                 >
                                     <LogOut size={14} />
                                     Çıkış Yap

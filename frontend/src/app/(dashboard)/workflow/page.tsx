@@ -28,6 +28,8 @@ export default function WorkflowPage() {
   const [showNewNodeDialog, setShowNewNodeDialog] = useState(false);
   const [newNodePos, setNewNodePos] = useState({ x: 200, y: 200 });
   const [newNodeForm, setNewNodeForm] = useState({ name: '', team: '', phase: 1 });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [statsCollapsed, setStatsCollapsed] = useState(false);
   const transformRef = useRef(null);
 
   const { data, loading, error } = useMultiApi({
@@ -848,7 +850,26 @@ export default function WorkflowPage() {
       <div className="flex-1 flex gap-6 min-h-0">
 
         {/* Left Sidebar */}
-        <div className="w-80 flex flex-col gap-6 shrink-0 overflow-y-auto pr-2 custom-scrollbar">
+        <div
+          className="flex flex-col shrink-0 relative transition-all duration-300 ease-in-out"
+          style={{ width: sidebarCollapsed ? '32px' : '320px' }}
+        >
+          {/* Collapse toggle button */}
+          <button
+            onClick={() => setSidebarCollapsed(c => !c)}
+            className="absolute -right-3 top-4 z-10 w-6 h-6 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:border-slate-300 transition-all shadow-sm"
+            title={sidebarCollapsed ? 'Genişlet' : 'Daralt'}
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+              <path d={sidebarCollapsed ? 'M3 2l4 3-4 3' : 'M7 2L3 5l4 3'} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </button>
+
+          {/* Sidebar content — hidden when collapsed */}
+          <div
+            className="flex flex-col gap-6 overflow-y-auto pr-2 custom-scrollbar transition-all duration-300 ease-in-out"
+            style={{ opacity: sidebarCollapsed ? 0 : 1, pointerEvents: sidebarCollapsed ? 'none' : 'auto', width: '320px' }}
+          >
           <div>
             <h2 className="text-[11px] font-bold text-slate-9000 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
 
@@ -918,6 +939,7 @@ export default function WorkflowPage() {
               </div>
             )}
           </div>
+          </div>
         </div>
 
         {/* Right Area */}
@@ -949,14 +971,36 @@ export default function WorkflowPage() {
 
           {/* Bottom Stats (only for dependency-map and gantt) */}
           {(activeTab === 'dependency-map' || activeTab === 'gantt') && (
-            <div className="grid grid-cols-4 gap-4 p-6 border-t border-border bg-secondary/50 shrink-0">
-              {stats.map(stat => (
-                <div key={stat.key}>
-                  <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">{stat.label}</p>
-                  <div className="text-xl font-bold text-slate-900 mb-0.5">{stat.value}</div>
-                  <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-500'}`}>{stat.sub_text}</p>
+            <div className="border-t border-border bg-secondary/50 shrink-0">
+              {/* Stats toggle header */}
+              <button
+                onClick={() => setStatsCollapsed(c => !c)}
+                className="w-full flex items-center justify-between px-6 py-1.5 hover:bg-black/5 transition-colors group"
+              >
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Proje İstatistikleri</span>
+                <svg
+                  width="12" height="12" viewBox="0 0 12 12" fill="none"
+                  className="text-slate-400 group-hover:text-slate-600 transition-transform duration-300"
+                  style={{ transform: statsCollapsed ? 'rotate(0deg)' : 'rotate(180deg)' }}
+                >
+                  <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+              {/* Collapsible content */}
+              <div
+                className="overflow-hidden transition-all duration-300 ease-in-out"
+                style={{ maxHeight: statsCollapsed ? '0px' : '120px', opacity: statsCollapsed ? 0 : 1 }}
+              >
+                <div className="grid grid-cols-4 gap-4 px-6 pb-5 pt-2">
+                  {stats.map(stat => (
+                    <div key={stat.key}>
+                      <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">{stat.label}</p>
+                      <div className="text-xl font-bold text-slate-900 mb-0.5">{stat.value}</div>
+                      <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-500'}`}>{stat.sub_text}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
           )}
         </div>
