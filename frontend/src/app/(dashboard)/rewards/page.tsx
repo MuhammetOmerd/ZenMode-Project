@@ -5,7 +5,9 @@ import {
     Trophy, Zap, Award, Flame, Users, TrendingUp,
     Loader2, Lock, Star, Crown, Target, Sparkles,
 } from 'lucide-react'
-import { rewardsApi } from '@/lib/api'
+import { rewardsApi, teamsApi } from '@/lib/api'
+
+const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
 const BADGE_DEFS = [
     {
@@ -104,10 +106,17 @@ function getLevel(points: number) {
 
 type TabType = 'badges' | 'leaderboard'
 
+type LbPeriod = 'all' | 'monthly' | 'weekly'
+
 export default function RewardsPage() {
     const [myRewards, setMyRewards] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
     const [activeTab, setActiveTab] = useState<TabType>('badges')
+
+    const [leaderboard, setLeaderboard] = useState<any[]>([])
+    const [lbLoading, setLbLoading] = useState(false)
+    const [lbPeriod, setLbPeriod] = useState<LbPeriod>('all')
+    const [teamId, setTeamId] = useState<string | null>(null)
 
     useEffect(() => {
         rewardsApi
@@ -115,7 +124,23 @@ export default function RewardsPage() {
             .then((r) => setMyRewards(r || []))
             .catch(() => setMyRewards([]))
             .finally(() => setLoading(false))
+
+        teamsApi.list()
+            .then((teams: any[]) => {
+                if (teams?.length > 0) setTeamId(teams[0].id)
+            })
+            .catch(() => {})
     }, [])
+
+    useEffect(() => {
+        if (activeTab !== 'leaderboard' || !teamId) return
+        setLbLoading(true)
+        rewardsApi
+            .leaderboard(teamId)
+            .then((data: any[]) => setLeaderboard(data || []))
+            .catch(() => setLeaderboard([]))
+            .finally(() => setLbLoading(false))
+    }, [activeTab, teamId, lbPeriod])
 
     const totalPoints = myRewards.reduce((s: number, r: any) => s + (r.points ?? 0), 0)
     const earnedIds = new Set(myRewards.map((r: any) => r.badge_type))
@@ -275,47 +300,85 @@ export default function RewardsPage() {
             {/* Leaderboard Tab */}
             {activeTab === 'leaderboard' && (
                 <div className="bg-secondary/50 rounded-2xl border border-border overflow-hidden">
-                    <div className="p-5 border-b border-border flex items-center gap-2">
-                        <Crown size={15} className="text-yellow-600" />
-                        <h3 className="text-sm font-semibold text-slate-900">Liderlik Tablosu</h3>
+                    {/* Header + period filter */}
+                    <div className="p-5 border-b border-border flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <Crown size={15} className="text-yellow-600" />
+                            <h3 className="text-sm font-semibold text-slate-900">Liderlik Tablosu</h3>
+                        </div>
+                        <div className="flex gap-1 p-0.5 bg-slate-100 rounded-lg">
+                            {(['all', 'monthly', 'weekly'] as LbPeriod[]).map((p) => (
+                                <button
+                                    key={p}
+                                    onClick={() => setLbPeriod(p)}
+                                    className={`px-3 py-1 rounded-md text-[11px] font-medium transition-all ${
+                                        lbPeriod === p
+                                            ? 'bg-white text-slate-900 shadow-sm'
+                                            : 'text-slate-500 hover:text-slate-700'
+                                    }`}
+                                >
+                                    {p === 'all' ? 'Tüm Zaman' : p === 'monthly' ? 'Bu Ay' : 'Bu Hafta'}
+                                </button>
+                            ))}
+                        </div>
                     </div>
 
-                    {loading ? (
+                    {lbLoading ? (
                         <div className="flex items-center justify-center py-14">
                             <Loader2 size={22} className="animate-spin text-slate-500" />
                         </div>
+                    ) : leaderboard.length === 0 ? (
+                        <div className="p-10 text-center">
+                            <Users size={32} className="text-slate-400 mx-auto mb-3" />
+                            <p className="text-sm font-medium text-slate-500">Liderlik tablosu henüz boş</p>
+                            <p className="text-xs text-slate-400 mt-1.5">
+                                Görevleri tamamla ve rozet kazan — ilk sıraya çık.
+                            </p>
+                        </div>
                     ) : (
-                        <div className="p-6 text-center">
-                            <Users size={32} className="text-slate-600 mx-auto mb-3" />
-                            <p className="text-sm font-medium text-slate-500">
-                                Liderlik tablosu henüz boş
-                            </p>
-                            <p className="text-xs text-slate-500 mt-1.5 max-w-xs mx-auto">
-                                Görevleri tamamla ve günlük rapor gir — ilk sıraya çık.
-                            </p>
-
-                            {/* Placeholder rows */}
-                            <div className="mt-6 space-y-2 text-left max-w-sm mx-auto">
-                                {[1, 2, 3].map((rank) => (
+                        <div className="divide-y divide-border">
+                            {leaderboard.map((entry: any, i: number) => {
+                                const rank = i + 1
+                                const initials = (entry.full_name || '?')
+                                    .split(' ')
+                                    .map((n: string) => n[0])
+                                    .slice(0, 2)
+                                    .join('')
+                                    .toUpperCase()
+                                return (
                                     <div
-                                        key={rank}
-                                        className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-xl opacity-40"
+                                        key={entry.user_id}
+                                        className={`flex items-center gap-4 px-5 py-3.5 ${
+                                            rank === 1 ? 'bg-yellow-500/5' :
+                                            rank === 2 ? 'bg-slate-500/5' :
+                                            rank === 3 ? 'bg-amber-500/5' : ''
+                                        }`}
                                     >
-                                        <span className="text-sm font-bold text-slate-500 w-5 text-center">
-                                            {rank}
+                                        <span className="text-lg w-7 text-center shrink-0">
+                                            {MEDAL[rank] ?? (
+                                                <span className="text-sm font-bold text-slate-400">{rank}</span>
+                                            )}
                                         </span>
-                                        <div className="w-8 h-8 rounded-full bg-slate-100" />
-                                        <div className="flex-1">
-                                            <div className="h-2 bg-slate-100 rounded w-24 mb-1" />
-                                            <div className="h-1.5 bg-slate-50 rounded w-16" />
+                                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500/30 to-violet-500/30 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-700 shrink-0">
+                                            {initials}
                                         </div>
-                                        <div className="flex items-center gap-1">
-                                            <Star size={11} className="text-amber-600" />
-                                            <span className="text-xs text-slate-500">0</span>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-sm font-semibold text-slate-900 truncate">
+                                                {entry.full_name}
+                                            </p>
+                                            <p className="text-[11px] text-slate-500">
+                                                {entry.total_badges} rozet
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                            <Star size={12} className="fill-amber-400 text-amber-500" />
+                                            <span className="text-sm font-bold text-slate-900">
+                                                {(entry.total_points ?? 0).toLocaleString('tr-TR')}
+                                            </span>
                                         </div>
                                     </div>
-                                ))}
-                            </div>
+                                )
+                            })}
                         </div>
                     )}
                 </div>

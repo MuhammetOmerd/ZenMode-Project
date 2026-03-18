@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
-    Trophy, Settings, LogOut, Activity, Network, Inbox,
+    Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { notificationsApi } from '@/lib/api'
@@ -20,6 +20,7 @@ const navItems = [
     { href: '/workflow',         icon: Network,         label: 'İş Akışı & Bağımlılık' },
     { href: '/rewards',          icon: Trophy,          label: 'Ödüller' },
     { href: '/inbox',            icon: Inbox,           label: 'Gelen Kutusu' },
+    { href: '/export',           icon: Download,        label: 'Dışa Aktarım' },
 ]
 
 export function Sidebar() {

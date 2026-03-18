@@ -1,21 +1,23 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
     User, Lock, Bell, Shield, LogOut, Check, Loader2,
-    ChevronRight, Trash2, Eye, EyeOff,
+    ChevronRight, Trash2, Eye, EyeOff, Palette, Sun, Moon, Monitor,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { authApi } from '@/lib/api'
 
-type Section = 'profile' | 'security' | 'notifications' | 'account'
+type Section = 'profile' | 'security' | 'notifications' | 'appearance' | 'account'
+type ThemeMode = 'light' | 'dark' | 'system'
 
 const SECTIONS: { id: Section; label: string; icon: any; desc: string }[] = [
-    { id: 'profile',       label: 'Profil',    icon: User,   desc: 'Ad, email ve avatar' },
-    { id: 'security',      label: 'Güvenlik',  icon: Lock,   desc: 'Şifre değiştir' },
-    { id: 'notifications', label: 'Bildirimler', icon: Bell, desc: 'Email ve push tercihleri' },
-    { id: 'account',       label: 'Hesap',     icon: Shield, desc: 'Oturum ve hesap silme' },
+    { id: 'profile',       label: 'Profil',      icon: User,    desc: 'Ad, email ve avatar' },
+    { id: 'security',      label: 'Güvenlik',    icon: Lock,    desc: 'Şifre değiştir' },
+    { id: 'notifications', label: 'Bildirimler', icon: Bell,    desc: 'Email ve push tercihleri' },
+    { id: 'appearance',    label: 'Görünüm',     icon: Palette, desc: 'Tema ve renk tercihleri' },
+    { id: 'account',       label: 'Hesap',       icon: Shield,  desc: 'Oturum ve hesap silme' },
 ]
 
 export default function SettingsPage() {
@@ -35,6 +37,25 @@ export default function SettingsPage() {
     const [pwSaving, setPwSaving]     = useState(false)
     const [pwSaved,  setPwSaved]      = useState(false)
     const [pwError,  setPwError]      = useState('')
+
+    // Theme
+    const [theme, setTheme] = useState<ThemeMode>('light')
+    const [themeSaved, setThemeSaved] = useState(false)
+
+    useEffect(() => {
+        const saved = (localStorage.getItem('zenteam-theme') as ThemeMode) || 'light'
+        setTheme(saved)
+    }, [])
+
+    const applyTheme = (mode: ThemeMode) => {
+        setTheme(mode)
+        localStorage.setItem('zenteam-theme', mode)
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+        const isDark = mode === 'dark' || (mode === 'system' && prefersDark)
+        document.documentElement.classList.toggle('dark', isDark)
+        setThemeSaved(true)
+        setTimeout(() => setThemeSaved(false), 2000)
+    }
 
     // Notifications
     const [notifs, setNotifs] = useState({
@@ -353,6 +374,51 @@ export default function SettingsPage() {
                             >
                                 {notifSaved ? <><Check size={14} /> Kaydedildi</> : 'Tercihleri Kaydet'}
                             </button>
+                        </div>
+                    )}
+
+                    {/* ── Appearance ──────────────────────────────── */}
+                    {activeSection === 'appearance' && (
+                        <div className="bg-secondary/50 rounded-2xl border border-border p-6">
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">Tema</h2>
+                            <p className="text-xs text-slate-500 mb-5">Uygulama görünümünü seç</p>
+
+                            <div className="grid grid-cols-3 gap-3 mb-6">
+                                {(
+                                    [
+                                        { mode: 'light',  label: 'Açık',   icon: Sun,     preview: 'bg-white border-slate-200' },
+                                        { mode: 'dark',   label: 'Koyu',   icon: Moon,    preview: 'bg-slate-900 border-slate-700' },
+                                        { mode: 'system', label: 'Sistem', icon: Monitor, preview: 'bg-gradient-to-br from-white to-slate-900 border-slate-400' },
+                                    ] as { mode: ThemeMode; label: string; icon: any; preview: string }[]
+                                ).map((opt) => (
+                                    <button
+                                        key={opt.mode}
+                                        onClick={() => applyTheme(opt.mode)}
+                                        className={`flex flex-col items-center gap-2.5 p-4 rounded-xl border-2 transition-all ${
+                                            theme === opt.mode
+                                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                                : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                                        }`}
+                                    >
+                                        <div className={`w-10 h-8 rounded-lg border ${opt.preview}`} />
+                                        <div className="flex items-center gap-1.5">
+                                            <opt.icon size={12} className={theme === opt.mode ? 'text-blue-600' : 'text-slate-500'} />
+                                            <span className={`text-xs font-medium ${theme === opt.mode ? 'text-blue-600' : 'text-slate-600 dark:text-slate-400'}`}>
+                                                {opt.label}
+                                            </span>
+                                        </div>
+                                        {theme === opt.mode && (
+                                            <Check size={12} className="text-blue-600" />
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {themeSaved && (
+                                <p className="text-xs text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex items-center gap-2">
+                                    <Check size={12} /> Tema uygulandı
+                                </p>
+                            )}
                         </div>
                     )}
 
