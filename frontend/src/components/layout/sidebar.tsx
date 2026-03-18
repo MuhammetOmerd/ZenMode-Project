@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
-    Folder, ChevronLeft,
+    Folder, Sparkles, Clock, GitBranch, Smile,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -26,6 +26,10 @@ const workspaceNavItems = [
     { path: 'health-matrix', icon: Activity, label: 'Sağlık Matrisi' },
     { path: 'workflow', icon: Network, label: 'İş Akışı & Bağımlılık' },
     { path: 'rewards', icon: Trophy, label: 'Ödüller' },
+    { path: 'skill-tree', icon: Sparkles, label: 'Yetenek Ağacı' },
+    { path: 'time-tracking', icon: Clock, label: 'Zaman Takibi' },
+    { path: 'sprints', icon: GitBranch, label: 'Sprint Planlama' },
+    { path: 'mood', icon: Smile, label: 'Mood Tracker' },
     { path: 'export', icon: Download, label: 'Dışa Aktarım' },
     { path: 'settings', icon: Settings, label: 'Ayarlar' },
 ]
@@ -122,13 +126,13 @@ export function Sidebar() {
                                     key={item.path}
                                     href={href}
                                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
-                                            ? 'bg-blue-50 text-blue-700'
-                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                            ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
+                                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
                                         }`}
                                 >
                                     <item.icon
                                         size={18}
-                                        className={isActive ? 'text-blue-600' : 'text-slate-400'}
+                                        className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}
                                     />
                                     <span>{item.label}</span>
                                 </Link>
