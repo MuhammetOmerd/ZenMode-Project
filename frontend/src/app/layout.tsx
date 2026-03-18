@@ -16,8 +16,15 @@ export default function RootLayout({
     children: React.ReactNode
 }) {
     return (
-        <html lang="tr" style={{ colorScheme: 'light' }}>
-            <body className={inter.className} style={{ backgroundColor: '#f4f5f7', color: '#1e293b' }}>
+        <html lang="tr" suppressHydrationWarning>
+            <head>
+                <script
+                    dangerouslySetInnerHTML={{
+                        __html: `(function(){try{var t=localStorage.getItem('zenteam-theme');var d=window.matchMedia('(prefers-color-scheme: dark)').matches;if(t==='dark'||(t==='system'&&d)||(!t&&d)){document.documentElement.classList.add('dark');}}catch(e){}})();`,
+                    }}
+                />
+            </head>
+            <body className={inter.className}>
                 <Providers>
                     {children}
                 </Providers>

@@ -497,6 +497,10 @@ export const rewardsApi = {
         const response = await api.get('/rewards/my-rewards')
         return response.data
     },
+    award: async (data: { user_id: string; team_id: string; badge_type: string; reason?: string }) => {
+        const response = await api.post('/rewards/award', data)
+        return response.data
+    },
 }
 
 // -- Health API (health.py)
