@@ -57,6 +57,13 @@ export default function TimeTrackingPage() {
         }
     }, [userId])
 
+    // ESC key closes the manual entry modal
+    useEffect(() => {
+        const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowManual(false) }
+        document.addEventListener('keydown', handler)
+        return () => document.removeEventListener('keydown', handler)
+    }, [])
+
     useEffect(() => {
         if (activeTimer.active && activeTimer.timer) {
             intervalRef.current = setInterval(() => {
@@ -189,7 +196,36 @@ export default function TimeTrackingPage() {
                 </button>
             </div>
 
-            {/* Warnings */}
+            {/* Real-time overwork warning banner based on today's hours */}
+            {report && (() => {
+                const todayHours = report.today_hours ?? 0
+                const dailyLimit = report.daily_limit ?? 9
+                const warningThreshold = dailyLimit * 0.85 // 85% = ~7.65h for 9h limit
+                if (todayHours >= dailyLimit) {
+                    return (
+                        <div className="p-4 rounded-xl flex items-center gap-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300">
+                            <AlertTriangle size={20} className="shrink-0" />
+                            <div>
+                                <span className="text-sm font-semibold block">Günlük limit aşıldı!</span>
+                                <span className="text-xs">Bugün {todayHours}s çalıştınız (limit: {dailyLimit}s). Mola vermenizi öneririz.</span>
+                            </div>
+                        </div>
+                    )
+                } else if (todayHours >= warningThreshold) {
+                    return (
+                        <div className="p-4 rounded-xl flex items-center gap-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                            <AlertTriangle size={20} className="shrink-0" />
+                            <div>
+                                <span className="text-sm font-semibold block">Günlük limite yaklaşıyorsunuz</span>
+                                <span className="text-xs">Bugün {todayHours}s çalıştınız. Kalan: {(dailyLimit - todayHours).toFixed(1)}s</span>
+                            </div>
+                        </div>
+                    )
+                }
+                return null
+            })()}
+
+            {/* Existing API warnings */}
             {report?.warnings && report.warnings.length > 0 && (
                 <div className="space-y-2">
                     {report.warnings.map((w, i) => (

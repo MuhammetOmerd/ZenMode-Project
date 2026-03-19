@@ -504,8 +504,8 @@ export const rewardsApi = {
         const response = await api.get('/rewards', { params: teamId ? { team_id: teamId } : undefined })
         return response.data
     },
-    leaderboard: async (teamId: string) => {
-        const response = await api.get('/rewards/leaderboard', { params: { team_id: teamId } })
+    leaderboard: async (teamId: string, period?: string) => {
+        const response = await api.get('/rewards/leaderboard', { params: { team_id: teamId, period: period || 'all' } })
         return response.data
     },
     badges: async () => {

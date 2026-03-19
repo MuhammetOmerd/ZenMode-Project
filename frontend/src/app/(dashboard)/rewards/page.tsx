@@ -136,7 +136,7 @@ export default function RewardsPage() {
         if (activeTab !== 'leaderboard' || !teamId) return
         setLbLoading(true)
         rewardsApi
-            .leaderboard(teamId)
+            .leaderboard(teamId, lbPeriod)
             .then((data: any[]) => setLeaderboard(data || []))
             .catch(() => setLeaderboard([]))
             .finally(() => setLbLoading(false))
@@ -150,10 +150,41 @@ export default function RewardsPage() {
         ? Math.min(100, ((totalPoints - level.min) / (level.max - level.min)) * 100)
         : 100
 
+    // Calculate week points from rewards awarded in the last 7 days
+    const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const weekPoints = myRewards
+        .filter((r: any) => r.awarded_at && new Date(r.awarded_at) >= oneWeekAgo)
+        .reduce((s: number, r: any) => s + (r.points ?? 0), 0)
+
+    // Calculate streak: consecutive days with at least one reward
+    const rewardDates = Array.from(
+        new Set(
+            myRewards
+                .filter((r: any) => r.awarded_at)
+                .map((r: any) => new Date(r.awarded_at).toISOString().slice(0, 10))
+        )
+    ).sort((a: any, b: any) => b.localeCompare(a)) as string[]
+
+    let streak = 0
+    if (rewardDates.length > 0) {
+        const today = new Date().toISOString().slice(0, 10)
+        let checkDate = today
+        for (const d of rewardDates) {
+            if (d === checkDate) {
+                streak++
+                const prev = new Date(checkDate)
+                prev.setDate(prev.getDate() - 1)
+                checkDate = prev.toISOString().slice(0, 10)
+            } else {
+                break
+            }
+        }
+    }
+
     const quickStats = [
-        { label: 'Bu Hafta', value: '+0 puan', icon: TrendingUp, color: 'text-emerald-600' },
+        { label: 'Bu Hafta', value: `+${weekPoints} puan`, icon: TrendingUp, color: 'text-emerald-600' },
         { label: 'Rozetler', value: `${earnedIds.size} / ${BADGE_DEFS.length}`, icon: Award, color: 'text-violet-600' },
-        { label: 'Aktif Seri', value: '0 gün', icon: Flame, color: 'text-orange-600' },
+        { label: 'Aktif Seri', value: `${streak} gün`, icon: Flame, color: 'text-orange-600' },
     ]
 
     return (

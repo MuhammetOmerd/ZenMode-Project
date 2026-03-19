@@ -8,6 +8,12 @@ import {
     Monitor, Server, Palette, Cloud, Users, MessageCircle, X,
 } from 'lucide-react'
 
+// XP thresholds per level — must match backend skill_tree.py
+const XP_THRESHOLDS: Record<number, number> = {
+    1: 0, 2: 100, 3: 250, 4: 500, 5: 800,
+    6: 1200, 7: 1700, 8: 2400, 9: 3200, 10: 4200,
+}
+
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
     frontend: Monitor,
     backend: Server,
@@ -71,6 +77,13 @@ export default function SkillTreePage() {
     useEffect(() => {
         loadData()
     }, [userId])
+
+    // ESC key closes the add skill modal
+    useEffect(() => {
+        const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowAddModal(false) }
+        document.addEventListener('keydown', handler)
+        return () => document.removeEventListener('keydown', handler)
+    }, [])
 
     const loadData = async () => {
         setLoading(true)
@@ -239,9 +252,15 @@ export default function SkillTreePage() {
                     {skills.map(skill => {
                         const cat = categories.find(c => c.id === skill.category)
                         const Icon = CATEGORY_ICONS[skill.category] || Star
-                        const progress = skill.xp_to_next > 0
-                            ? Math.min(100, (skill.xp / (skill.xp + skill.xp_to_next)) * 100)
-                            : 100
+                        const levelStart = XP_THRESHOLDS[skill.level] ?? 0
+                        const levelEnd = XP_THRESHOLDS[skill.level + 1] ?? XP_THRESHOLDS[10]
+                        const levelRange = levelEnd - levelStart
+                        const xpInLevel = skill.xp - levelStart
+                        const progress = skill.level >= 10
+                            ? 100
+                            : levelRange > 0
+                                ? Math.min(100, Math.max(0, (xpInLevel / levelRange) * 100))
+                                : 0
                         return (
                             <div key={skill.id} className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 hover:shadow-lg transition group">
                                 <div className="flex items-start justify-between mb-3">

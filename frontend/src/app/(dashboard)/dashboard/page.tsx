@@ -16,6 +16,7 @@ interface DashboardData {
     stats: any
     activities: any[]
     unreadCount: number
+    errors: { summary?: string; stats?: string; activities?: string; unreadCount?: string }
 }
 
 export default function DashboardPage() {
@@ -30,24 +31,33 @@ export default function DashboardPage() {
     const fetchAll = async () => {
         setLoading(true)
         setError(null)
+
+        const errors: DashboardData['errors'] = {}
+
+        let summary: any = null
+        let stats: any = null
+        let activities: any[] = []
+        let unreadCount = 0
+
+        try { summary = await dashboardApi.summary() } catch (e: any) { errors.summary = e?.message || 'Özet yüklenemedi' }
+        try { stats = await tasksApi.stats() } catch (e: any) { errors.stats = e?.message || 'Görev istatistikleri yüklenemedi' }
         try {
-            const [summary, stats, activities, unread] = await Promise.all([
-                dashboardApi.summary(),
-                tasksApi.stats(),
-                activityApi.list({ limit: 6 }),
-                notificationsApi.unreadCount(),
-            ])
-            setData({
-                summary,
-                stats,
-                activities: Array.isArray(activities) ? activities : [],
-                unreadCount: unread?.count ?? 0,
-            })
-        } catch (err: any) {
-            setError(err?.message || 'Veriler yüklenirken hata oluştu')
-        } finally {
-            setLoading(false)
+            const raw = await activityApi.list({ limit: 6 })
+            activities = Array.isArray(raw) ? raw : []
+        } catch (e: any) { errors.activities = e?.message || 'Aktiviteler yüklenemedi' }
+        try {
+            const unread = await notificationsApi.unreadCount()
+            unreadCount = unread?.count ?? 0
+        } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
+
+        setData({ summary, stats, activities, unreadCount, errors })
+
+        // Only show a global error if ALL calls failed
+        if (!summary && !stats && activities.length === 0 && unreadCount === 0 && Object.keys(errors).length === 4) {
+            setError('Tüm veriler yüklenirken hata oluştu')
         }
+
+        setLoading(false)
     }
 
     useEffect(() => { fetchAll() }, [])

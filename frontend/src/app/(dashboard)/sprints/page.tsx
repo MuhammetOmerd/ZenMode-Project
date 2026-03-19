@@ -49,6 +49,8 @@ const COLUMNS = [
     { id: 'done', label: 'Tamamlandı', color: 'bg-green-500' },
 ]
 
+const STORY_POINT_OPTIONS = [1, 2, 3, 5, 8, 13, 21]
+
 const PRIORITY_COLORS: Record<string, string> = {
     urgent: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
     high: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300',
@@ -76,6 +78,18 @@ export default function SprintsPage() {
     useEffect(() => {
         loadSprints()
     }, [])
+
+    // ESC key closes open modals
+    useEffect(() => {
+        const handler = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                if (showNewItem) { setShowNewItem(false); setEstimation(null) }
+                else if (showNewSprint) setShowNewSprint(false)
+            }
+        }
+        document.addEventListener('keydown', handler)
+        return () => document.removeEventListener('keydown', handler)
+    }, [showNewItem, showNewSprint])
 
     const loadSprints = async () => {
         setLoading(true)
@@ -163,7 +177,12 @@ export default function SprintsPage() {
         try {
             const est = await sprintsApi.estimate(newItem.title, newItem.description)
             setEstimation(est)
-            setNewItem({ ...newItem, story_points: est.estimated_points })
+            // Find closest valid story point option to the AI estimate
+            const estimated = est.estimated_points
+            const closest = STORY_POINT_OPTIONS.reduce((prev, curr) =>
+                Math.abs(curr - estimated) < Math.abs(prev - estimated) ? curr : prev
+            )
+            setNewItem({ ...newItem, story_points: closest })
         } catch (err) {
             console.error(err)
         }
@@ -434,7 +453,7 @@ export default function SprintsPage() {
                                     <div className="flex items-center gap-2">
                                         <select value={newItem.story_points} onChange={e => setNewItem({ ...newItem, story_points: parseInt(e.target.value) })}
                                             className="flex-1 px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
-                                            {[1, 2, 3, 5, 8, 13, 21].map(p => (
+                                            {STORY_POINT_OPTIONS.map(p => (
                                                 <option key={p} value={p}>{p}</option>
                                             ))}
                                         </select>

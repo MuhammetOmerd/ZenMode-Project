@@ -36,10 +36,12 @@ async def list_rewards(
 async def get_leaderboard(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    period: Optional[str] = "all"
 ):
-    """Get team leaderboard."""
-    # Calculate sum of points grouped by user_id
+    """Get team leaderboard. period: all | monthly | weekly"""
+    from datetime import datetime, timedelta, timezone
+
     query = select(
         Reward.user_id,
         User.full_name,
@@ -49,15 +51,26 @@ async def get_leaderboard(
         User, User.id == Reward.user_id
     ).where(
         Reward.team_id == team_id
-    ).group_by(
+    )
+
+    # Apply period filter
+    now = datetime.now(timezone.utc)
+    if period == "weekly":
+        since = now - timedelta(days=7)
+        query = query.where(Reward.awarded_at >= since)
+    elif period == "monthly":
+        since = now - timedelta(days=30)
+        query = query.where(Reward.awarded_at >= since)
+
+    query = query.group_by(
         Reward.user_id, User.full_name
     ).order_by(
         desc("total_points")
     )
-    
+
     result = await db.execute(query)
     leaderboard = result.all()
-    
+
     return [
         {
             "user_id": row.user_id,

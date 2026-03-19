@@ -1,9 +1,8 @@
 'use client'
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, TrendingUp, Zap, Loader2, X } from 'lucide-react';
-import { useMultiApi } from '@/components/shared/hooks/useApi';
-import { healthApi, dashboardApi } from '@/components/shared/lib/api';
+import { Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, TrendingUp, Zap, Loader2, X, Activity } from 'lucide-react';
+import { healthApi, dashboardApi } from '@/lib/api';
 import HealthReportModal from '@/components/shared/HealthReportModal';
 
 const iconMap = {
@@ -18,16 +17,22 @@ interface AllDepartmentsModalProps {
 
 // ─── Modal Component for All Departments ─────────────────────────
 function AllDepartmentsModal({ isOpen, onClose, departments }: AllDepartmentsModalProps) {
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', handler)
+    return () => document.removeEventListener('keydown', handler)
+  }, [onClose])
+
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[80vh] animate-in zoom-in-95 duration-200">
-        <div className="px-5 py-4 border-b border-border flex justify-between items-center bg-slate-50">
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[80vh] animate-in zoom-in-95 duration-200">
+        <div className="px-5 py-4 border-b border-border flex justify-between items-center bg-slate-50 dark:bg-slate-900">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Activity size={18} className="text-emerald-500" /> Tüm Departmanlar
           </h2>
-          <button onClick={onClose} className="p-1.5 text-slate-9000 hover:text-slate-600 hover:bg-slate-700 rounded-lg transition-colors">
+          <button onClick={onClose} className="p-1.5 text-slate-500 hover:text-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors">
             <X size={18} />
           </button>
         </div>
@@ -35,17 +40,17 @@ function AllDepartmentsModal({ isOpen, onClose, departments }: AllDepartmentsMod
           {departments.map(dept => (
             <div key={dept.name} className="group">
               <div className="flex justify-between items-center mb-2">
-                <span className="text-[13px] font-medium text-slate-600">{dept.name}</span>
-                <span className="text-[12px] font-semibold text-slate-900">{dept.score}/100</span>
+                <span className="text-[13px] font-medium text-slate-600 dark:text-slate-400">{dept.name}</span>
+                <span className="text-[12px] font-semibold text-slate-900 dark:text-slate-100">{dept.score}/100</span>
               </div>
-              <div className="h-2 w-full bg-slate-50 border border-border rounded-full overflow-hidden">
+              <div className="h-2 w-full bg-slate-100 dark:bg-slate-700 border border-border rounded-full overflow-hidden">
                 <div className={`h-full ${dept.bar_color} transition-all duration-500`} style={{ width: `${dept.score}%` }}></div>
               </div>
             </div>
           ))}
         </div>
-        <div className="p-4 border-t border-border bg-slate-50 flex justify-end">
-          <button onClick={onClose} className="px-4 py-2 bg-secondary/50 border border-slate-700 text-slate-600 text-[13px] font-medium rounded-lg hover:bg-slate-100 hover:border-slate-600 transition-colors shadow-sm">
+        <div className="p-4 border-t border-border bg-slate-50 dark:bg-slate-900 flex justify-end">
+          <button onClick={onClose} className="px-4 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-[13px] font-medium rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors shadow-sm">
             Kapat
           </button>
         </div>
@@ -54,22 +59,47 @@ function AllDepartmentsModal({ isOpen, onClose, departments }: AllDepartmentsMod
   );
 }
 
-// (Import Activity for the modal)
-import { Activity } from 'lucide-react';
-
 export default function HealthMatrixPage() {
   const [reportOpen, setReportOpen] = useState(false);
   const [showAllDepts, setShowAllDepts] = useState(false);
   const [roiFilter, setRoiFilter] = useState('30');
 
-  const { data, loading, error } = useMultiApi({
-    stats: healthApi.getStats,
-    departments: healthApi.getDepartments,
-    roi: healthApi.getRoi,
-    bottleneckMap: healthApi.getBottleneckMap,
-    aiInsight: healthApi.getAiInsight,
-    summary: dashboardApi.getSummary,
-  }) as { data: any; loading: boolean; error: null | string };
+  const [stats, setStats] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [roiItems, setRoiItems] = useState<any[]>([]);
+  const [mapNodes, setMapNodes] = useState<any[]>([]);
+  const [aiInsight, setAiInsight] = useState<any>({ description: '' });
+  const [summary, setSummary] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [statsData, deptsData, roiData, bottleneckData, aiData, summaryData] = await Promise.all([
+          healthApi.stats(),
+          healthApi.departments(),
+          healthApi.roi(),
+          healthApi.bottleneckMap(),
+          healthApi.aiInsight(),
+          dashboardApi.summary(),
+        ]);
+        setStats(statsData || []);
+        setDepartments(deptsData || []);
+        setRoiItems(roiData || []);
+        setMapNodes(bottleneckData || []);
+        setAiInsight(aiData || { description: '' });
+        setSummary(summaryData || null);
+      } catch (err: any) {
+        setError(err?.message || 'Veriler yüklenirken hata oluştu');
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
 
   if (loading) {
     return (
@@ -99,7 +129,7 @@ export default function HealthMatrixPage() {
               </div>
             ))}
           </div>
-          <div className="lg:col-span-2 bg-slate-50 p-6 rounded-2xl border border-border">
+          <div className="lg:col-span-2 bg-slate-50 dark:bg-slate-900 p-6 rounded-2xl border border-border">
             <div className="skeleton h-5 w-48 mb-6" />
             <div className="skeleton h-48 w-full rounded-xl" />
           </div>
@@ -113,18 +143,12 @@ export default function HealthMatrixPage() {
       <div className="h-full flex items-center justify-center">
         <div className="text-center">
           <AlertTriangle size={32} className="text-red-400 mx-auto mb-2" />
-          <p className="text-slate-500 text-sm">Veriler yüklenirken hata oluştu</p>
-          <p className="text-slate-9000 text-xs mt-1">{error}</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm">Veriler yüklenirken hata oluştu</p>
+          <p className="text-slate-400 text-xs mt-1">{error}</p>
         </div>
       </div>
     );
   }
-
-  const stats = data.stats || [];
-  const departments = data.departments || [];
-  const roiItems = data.roi || [];
-  const mapNodes = data.bottleneckMap || [];
-  const aiInsight = data.aiInsight || { description: '' };
 
   const centerNode = mapNodes.find((n: any) => n.is_center);
   const edgeNodes = mapNodes.filter((n: any) => !n.is_center);
@@ -137,7 +161,7 @@ export default function HealthMatrixPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Sağlık Matrisi</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Sağlık Matrisi</h1>
           <span className="bg-emerald-500/10 text-emerald-400 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-emerald-200/60 uppercase tracking-widest">Operasyonel: Yüksek</span>
         </div>
         <div className="flex gap-3">
@@ -160,13 +184,13 @@ export default function HealthMatrixPage() {
               className="bg-secondary/50 p-5 rounded-2xl border border-border shadow-lg shadow-black/20 card-hover cursor-default"
             >
               <div className="flex justify-between items-start mb-4">
-                <div className="bg-slate-100 p-2 rounded-lg border border-border"><IconComp size={16} className="text-slate-600" strokeWidth={2} /></div>
+                <div className="bg-slate-100 dark:bg-slate-700 p-2 rounded-lg border border-border"><IconComp size={16} className="text-slate-600 dark:text-slate-400" strokeWidth={2} /></div>
                 <span className={`text-[11px] font-semibold flex items-center gap-1 ${stat.is_alert ? 'text-amber-500' : 'text-emerald-500'}`}>
                   <TrendingUp size={12} /> {stat.trend}
                 </span>
               </div>
-              <p className="text-[12px] font-medium text-slate-500 mb-1">{stat.title}</p>
-              <div className="text-2xl font-semibold tracking-tight text-slate-900">{stat.value}<span className="text-sm text-slate-9000 font-medium ml-0.5">{stat.sub_text}</span></div>
+              <p className="text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{stat.title}</p>
+              <div className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{stat.value}<span className="text-sm text-slate-500 dark:text-slate-400 font-medium ml-0.5">{stat.sub_text}</span></div>
             </motion.div>
           );
         })}
@@ -176,40 +200,40 @@ export default function HealthMatrixPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="bg-secondary/50 p-6 rounded-2xl border border-border shadow-lg shadow-black/20 flex flex-col">
           <div className="flex justify-between items-center mb-8">
-            <h3 className="text-[15px] font-semibold text-slate-900">Departman Nabzı</h3>
-            <button onClick={() => setShowAllDepts(true)} className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 transition-colors">Tümünü Gör</button>
+            <h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">Departman Nabzı</h3>
+            <button onClick={() => setShowAllDepts(true)} className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 transition-colors">Tümünü Gör</button>
           </div>
 
           <div className="space-y-5 flex-1">
             {departments.slice(0, 4).map((dept: any) => (
               <div key={dept.name} className="group">
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-[13px] font-medium text-slate-600">{dept.name}</span>
-                  <span className="text-[12px] font-semibold text-slate-900">{dept.score}/100</span>
+                  <span className="text-[13px] font-medium text-slate-600 dark:text-slate-400">{dept.name}</span>
+                  <span className="text-[12px] font-semibold text-slate-900 dark:text-slate-100">{dept.score}/100</span>
                 </div>
-                <div className="h-1.5 w-full bg-slate-50 border border-border rounded-full overflow-hidden">
+                <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-700 border border-border rounded-full overflow-hidden">
                   <div className={`h-full ${dept.bar_color} transition-all duration-500 group-hover:opacity-80`} style={{ width: `${dept.score}%` }}></div>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-8 p-4 bg-slate-100 border border-border rounded-xl">
-            <div className="flex items-center gap-2 mb-2 text-slate-900">
+          <div className="mt-8 p-4 bg-slate-100 dark:bg-slate-700 border border-border rounded-xl">
+            <div className="flex items-center gap-2 mb-2 text-slate-900 dark:text-slate-100">
               <BrainCircuit size={14} />
               <span className="text-[10px] font-bold uppercase tracking-widest">YZ İçgörüleri</span>
             </div>
-            <p className="text-[12px] text-slate-500 leading-relaxed">
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 leading-relaxed">
               {aiInsight.description}
             </p>
           </div>
         </div>
 
-        <div className="lg:col-span-2 bg-slate-50 p-6 rounded-2xl border border-border shadow-lg shadow-black/20 relative overflow-hidden flex flex-col">
+        <div className="lg:col-span-2 bg-slate-50 dark:bg-slate-900 p-6 rounded-2xl border border-border shadow-lg shadow-black/20 relative overflow-hidden flex flex-col">
           <div className="flex justify-between items-start mb-6 relative z-10">
             <div>
-              <h3 className="text-[15px] font-semibold text-slate-900">Darboğaz Yayılım Haritası</h3>
-              <p className="text-[12px] text-slate-500 mt-1">Departmanlar arası bağımlılıkları görselleştirme</p>
+              <h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">Darboğaz Yayılım Haritası</h3>
+              <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1">Departmanlar arası bağımlılıkları görselleştirme</p>
             </div>
             <div className="flex items-center gap-2 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-red-500/100"></span> Kritik Yol
@@ -240,7 +264,7 @@ export default function HealthMatrixPage() {
                 className={`absolute bg-secondary/50 border ${node.is_critical ? 'border-red-500/30' : 'border-slate-700'} p-2.5 rounded-xl shadow-sm text-center z-10 min-w-[100px] ${!node.is_critical ? 'opacity-80' : ''}`}
                 style={{ top: `${node.position_pct_y}%`, left: `${node.position_pct_x}%`, transform: 'translate(-50%, -50%)' }}
               >
-                <p className="text-[12px] font-semibold text-slate-900">{node.name}</p>
+                <p className="text-[12px] font-semibold text-slate-900 dark:text-slate-100">{node.name}</p>
                 <p className={`text-[10px] font-medium ${node.is_critical ? 'text-red-500' : 'text-slate-500'} mt-0.5`}>{node.delay}</p>
               </div>
             ))}
@@ -257,7 +281,7 @@ export default function HealthMatrixPage() {
           </div>
 
           <div className="absolute bottom-6 right-6 text-[12px] font-semibold text-red-600 z-10 bg-red-500/10 px-3 py-1.5 rounded-lg border border-red-500/20">
-            Toplam Biriken Gecikme: {data.summary?.totalDelayDays ?? '—'} İş Günü
+            Toplam Biriken Gecikme: {summary?.totalDelayDays ?? '—'} İş Günü
           </div>
         </div>
       </div>
@@ -265,11 +289,11 @@ export default function HealthMatrixPage() {
       {/* Bottom Section */}
       <div className="bg-secondary/50 p-6 rounded-2xl border border-border shadow-lg shadow-black/20">
         <div className="flex justify-between items-center mb-6">
-          <h3 className="text-[15px] font-semibold text-slate-900">ROI & Etki İzleyici</h3>
+          <h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">ROI & Etki İzleyici</h3>
           <select
             value={roiFilter}
             onChange={(e) => setRoiFilter(e.target.value)}
-            className="bg-secondary/50 border border-border text-[12px] font-medium text-slate-600 rounded-lg px-3 py-1.5 outline-none hover:border-slate-600 transition-colors shadow-sm"
+            className="bg-secondary/50 border border-border text-[12px] font-medium text-slate-600 dark:text-slate-400 rounded-lg px-3 py-1.5 outline-none hover:border-slate-600 transition-colors shadow-sm"
           >
             <option value="30">Son 30 Gün</option>
             <option value="90">Son 90 Gün</option>
@@ -280,7 +304,7 @@ export default function HealthMatrixPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="text-[11px] font-medium text-slate-9000 uppercase tracking-wider border-b border-border">
+              <tr className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-border">
                 <th className="pb-4 font-medium">Özellik Sürümü</th>
                 <th className="pb-4 font-medium">Çalışma Alanı</th>
                 <th className="pb-4 font-medium">Geliştirme Maliyeti</th>
@@ -298,13 +322,13 @@ export default function HealthMatrixPage() {
                 };
                 const colors = (colorMap as any)[item.health_color] || colorMap.emerald;
                 return (
-                  <tr key={item.id} className={`${i < filteredRoi.length - 1 ? 'border-b border-slate-200' : ''} group hover:bg-slate-50 transition-colors`}>
-                    <td className="py-4 flex items-center gap-3 font-semibold text-slate-900">
-                      <div className="bg-slate-100 p-1.5 rounded-md text-slate-600 border border-slate-200"><IconComp size={14} /></div>
+                  <tr key={item.id} className={`${i < filteredRoi.length - 1 ? 'border-b border-slate-200 dark:border-slate-700' : ''} group hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors`}>
+                    <td className="py-4 flex items-center gap-3 font-semibold text-slate-900 dark:text-slate-100">
+                      <div className="bg-slate-100 dark:bg-slate-700 p-1.5 rounded-md text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-600"><IconComp size={14} /></div>
                       {item.name}
                     </td>
-                    <td className="py-4 text-slate-500">{item.workspace}</td>
-                    <td className="py-4 font-medium text-slate-600">{item.dev_cost}</td>
+                    <td className="py-4 text-slate-500 dark:text-slate-400">{item.workspace}</td>
+                    <td className="py-4 font-medium text-slate-600 dark:text-slate-300">{item.dev_cost}</td>
                     <td className="py-4 text-emerald-600 font-semibold">{item.adoption_rate}</td>
                     <td className="py-4 text-emerald-600 font-semibold">{item.revenue_impact}</td>
                     <td className="py-4 text-right">
@@ -317,7 +341,7 @@ export default function HealthMatrixPage() {
               })}
               {filteredRoi.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500 text-sm">Bu tarih aralığında veri bulunamadı.</td>
+                  <td colSpan={6} className="py-8 text-center text-slate-500 dark:text-slate-400 text-sm">Bu tarih aralığında veri bulunamadı.</td>
                 </tr>
               )}
             </tbody>
@@ -329,4 +353,3 @@ export default function HealthMatrixPage() {
     </div>
   );
 }
-
