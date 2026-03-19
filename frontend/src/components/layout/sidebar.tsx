@@ -59,6 +59,22 @@ export function Sidebar() {
     }
 
     const isInWorkspace = pathname.startsWith('/w/') && activeWorkspace
+    const isInDashboard = !pathname.startsWith('/w/') &&
+        (pathname.startsWith('/dashboard') ||
+         pathname.startsWith('/tasks') ||
+         pathname.startsWith('/daily') ||
+         pathname.startsWith('/team') ||
+         pathname.startsWith('/risks') ||
+         pathname.startsWith('/health') ||
+         pathname.startsWith('/workflow') ||
+         pathname.startsWith('/rewards') ||
+         pathname.startsWith('/skill-tree') ||
+         pathname.startsWith('/time-tracking') ||
+         pathname.startsWith('/sprints') ||
+         pathname.startsWith('/mood') ||
+         pathname.startsWith('/export') ||
+         pathname.startsWith('/settings') ||
+         pathname.startsWith('/inbox'))
 
     return (
         <aside className="w-64 bg-white dark:bg-[#0f1629] border-r border-slate-200 dark:border-slate-800 flex flex-col shadow-sm">
@@ -100,40 +116,56 @@ export function Sidebar() {
                     )
                 })}
 
-                {/* Workspace-specific nav items */}
+                {/* Workspace-specific nav items — /w/[id]/... routes */}
                 {isInWorkspace && activeWorkspace && (
                     <>
-                        {/* Separator with workspace name */}
                         <div className="pt-4 pb-2 px-3">
-                            <div className="flex items-center gap-2">
-                                <div className="h-px flex-1 bg-slate-200" />
-                            </div>
+                            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
                             <div className="flex items-center gap-2 mt-3 mb-1">
                                 <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
                                     <span className="text-white font-bold text-[10px]">{activeWorkspace.name.substring(0, 2).toUpperCase()}</span>
                                 </div>
-                                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider truncate flex-1">
+                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider truncate flex-1">
                                     {activeWorkspace.name}
                                 </span>
                             </div>
                         </div>
-
                         {workspaceNavItems.map((item) => {
                             const href = `/w/${activeWorkspace.id}/${item.path}`
                             const isActive = pathname === href || pathname.startsWith(href + '/')
                             return (
-                                <Link
-                                    key={item.path}
-                                    href={href}
+                                <Link key={item.path} href={href}
                                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
-                                            ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
-                                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
-                                        }`}
+                                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
+                                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
+                                    }`}
                                 >
-                                    <item.icon
-                                        size={18}
-                                        className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}
-                                    />
+                                    <item.icon size={18} className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'} />
+                                    <span>{item.label}</span>
+                                </Link>
+                            )
+                        })}
+                    </>
+                )}
+
+                {/* Dashboard nav items — direct /dashboard /rewards etc. routes */}
+                {isInDashboard && !isInWorkspace && (
+                    <>
+                        <div className="pt-4 pb-2 px-3">
+                            <div className="h-px bg-slate-200 dark:bg-slate-700" />
+                            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-3 mb-1">Menü</p>
+                        </div>
+                        {workspaceNavItems.map((item) => {
+                            const href = `/${item.path}`
+                            const isActive = pathname === href || pathname.startsWith(href + '/')
+                            return (
+                                <Link key={item.path} href={href}
+                                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
+                                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
+                                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
+                                    }`}
+                                >
+                                    <item.icon size={18} className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'} />
                                     <span>{item.label}</span>
                                 </Link>
                             )
