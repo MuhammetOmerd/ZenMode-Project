@@ -13,6 +13,8 @@ from app.config import settings
 
 # Import all models for Alembic to detect
 from app.models import user, team, task, daily_report, reward
+from app.models import column, workflow_node, workflow_dependency, bottleneck
+from app.models import dashboard_stat, risk_scenario, ai_suggestion, project_velocity
 
 # Alembic Config object
 config = context.config
