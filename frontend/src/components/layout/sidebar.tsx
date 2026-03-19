@@ -59,22 +59,8 @@ export function Sidebar() {
     }
 
     const isInWorkspace = pathname.startsWith('/w/') && activeWorkspace
-    const isInDashboard = !pathname.startsWith('/w/') &&
-        (pathname.startsWith('/dashboard') ||
-         pathname.startsWith('/tasks') ||
-         pathname.startsWith('/daily') ||
-         pathname.startsWith('/team') ||
-         pathname.startsWith('/risks') ||
-         pathname.startsWith('/health') ||
-         pathname.startsWith('/workflow') ||
-         pathname.startsWith('/rewards') ||
-         pathname.startsWith('/skill-tree') ||
-         pathname.startsWith('/time-tracking') ||
-         pathname.startsWith('/sprints') ||
-         pathname.startsWith('/mood') ||
-         pathname.startsWith('/export') ||
-         pathname.startsWith('/settings') ||
-         pathname.startsWith('/inbox'))
+    // Dashboard nav her zaman göster (workspaces, inbox vb. dahil)
+    const isInDashboard = !pathname.startsWith('/w/')
 
     return (
         <aside className="w-64 bg-white dark:bg-[#0f1629] border-r border-slate-200 dark:border-slate-800 flex flex-col shadow-sm">
