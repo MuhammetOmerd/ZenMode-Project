@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "frontend",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "npm", "run", "dev"],
       "port": 3000,
       "cwd": "frontend"
     },
@@ -19,13 +19,15 @@
       "name": "backend",
       "runtimeExecutable": "docker-compose",
       "runtimeArgs": ["up"],
-      "port": 8000
+      "port": 8000,
+      "autoPort": true
     },
     {
       "name": "frontend-docker",
       "runtimeExecutable": "docker-compose",
-      "runtimeArgs": ["up", "frontend"],
-      "port": 3002
+      "runtimeArgs": ["up", "--remove-orphans", "--force-recreate", "frontend"],
+      "port": 3002,
+      "autoPort": true
     }
   ]
 }

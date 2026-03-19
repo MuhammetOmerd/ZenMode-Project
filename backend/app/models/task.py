@@ -39,8 +39,14 @@ class Task(Base, UUIDMixin, TimestampMixin):
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=True)
     
-    status: Mapped[TaskStatus] = mapped_column(SQLEnum(TaskStatus), default=TaskStatus.TODO)
-    priority: Mapped[TaskPriority] = mapped_column(SQLEnum(TaskPriority), default=TaskPriority.MEDIUM)
+    status: Mapped[TaskStatus] = mapped_column(
+        SQLEnum(TaskStatus, values_callable=lambda x: [e.value for e in x], create_type=False),
+        default=TaskStatus.TODO,
+    )
+    priority: Mapped[TaskPriority] = mapped_column(
+        SQLEnum(TaskPriority, values_callable=lambda x: [e.value for e in x], create_type=False),
+        default=TaskPriority.MEDIUM,
+    )
     
     difficulty_level: Mapped[int] = mapped_column(Integer, default=5)  # 1-10
     skill_match_score: Mapped[float] = mapped_column(Float, nullable=True)

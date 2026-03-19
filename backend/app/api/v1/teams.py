@@ -56,15 +56,14 @@ async def create_team(
     """Create a new team/workspace and seed default columns."""
     team = await crud_team.create_team(db=db, team_in=team_data, owner_id=current_user.id)
 
-    # Seed 4 default kanban columns
-    default_columns = [
-        Column(team_id=team.id, title="Yapılacaklar", position=0),
-        Column(team_id=team.id, title="Devam Ediyor",  position=1),
-        Column(team_id=team.id, title="İncelemede",    position=2),
-        Column(team_id=team.id, title="Tamamlandı",    position=3),
-    ]
-    db.add_all(default_columns)
+    # Seed 4 default kanban columns.
+    # flush() after each add() prevents SQLAlchemy from batching them into a single
+    # insertmanyvalues statement, which causes asyncpg UUID sentinel mismatch errors.
+    for pos, title in enumerate(["Yapılacaklar", "Devam Ediyor", "İncelemede", "Tamamlandı"]):
+        db.add(Column(team_id=team.id, title=title, position=pos))
+        await db.flush()
     await db.commit()
+    await db.refresh(team)
 
     return team
 
