@@ -46,10 +46,12 @@ async def list_notifications(
 
 @router.get("/unread-count")
 async def unread_count(
-    team_id: str,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    team_id: Optional[str] = None,
 ):
+    if not team_id:
+        return {"count": 0}
     r = await db.execute(
         select(func.count())
         .select_from(Notification)
