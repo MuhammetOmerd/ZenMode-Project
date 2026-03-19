@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import {
     CheckSquare, Activity, ShieldAlert, Network, FileText,
-    Trophy, BrainCircuit, Plus, ArrowRight, Loader2, AlertTriangle,
-    Zap, Users, Bell, ListTodo, X,
+    Trophy, Plus, ArrowRight, Loader2, AlertTriangle,
+    Zap, Users, Bell, X, Folder, Crown, Clock,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -95,57 +95,6 @@ export default function DashboardPage() {
     const stats = data?.stats
     const activities = data?.activities ?? []
     const unreadCount = data?.unreadCount ?? 0
-
-    const topCards = [
-        {
-            label: 'Toplam Görev',
-            value: stats?.total ?? '—',
-            sub: null,
-            subItems: [
-                { label: 'Devam Eden', value: stats?.['in-progress'] ?? stats?.inprogress ?? 0, color: 'text-amber-600', bg: 'bg-amber-50' },
-                { label: 'Tamamlanan', value: stats?.done ?? 0, color: 'text-teal-600', bg: 'bg-teal-50' },
-            ],
-            icon: ListTodo,
-            bg: 'bg-blue-50',
-            border: 'border-blue-200',
-            text: 'text-blue-600',
-            href: `${wsPrefix}/tasks`,
-        },
-        {
-            label: 'İş Akışı',
-            value: summary?.bottlenecks?.count ?? '—',
-            sub: 'darboğaz tespit edildi',
-            subItems: null,
-            icon: Network,
-            bg: 'bg-cyan-50',
-            border: 'border-cyan-200',
-            text: 'text-cyan-600',
-            href: null,
-            isWorkflowPreview: true,
-        },
-        {
-            label: 'Sağlık Skoru',
-            value: summary?.health?.score ?? '—',
-            sub: summary?.health?.trend ? `+${summary.health.trend} bu hafta` : 'Stabil',
-            subItems: null,
-            icon: Activity,
-            bg: 'bg-emerald-50',
-            border: 'border-emerald-200',
-            text: 'text-emerald-600',
-            href: `${wsPrefix}/health-matrix`,
-        },
-        {
-            label: 'Risk / Darboğaz',
-            value: summary?.risk?.confidence ?? '—',
-            sub: `${summary?.bottlenecks?.count ?? 0} darboğaz`,
-            subItems: null,
-            icon: ShieldAlert,
-            bg: 'bg-rose-50',
-            border: 'border-rose-200',
-            text: 'text-rose-600',
-            href: `${wsPrefix}/risks`,
-        },
-    ]
 
     const modules = [
         {
@@ -244,59 +193,6 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {/* Top Stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {topCards.map((card: any) => {
-                    const inner = (
-                        <>
-                            <div className="flex items-center justify-between">
-                                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                                    {card.label}
-                                </span>
-                                <div className={`p-1.5 ${card.bg} rounded-lg border ${card.border}`}>
-                                    <card.icon size={14} className={card.text} />
-                                </div>
-                            </div>
-                            <div>
-                                <p className="text-2xl font-bold text-slate-900">{card.value}</p>
-                                {card.subItems ? (
-                                    <div className="flex gap-2 mt-1.5">
-                                        {card.subItems.map((item: any) => (
-                                            <div key={item.label} className={`flex items-center gap-1 px-2 py-0.5 ${item.bg} rounded-md`}>
-                                                <span className={`text-[11px] font-bold ${item.color}`}>{item.value}</span>
-                                                <span className="text-[10px] text-slate-500">{item.label}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <p className="text-xs text-slate-500 mt-0.5">{card.sub}</p>
-                                )}
-                            </div>
-                        </>
-                    )
-                    if (card.isWorkflowPreview) {
-                        return (
-                            <button
-                                key={card.label}
-                                onClick={() => setWorkflowModalOpen(true)}
-                                className={`bg-secondary/50 p-5 rounded-2xl border ${card.border} flex flex-col gap-3 hover:shadow-md hover:-translate-y-0.5 transition-all text-left w-full`}
-                            >
-                                {inner}
-                            </button>
-                        )
-                    }
-                    return (
-                        <Link
-                            key={card.label}
-                            href={card.href}
-                            className={`bg-secondary/50 p-5 rounded-2xl border ${card.border} flex flex-col gap-3 hover:shadow-md hover:-translate-y-0.5 transition-all`}
-                        >
-                            {inner}
-                        </Link>
-                    )
-                })}
-            </div>
-
             {/* Modules Grid */}
             <div>
                 <div className="flex items-center justify-between mb-3">
@@ -378,46 +274,86 @@ export default function DashboardPage() {
                     )}
                 </div>
 
-                {/* AI Assistant */}
-                <div className="lg:col-span-2 bg-gradient-to-br from-blue-500/10 via-violet-500/10 to-purple-500/10 p-5 rounded-2xl border border-violet-200 flex flex-col">
-                    <div className="flex items-center gap-2.5 mb-4">
-                        <div className="p-2 bg-violet-50 rounded-xl border border-violet-200">
-                            <BrainCircuit size={15} className="text-violet-600" />
-                        </div>
-                        <div>
-                            <h3 className="text-sm font-semibold text-slate-900">AI Asistan</h3>
-                            <p className="text-[10px] text-slate-500">ZenTeam Intelligence</p>
-                        </div>
-                        <div className="ml-auto flex items-center gap-1">
-                            <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                            <span className="text-[10px] text-slate-500">Aktif</span>
-                        </div>
-                    </div>
-
-                    <div className="flex-1 space-y-2.5">
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                            <p className="text-[12px] text-slate-600 leading-relaxed">
-                                Proje sağlık skorunu artırmak için{' '}
-                                <strong className="text-violet-300">Workflow</strong> modülündeki
-                                darboğazları çöz.
-                            </p>
-                        </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                            <p className="text-[12px] text-slate-600 leading-relaxed">
-                                Günlük raporunu girerek{' '}
-                                <strong className="text-amber-300">puan kazan</strong> ve liderlik
-                                tablosuna çık.
-                            </p>
-                        </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                            <p className="text-[12px] text-slate-600 leading-relaxed">
-                                Risk analizini güncellemek için{' '}
-                                <strong className="text-rose-300">simülasyon</strong> çalıştır.
-                            </p>
+                {/* Workspace Özet */}
+                <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl flex flex-col overflow-hidden">
+                    <div className="px-5 pt-5 pb-4 border-b border-slate-100">
+                        <div className="flex items-center gap-2.5">
+                            <div className="p-2 bg-blue-50 rounded-xl border border-blue-200">
+                                <Folder size={15} className="text-blue-600" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <h3 className="text-sm font-semibold text-slate-900 truncate">
+                                    {activeWorkspace?.name ?? 'Çalışma Alanı'}
+                                </h3>
+                                <p className="text-[10px] text-slate-500">Workspace özeti</p>
+                            </div>
+                            {activeWorkspace?.role === 'owner' && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 border border-amber-200 rounded-full text-[10px] font-bold text-amber-600">
+                                    <Crown size={9} /> Sahip
+                                </span>
+                            )}
                         </div>
                     </div>
 
+                    {/* Stat kutuları */}
+                    <div className="grid grid-cols-2 gap-3 p-4">
+                        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Toplam Görev</p>
+                            <p className="text-2xl font-bold text-slate-900">{stats?.total ?? '—'}</p>
+                            <div className="flex gap-1.5 mt-1.5">
+                                <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded font-semibold">
+                                    {stats?.['in-progress'] ?? 0} devam
+                                </span>
+                                <span className="text-[10px] px-1.5 py-0.5 bg-emerald-50 text-emerald-600 rounded font-semibold">
+                                    {stats?.done ?? 0} bitti
+                                </span>
+                            </div>
+                        </div>
+                        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Sağlık Skoru</p>
+                            <p className="text-2xl font-bold text-emerald-600">{summary?.health?.score ?? '—'}</p>
+                            <p className="text-[10px] text-slate-500 mt-1">
+                                {summary?.health?.trend ? `+${summary.health.trend} bu hafta` : 'Stabil'}
+                            </p>
+                        </div>
+                        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Üye Sayısı</p>
+                            <p className="text-2xl font-bold text-slate-900">{activeWorkspace?.member_count ?? '—'}</p>
+                            <p className="text-[10px] text-slate-500 mt-1">aktif üye</p>
+                        </div>
+                        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Darboğaz</p>
+                            <p className="text-2xl font-bold text-rose-500">{summary?.bottlenecks?.count ?? 0}</p>
+                            <p className="text-[10px] text-slate-500 mt-1">
+                                {summary?.risk?.confidence ? `%${summary.risk.confidence} güven` : 'Risk analizi'}
+                            </p>
+                        </div>
+                    </div>
 
+                    {/* Hızlı linkler */}
+                    <div className="px-4 pb-4 mt-auto space-y-1.5">
+                        <Link href={`${wsPrefix}/health-matrix`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 hover:bg-blue-50 hover:border-blue-200 border border-slate-100 transition-colors group">
+                            <div className="flex items-center gap-2 text-slate-600 group-hover:text-blue-600">
+                                <Activity size={13} />
+                                <span className="text-[12px] font-medium">Sağlık Matrisi</span>
+                            </div>
+                            <ArrowRight size={12} className="text-slate-400 group-hover:text-blue-500" />
+                        </Link>
+                        <Link href={`${wsPrefix}/risks`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 hover:bg-rose-50 hover:border-rose-200 border border-slate-100 transition-colors group">
+                            <div className="flex items-center gap-2 text-slate-600 group-hover:text-rose-600">
+                                <ShieldAlert size={13} />
+                                <span className="text-[12px] font-medium">Risk Analizi</span>
+                            </div>
+                            <ArrowRight size={12} className="text-slate-400 group-hover:text-rose-500" />
+                        </Link>
+                        <Link href={`${wsPrefix}/sprints`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 hover:bg-violet-50 hover:border-violet-200 border border-slate-100 transition-colors group">
+                            <div className="flex items-center gap-2 text-slate-600 group-hover:text-violet-600">
+                                <Clock size={13} />
+                                <span className="text-[12px] font-medium">Sprint Durumu</span>
+                            </div>
+                            <ArrowRight size={12} className="text-slate-400 group-hover:text-violet-500" />
+                        </Link>
+                    </div>
                 </div>
             </div>
 

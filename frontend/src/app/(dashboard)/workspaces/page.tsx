@@ -121,74 +121,122 @@ export default function WorkspacesPage() {
                         <Plus size={15} /> İlk Workspace'i Oluştur
                     </button>
                 </div>
-            ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-1 overflow-y-auto">
-                    {teams.map((team: any) => {
-                        const color = workspaceColor(team.name)
-                        const role = getUserRole(team, user?.id)
-                        const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.member
+            ) : (() => {
+                const managed = teams.filter(t => {
+                    const r = getUserRole(t, user?.id)
+                    return r === 'owner' || r === 'admin'
+                })
+                const member = teams.filter(t => {
+                    const r = getUserRole(t, user?.id)
+                    return r === 'member'
+                })
 
-                        return (
-                            <div
-                                key={team.id}
-                                onClick={() => setSelectedTeam(team)}
-                                className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hover:shadow-md hover:border-blue-200 transition-all cursor-pointer group relative flex flex-col gap-4"
-                            >
-                                {/* Role badge */}
-                                {(role === 'owner' || role === 'admin') && (
-                                    <div className="absolute top-3 right-3">
-                                        <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full border ${roleInfo.color}`}>
-                                            {roleInfo.icon} {roleInfo.label}
-                                        </span>
-                                    </div>
-                                )}
-
-                                {/* Card header */}
-                                <div className="flex items-start gap-3">
-                                    <div className={`w-14 h-14 rounded-xl ${color} flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform`}>
-                                        <span className="text-xl font-bold">{team.name.substring(0, 2).toUpperCase()}</span>
-                                    </div>
-                                    <div className="flex-1 min-w-0 pr-16">
-                                        <h3 className="text-base font-bold text-slate-800 leading-tight truncate">{team.name}</h3>
-                                        <p className="text-xs text-slate-400 mt-0.5">{timeAgo(team.created_at)}</p>
-                                    </div>
+                const WorkspaceCard = ({ team }: { team: any }) => {
+                    const color = workspaceColor(team.name)
+                    const role = getUserRole(team, user?.id)
+                    const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.member
+                    return (
+                        <div
+                            onClick={() => setSelectedTeam(team)}
+                            className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hover:shadow-md hover:border-blue-200 transition-all cursor-pointer group relative flex flex-col gap-4"
+                        >
+                            {(role === 'owner' || role === 'admin') && (
+                                <div className="absolute top-3 right-3">
+                                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full border ${roleInfo.color}`}>
+                                        {roleInfo.icon} {roleInfo.label}
+                                    </span>
                                 </div>
-
-                                {team.description && (
-                                    <p className="text-sm text-slate-500 leading-relaxed line-clamp-2">{team.description}</p>
-                                )}
-
-                                {/* Stats row */}
-                                <div className="flex items-center gap-4 pt-2 border-t border-slate-100">
-                                    <div className="flex items-center gap-1.5 text-slate-500">
-                                        <Users size={14} />
-                                        <span className="text-xs font-semibold">{team.member_count} üye</span>
-                                    </div>
-                                    {team.industry && (
-                                        <span className="text-xs text-slate-400 bg-slate-50 px-2 py-0.5 rounded-full border border-slate-100">{team.industry}</span>
-                                    )}
-                                    <div className="ml-auto">
-                                        <span className="text-xs font-semibold text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            Detaylar →
-                                        </span>
-                                    </div>
+                            )}
+                            <div className="flex items-start gap-3">
+                                <div className={`w-14 h-14 rounded-xl ${color} flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform`}>
+                                    <span className="text-xl font-bold">{team.name.substring(0, 2).toUpperCase()}</span>
+                                </div>
+                                <div className="flex-1 min-w-0 pr-16">
+                                    <h3 className="text-base font-bold text-slate-800 leading-tight truncate">{team.name}</h3>
+                                    <p className="text-xs text-slate-400 mt-0.5">{timeAgo(team.created_at)}</p>
                                 </div>
                             </div>
-                        )
-                    })}
-
-                    {/* Add new workspace card */}
-                    <button
-                        onClick={() => setIsWizardOpen(true)}
-                        className="rounded-2xl border-2 border-dashed border-slate-200 p-6 hover:border-blue-300 hover:bg-blue-50/30 transition-all flex flex-col items-center justify-center gap-3 text-slate-400 hover:text-blue-500 cursor-pointer min-h-[180px]"
-                    >
-                        <div className="w-14 h-14 rounded-xl bg-slate-100 flex items-center justify-center">
-                            <Plus size={24} />
+                            {team.description && (
+                                <p className="text-sm text-slate-500 leading-relaxed line-clamp-2">{team.description}</p>
+                            )}
+                            <div className="flex items-center gap-4 pt-2 border-t border-slate-100">
+                                <div className="flex items-center gap-1.5 text-slate-500">
+                                    <Users size={14} />
+                                    <span className="text-xs font-semibold">{team.member_count} üye</span>
+                                </div>
+                                {team.industry && (
+                                    <span className="text-xs text-slate-400 bg-slate-50 px-2 py-0.5 rounded-full border border-slate-100">{team.industry}</span>
+                                )}
+                                <div className="ml-auto">
+                                    <span className="text-xs font-semibold text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">Detaylar →</span>
+                                </div>
+                            </div>
                         </div>
-                        <p className="text-sm font-semibold">Yeni Workspace Ekle</p>
-                    </button>
-                </div>
-            )}
+                    )
+                }
+
+                return (
+                    <div className="space-y-8 overflow-y-auto pb-4">
+                        {/* Yönettiğim workspaceler */}
+                        {managed.length > 0 && (
+                            <section>
+                                <div className="flex items-center gap-2 mb-4 px-1">
+                                    <Crown size={15} className="text-amber-500" />
+                                    <h2 className="text-sm font-bold text-slate-700">Yönettiğim Workspace'ler</h2>
+                                    <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">{managed.length}</span>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-1">
+                                    {managed.map(t => <WorkspaceCard key={t.id} team={t} />)}
+                                    <button
+                                        onClick={() => setIsWizardOpen(true)}
+                                        className="rounded-2xl border-2 border-dashed border-slate-200 p-6 hover:border-blue-300 hover:bg-blue-50/30 transition-all flex flex-col items-center justify-center gap-3 text-slate-400 hover:text-blue-500 cursor-pointer min-h-[180px]"
+                                    >
+                                        <div className="w-14 h-14 rounded-xl bg-slate-100 flex items-center justify-center">
+                                            <Plus size={24} />
+                                        </div>
+                                        <p className="text-sm font-semibold">Yeni Workspace Ekle</p>
+                                    </button>
+                                </div>
+                            </section>
+                        )}
+
+                        {/* Üye olduğum workspaceler */}
+                        {member.length > 0 && (
+                            <section>
+                                <div className="flex items-center gap-2 mb-4 px-1">
+                                    <User size={15} className="text-slate-500" />
+                                    <h2 className="text-sm font-bold text-slate-700">Üye Olduğum Workspace'ler</h2>
+                                    <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">{member.length}</span>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-1">
+                                    {member.map(t => <WorkspaceCard key={t.id} team={t} />)}
+                                </div>
+                            </section>
+                        )}
+
+                        {/* Eğer sadece üye varsa ve yönetilen yoksa, yeni ekle butonu */}
+                        {managed.length === 0 && (
+                            <section>
+                                <div className="flex items-center gap-2 mb-4 px-1">
+                                    <Crown size={15} className="text-amber-500" />
+                                    <h2 className="text-sm font-bold text-slate-700">Yönettiğim Workspace'ler</h2>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-1">
+                                    <button
+                                        onClick={() => setIsWizardOpen(true)}
+                                        className="rounded-2xl border-2 border-dashed border-slate-200 p-6 hover:border-blue-300 hover:bg-blue-50/30 transition-all flex flex-col items-center justify-center gap-3 text-slate-400 hover:text-blue-500 cursor-pointer min-h-[180px]"
+                                    >
+                                        <div className="w-14 h-14 rounded-xl bg-slate-100 flex items-center justify-center">
+                                            <Plus size={24} />
+                                        </div>
+                                        <p className="text-sm font-semibold">İlk Workspace'i Oluştur</p>
+                                    </button>
+                                </div>
+                            </section>
+                        )}
+                    </div>
+                )
+            })()}
 
             {/* Workspace Detail Popup */}
             {selectedTeam && (
