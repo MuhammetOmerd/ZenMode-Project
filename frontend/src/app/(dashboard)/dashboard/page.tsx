@@ -5,11 +5,39 @@ import Link from 'next/link'
 import {
     CheckSquare, Activity, ShieldAlert, Network, FileText,
     Trophy, Plus, ArrowRight, Loader2, AlertTriangle,
-    Zap, Users, Bell, X, Folder, Crown, Clock,
+    Zap, Users, Bell, X, Folder, Crown, Clock, BrainCircuit,
+    ShieldCheck, User, Calendar, Briefcase,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
-import { tasksApi, dashboardApi, activityApi, notificationsApi } from '@/lib/api'
+import { tasksApi, dashboardApi, activityApi, notificationsApi, teamsApi } from '@/lib/api'
+
+const WS_COLORS = [
+    'bg-blue-500', 'bg-violet-500', 'bg-emerald-500',
+    'bg-amber-500', 'bg-rose-500', 'bg-cyan-500', 'bg-indigo-500',
+]
+function wsColor(name: string) {
+    return WS_COLORS[(name.charCodeAt(0) || 0) % WS_COLORS.length]
+}
+function wsRole(team: any, userId: string | undefined): string {
+    if (!userId) return 'member'
+    if (team.owner_id === userId) return 'owner'
+    const m = team.members?.find((m: any) => m.user_id === userId)
+    return m?.role || 'member'
+}
+const ROLE_INFO: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
+    owner: { label: 'Sahip', color: 'text-amber-600 bg-amber-50 border-amber-200', icon: <Crown size={10} /> },
+    admin: { label: 'Yönetici', color: 'text-blue-600 bg-blue-50 border-blue-200', icon: <ShieldCheck size={10} /> },
+    member: { label: 'Üye', color: 'text-slate-600 bg-slate-50 border-slate-200', icon: <User size={10} /> },
+}
+function timeAgo(d: string) {
+    const days = Math.floor((Date.now() - new Date(d).getTime()) / 86400000)
+    if (days === 0) return 'Bugün'
+    if (days === 1) return 'Dün'
+    if (days < 7) return `${days} gün önce`
+    if (days < 30) return `${Math.floor(days / 7)} hafta önce`
+    return `${Math.floor(days / 30)} ay önce`
+}
 
 interface DashboardData {
     summary: any
@@ -27,6 +55,8 @@ export default function DashboardPage() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [workflowModalOpen, setWorkflowModalOpen] = useState(false)
+    const [teams, setTeams] = useState<any[]>([])
+    const [selectedTeam, setSelectedTeam] = useState<any>(null)
 
     const fetchAll = async () => {
         setLoading(true)
@@ -49,6 +79,10 @@ export default function DashboardPage() {
             const unread = await notificationsApi.unreadCount()
             unreadCount = unread?.count ?? 0
         } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
+        try {
+            const t = await teamsApi.list()
+            setTeams(t || [])
+        } catch { }
 
         setData({ summary, stats, activities, unreadCount, errors })
 
@@ -192,6 +226,121 @@ export default function DashboardPage() {
                     </Link>
                 </div>
             </div>
+
+            {/* Workspace'ler */}
+            {teams.length > 0 && (
+                <div>
+                    <div className="flex items-center gap-2 mb-3">
+                        <Folder size={14} className="text-slate-400" />
+                        <h2 className="text-sm font-semibold text-slate-900">Workspace'lerim</h2>
+                        <span className="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-full">{teams.length}</span>
+                    </div>
+                    <div className="flex gap-4 overflow-x-auto pb-2">
+                        {teams.map((team: any) => {
+                            const color = wsColor(team.name)
+                            const role = wsRole(team, user?.id)
+                            const isOwner = role === 'owner' || role === 'admin'
+                            return (
+                                <button
+                                    key={team.id}
+                                    onClick={() => setSelectedTeam(team)}
+                                    className="flex flex-col items-center gap-2 min-w-[100px] p-4 bg-white border border-slate-200 rounded-2xl hover:shadow-md hover:border-blue-200 hover:-translate-y-0.5 transition-all group relative"
+                                >
+                                    {isOwner && (
+                                        <div className="absolute -top-1.5 -right-1.5">
+                                            <div className="w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center shadow-sm">
+                                                <Crown size={10} className="text-white" />
+                                            </div>
+                                        </div>
+                                    )}
+                                    <div className={`w-14 h-14 rounded-xl ${color} flex items-center justify-center text-white shadow-sm group-hover:scale-110 transition-transform`}>
+                                        <span className="text-lg font-bold">{team.name.substring(0, 2).toUpperCase()}</span>
+                                    </div>
+                                    <div className="text-center">
+                                        <p className="text-xs font-semibold text-slate-800 truncate max-w-[90px]">{team.name}</p>
+                                        <p className="text-[10px] text-slate-400 mt-0.5">{team.member_count} üye</p>
+                                    </div>
+                                </button>
+                            )
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {/* Workspace Popup */}
+            {selectedTeam && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setSelectedTeam(null)}>
+                    <div
+                        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg mx-4 animate-in fade-in zoom-in-95 duration-200"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="p-6 pb-0">
+                            <div className="flex items-start justify-between">
+                                <div className="flex items-center gap-4">
+                                    <div className={`w-16 h-16 rounded-xl ${wsColor(selectedTeam.name)} flex items-center justify-center text-white shadow-sm`}>
+                                        <span className="text-2xl font-bold">{selectedTeam.name.substring(0, 2).toUpperCase()}</span>
+                                    </div>
+                                    <div>
+                                        <h2 className="text-xl font-bold text-slate-900">{selectedTeam.name}</h2>
+                                        {selectedTeam.description && (
+                                            <p className="text-sm text-slate-500 mt-1 line-clamp-2">{selectedTeam.description}</p>
+                                        )}
+                                    </div>
+                                </div>
+                                <button onClick={() => setSelectedTeam(null)} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
+                                    <X size={18} />
+                                </button>
+                            </div>
+                        </div>
+                        <div className="p-6 space-y-4">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
+                                    <div className="flex items-center gap-2 text-slate-400 mb-1">
+                                        <Users size={14} />
+                                        <span className="text-xs font-medium">Üye Sayısı</span>
+                                    </div>
+                                    <p className="text-lg font-bold text-slate-900">{selectedTeam.member_count}</p>
+                                </div>
+                                <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
+                                    <div className="flex items-center gap-2 text-slate-400 mb-1">
+                                        <Briefcase size={14} />
+                                        <span className="text-xs font-medium">Sektör</span>
+                                    </div>
+                                    <p className="text-sm font-bold text-slate-900 truncate">{selectedTeam.industry || 'Belirtilmedi'}</p>
+                                </div>
+                                <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
+                                    <div className="flex items-center gap-2 text-slate-400 mb-1">
+                                        <Calendar size={14} />
+                                        <span className="text-xs font-medium">Oluşturulma</span>
+                                    </div>
+                                    <p className="text-sm font-bold text-slate-900">{timeAgo(selectedTeam.created_at)}</p>
+                                </div>
+                                <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
+                                    <div className="flex items-center gap-2 text-slate-400 mb-1">
+                                        {(() => {
+                                            const role = wsRole(selectedTeam, user?.id)
+                                            const ri = ROLE_INFO[role] || ROLE_INFO.member
+                                            return <>{ri.icon}<span className="text-xs font-medium">Rolünüz</span></>
+                                        })()}
+                                    </div>
+                                    <p className="text-sm font-bold text-slate-900">
+                                        {(ROLE_INFO[wsRole(selectedTeam, user?.id)] || ROLE_INFO.member).label}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="px-6 pb-6">
+                            <Link
+                                href={`/w/${selectedTeam.id}/dashboard`}
+                                onClick={() => setSelectedTeam(null)}
+                                className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm"
+                            >
+                                Workspace'e Gir <ArrowRight size={16} />
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Modules Grid */}
             <div>
