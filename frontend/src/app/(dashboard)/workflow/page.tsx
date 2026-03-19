@@ -1,6 +1,7 @@
 'use client'
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3, ChevronDown, Map, BarChart2, GitFork } from 'lucide-react';
 import { useMultiApi } from '@/components/shared/hooks/useApi';
 import { workflowApi, dashboardApi, tasksApi } from '@/components/shared/lib/api';
 import { useCanvas } from '@/components/shared/hooks/useCanvas';
@@ -288,10 +289,10 @@ export default function WorkflowPage() {
   };
 
   const TABS = [
-    { id: 'dependency-map', label: 'Bağımlılık Haritası' },
-    { id: 'gantt', label: 'Gantt Görünümü' },
-    { id: 'bottleneck-list', label: 'Darboğaz Listesi' },
-    { id: 'ai-insights', label: 'YZ İçgörüleri', badge: 'Yeni' },
+    { id: 'dependency-map', label: 'Bağımlılık Haritası', icon: Map },
+    { id: 'gantt', label: 'Gantt Görünümü', icon: BarChart2 },
+    { id: 'bottleneck-list', label: 'Darboğaz Listesi', icon: AlertTriangle },
+    { id: 'ai-insights', label: 'YZ İçgörüleri', icon: BrainCircuit, badge: 'Yeni' },
   ];
 
   // ─────────────────────────────────────────────────
@@ -942,67 +943,97 @@ export default function WorkflowPage() {
           </div>
         </div>
 
-        {/* Right Area */}
-        <div className="flex-1 bg-secondary/50 border border-border rounded-2xl shadow-lg shadow-black/20 flex flex-col overflow-hidden">
-          {/* Tabs */}
-          <div className="flex items-center gap-6 px-6 border-b border-border shrink-0">
-            {TABS.map(tab => (
-              <button
+        {/* Right Area — dikey genişleyen paneller */}
+        <div className="flex-1 flex flex-col gap-2 min-h-0">
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <motion.div
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`py-4 text-[13px] font-medium transition-colors flex items-center gap-2 ${activeTab === tab.id
-                  ? 'font-semibold text-blue-600 border-b-2 border-blue-600'
-                  : 'text-slate-500 hover:text-slate-900'
-                  }`}
+                layout
+                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+                className={`bg-secondary/50 border border-border rounded-2xl shadow-lg shadow-black/10 flex flex-col overflow-hidden ${isActive ? 'flex-1 min-h-0' : 'shrink-0'}`}
               >
-                {tab.label}
-                {tab.badge && (
-                  <span className="bg-blue-100 text-blue-400 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">{tab.badge}</span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          {/* Tab Content */}
-          {activeTab === 'dependency-map' && renderDependencyMap()}
-          {activeTab === 'gantt' && renderGantt()}
-          {activeTab === 'bottleneck-list' && renderBottleneckList()}
-          {activeTab === 'ai-insights' && renderAiInsights()}
-
-          {/* Bottom Stats (only for dependency-map and gantt) */}
-          {(activeTab === 'dependency-map' || activeTab === 'gantt') && (
-            <div className="border-t border-border bg-secondary/50 shrink-0">
-              {/* Stats toggle header */}
-              <button
-                onClick={() => setStatsCollapsed(c => !c)}
-                className="w-full flex items-center justify-between px-6 py-1.5 hover:bg-black/5 transition-colors group"
-              >
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Proje İstatistikleri</span>
-                <svg
-                  width="12" height="12" viewBox="0 0 12 12" fill="none"
-                  className="text-slate-400 group-hover:text-slate-600 transition-transform duration-300"
-                  style={{ transform: statsCollapsed ? 'rotate(0deg)' : 'rotate(180deg)' }}
+                {/* Panel başlığı — her zaman görünür, tıklanabilir */}
+                <motion.button
+                  layout="position"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center justify-between px-5 shrink-0 transition-colors group ${isActive ? 'py-3.5 border-b border-border cursor-default' : 'py-3 hover:bg-black/5 cursor-pointer'}`}
                 >
-                  <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </button>
-              {/* Collapsible content */}
-              <div
-                className="overflow-hidden transition-all duration-300 ease-in-out"
-                style={{ maxHeight: statsCollapsed ? '0px' : '120px', opacity: statsCollapsed ? 0 : 1 }}
-              >
-                <div className="grid grid-cols-4 gap-4 px-6 pb-5 pt-2">
-                  {stats.map(stat => (
-                    <div key={stat.key}>
-                      <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">{stat.label}</p>
-                      <div className="text-xl font-bold text-slate-900 mb-0.5">{stat.value}</div>
-                      <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-500'}`}>{stat.sub_text}</p>
+                  <div className="flex items-center gap-2.5">
+                    <div className={`p-1.5 rounded-lg transition-colors ${isActive ? 'bg-blue-500/10' : 'bg-slate-100 group-hover:bg-blue-50'}`}>
+                      <Icon size={14} className={isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-blue-500'} />
                     </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+                    <span className={`text-[13px] font-semibold transition-colors ${isActive ? 'text-blue-600' : 'text-slate-500 group-hover:text-slate-800'}`}>
+                      {tab.label}
+                    </span>
+                    {tab.badge && (
+                      <span className="bg-blue-100 text-blue-500 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">{tab.badge}</span>
+                    )}
+                  </div>
+                  <motion.div
+                    animate={{ rotate: isActive ? 180 : 0 }}
+                    transition={{ duration: 0.25, ease: 'easeInOut' }}
+                  >
+                    <ChevronDown size={15} className={isActive ? 'text-blue-400' : 'text-slate-300 group-hover:text-slate-500'} />
+                  </motion.div>
+                </motion.button>
+
+                {/* İçerik — sadece aktif panelde */}
+                <AnimatePresence initial={false}>
+                  {isActive && (
+                    <motion.div
+                      key={`content-${tab.id}`}
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.2, ease: 'easeOut' }}
+                      className="flex-1 flex flex-col min-h-0 overflow-hidden"
+                    >
+                      {tab.id === 'dependency-map' && renderDependencyMap()}
+                      {tab.id === 'gantt' && renderGantt()}
+                      {tab.id === 'bottleneck-list' && renderBottleneckList()}
+                      {tab.id === 'ai-insights' && renderAiInsights()}
+
+                      {/* Alt istatistikler — sadece harita ve gantt için */}
+                      {(tab.id === 'dependency-map' || tab.id === 'gantt') && (
+                        <div className="border-t border-border bg-secondary/50 shrink-0">
+                          <button
+                            onClick={() => setStatsCollapsed(c => !c)}
+                            className="w-full flex items-center justify-between px-6 py-1.5 hover:bg-black/5 transition-colors group"
+                          >
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Proje İstatistikleri</span>
+                            <svg
+                              width="12" height="12" viewBox="0 0 12 12" fill="none"
+                              className="text-slate-400 group-hover:text-slate-600 transition-transform duration-300"
+                              style={{ transform: statsCollapsed ? 'rotate(0deg)' : 'rotate(180deg)' }}
+                            >
+                              <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                            </svg>
+                          </button>
+                          <div
+                            className="overflow-hidden transition-all duration-300 ease-in-out"
+                            style={{ maxHeight: statsCollapsed ? '0px' : '120px', opacity: statsCollapsed ? 0 : 1 }}
+                          >
+                            <div className="grid grid-cols-4 gap-4 px-6 pb-5 pt-2">
+                              {stats.map(stat => (
+                                <div key={stat.key}>
+                                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{stat.label}</p>
+                                  <div className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-0.5">{stat.value}</div>
+                                  <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-500'}`}>{stat.sub_text}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            );
+          })}
         </div>
       </div>
     </div>
