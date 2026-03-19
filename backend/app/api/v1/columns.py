@@ -1,23 +1,101 @@
-"""
-Columns API — migrated from teamai-server/routes/tasks.js (/columns endpoint)
-"""
-from fastapi import APIRouter
+# backend/app/api/v1/columns.py
+"""Columns API — Kanban board columns scoped to a team."""
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
-from app.data.data_store import get_table
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.column import Column
 
 router = APIRouter()
 
 
-@router.get("")
-async def list_columns():
-    columns = get_table("columns")
-    tasks = get_table("tasks")
+class ColumnCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    position: Optional[int] = 0
 
-    result = sorted(
-        [
-            {**c, "count": sum(1 for t in tasks if t.get("column_id") == c["id"])}
-            for c in columns
-        ],
-        key=lambda x: x.get("position", 0),
+
+class ColumnUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    position: Optional[int] = None
+
+
+def _col_out(col: Column) -> dict:
+    return {
+        "id": col.id,
+        "title": col.title,
+        "position": col.position,
+        "team_id": col.team_id,
+        "created_at": col.created_at.isoformat(),
+        "updated_at": col.updated_at.isoformat(),
+    }
+
+
+@router.get("")
+async def list_columns(
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Column).where(Column.team_id == team_id).order_by(Column.position)
     )
-    return result
+    return [_col_out(c) for c in result.scalars().all()]
+
+
+@router.post("", status_code=201)
+async def create_column(
+    team_id: str,
+    body: ColumnCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    col = Column(team_id=team_id, title=body.title, position=body.position)
+    db.add(col)
+    await db.commit()
+    await db.refresh(col)
+    return _col_out(col)
+
+
+@router.put("/{col_id}")
+async def update_column(
+    col_id: str,
+    team_id: str,
+    body: ColumnUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Column).where(Column.id == col_id, Column.team_id == team_id)
+    )
+    col = result.scalar_one_or_none()
+    if not col:
+        raise HTTPException(status_code=404, detail="Kolon bulunamadı")
+    if body.title is not None:
+        col.title = body.title
+    if body.position is not None:
+        col.position = body.position
+    await db.commit()
+    await db.refresh(col)
+    return _col_out(col)
+
+
+@router.delete("/{col_id}", status_code=204)
+async def delete_column(
+    col_id: str,
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Column).where(Column.id == col_id, Column.team_id == team_id)
+    )
+    col = result.scalar_one_or_none()
+    if not col:
+        raise HTTPException(status_code=404, detail="Kolon bulunamadı")
+    await db.delete(col)
+    await db.commit()

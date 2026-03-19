@@ -1,149 +1,108 @@
-"""
-Notifications API — migrated from teamai-server/routes/notifications.js
-"""
-from datetime import datetime, timezone
+# backend/app/api/v1/notifications.py
+"""Notifications API — scoped to a team."""
 from typing import Optional
-
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func, update
 
-from app.data.data_store import get_table, get_next_id, save_data, find_index
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.notification import Notification
 
 router = APIRouter()
 
 
-# ── Pydantic models ──────────────────────────────────────────────
-
-class NotificationCreate(BaseModel):
-    message: str = Field(..., min_length=1, max_length=1000)
+class NotifCreate(BaseModel):
+    message: str = Field(..., min_length=1)
     type: Optional[str] = "info"
+    user_id: Optional[str] = None
 
 
-# ── Helpers ──────────────────────────────────────────────────────
-
-def _generate_dynamic_notifications() -> list:
-    tasks = get_table("tasks")
-    generated = []
-
-    high_pri = [t for t in tasks if t.get("priority") == "high" and t.get("column_id") != "done"]
-    if len(high_pri) > 2:
-        generated.append({
-            "id": f"dyn-highpri-{int(datetime.now(timezone.utc).timestamp() * 1000)}",
-            "message": f"{len(high_pri)} adet yüksek öncelikli görev bekliyor. Acil müdahale gerekebilir.",
-            "type": "warning",
-            "is_read": 0,
-            "is_dynamic": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
-
-    review_tasks = [t for t in tasks if t.get("column_id") == "review"]
-    if len(review_tasks) > 1:
-        generated.append({
-            "id": f"dyn-review-{int(datetime.now(timezone.utc).timestamp() * 1000)}",
-            "message": f"{len(review_tasks)} görev inceleme aşamasında bekliyor. İnceleme ekibini bilgilendirin.",
-            "type": "info",
-            "is_read": 0,
-            "is_dynamic": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
-
-    total = len(tasks)
-    done = sum(1 for t in tasks if t.get("column_id") == "done")
-    rate = round((done / total) * 100) if total > 0 else 0
-    if 50 <= rate < 100:
-        generated.append({
-            "id": f"dyn-milestone-{int(datetime.now(timezone.utc).timestamp() * 1000)}",
-            "message": f"Harika! Görevlerin %{rate}'i tamamlandı. Hedefe yaklaşıyorsunuz!",
-            "type": "success",
-            "is_read": 0,
-            "is_dynamic": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
-
-    return generated
-
-
-# ── Routes (literal paths BEFORE parameterized paths) ────────────
-
-@router.get("/unread-count")
-async def unread_count():
-    notifications = get_table("notifications")
-    count = sum(1 for n in notifications if n.get("is_read") == 0)
-    return {"count": count}
-
-
-@router.patch("/read-all")
-async def mark_all_read():
-    notifications = get_table("notifications")
-    changes = 0
-    for n in notifications:
-        if n.get("is_read") == 0:
-            n["is_read"] = 1
-            changes += 1
-    if changes > 0:
-        save_data()
-    return {"success": True, "message": f"{changes} bildirim okundu olarak işaretlendi."}
-
-
-@router.delete("/read")
-async def delete_read():
-    notifications = get_table("notifications")
-    original_length = len(notifications)
-    unread = [n for n in notifications if n.get("is_read") != 1]
-    changes = original_length - len(unread)
-    notifications.clear()
-    notifications.extend(unread)
-    if changes > 0:
-        save_data()
-    return {"success": True, "message": f"{changes} okunmuş bildirim silindi."}
+def _out(n: Notification) -> dict:
+    return {
+        "id": n.id, "message": n.message, "type": n.type,
+        "is_read": 1 if n.is_read else 0,
+        "user_id": n.user_id, "team_id": n.team_id,
+        "created_at": n.created_at.isoformat(),
+    }
 
 
 @router.get("")
-async def list_notifications(include_dynamic: Optional[str] = None):
-    notifications = list(get_table("notifications"))
+async def list_notifications(
+    team_id: str,
+    unread_only: bool = False,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Notification).where(Notification.team_id == team_id)
+    if unread_only:
+        query = query.where(Notification.is_read == False)  # noqa: E712
+    query = query.order_by(Notification.created_at.desc()).limit(50)
+    r = await db.execute(query)
+    return [_out(n) for n in r.scalars().all()]
 
-    if include_dynamic in ("true", "1"):
-        dynamic = _generate_dynamic_notifications()
-        notifications = notifications + dynamic
 
-    return sorted(notifications, key=lambda n: n.get("created_at", ""), reverse=True)
+@router.get("/unread-count")
+async def unread_count(
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    r = await db.execute(
+        select(func.count())
+        .select_from(Notification)
+        .where(
+            Notification.team_id == team_id,
+            Notification.is_read == False,  # noqa: E712
+        )
+    )
+    return {"count": r.scalar() or 0}
 
 
 @router.post("", status_code=201)
-async def create_notification(body: NotificationCreate):
-    if body.type and body.type not in ("info", "warning", "error", "success", "alert"):
-        raise HTTPException(status_code=400, detail=f"Geçersiz bildirim tipi: '{body.type}'")
-
-    notifications = get_table("notifications")
-    new_notif = {
-        "id": get_next_id("notifications"),
-        "message": body.message,
-        "type": body.type or "info",
-        "is_read": 0,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    notifications.append(new_notif)
-    save_data()
-    return new_notif
+async def create_notification(
+    team_id: str,
+    body: NotifCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    n = Notification(team_id=team_id, **body.model_dump())
+    db.add(n)
+    await db.commit()
+    await db.refresh(n)
+    return _out(n)
 
 
 @router.patch("/{notif_id}/read")
-async def mark_as_read(notif_id: str):
-    notifications = get_table("notifications")
-    idx = find_index(notifications, notif_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Bildirim bulunamadı.")
-    notifications[idx]["is_read"] = 1
-    save_data()
-    return {"success": True, "message": "Bildirim okundu olarak işaretlendi."}
+async def mark_read(
+    notif_id: str,
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    r = await db.execute(
+        select(Notification).where(Notification.id == notif_id, Notification.team_id == team_id)
+    )
+    n = r.scalar_one_or_none()
+    if not n:
+        raise HTTPException(404, "Bildirim bulunamadı")
+    n.is_read = True
+    await db.commit()
+    return {"ok": True}
 
 
-@router.delete("/{notif_id}")
-async def delete_notification(notif_id: str):
-    notifications = get_table("notifications")
-    idx = find_index(notifications, notif_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Bildirim bulunamadı.")
-    notifications.pop(idx)
-    save_data()
-    return {"success": True, "message": "Bildirim silindi."}
+@router.post("/mark-all-read")
+async def mark_all_read(
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await db.execute(
+        update(Notification)
+        .where(Notification.team_id == team_id, Notification.is_read == False)  # noqa: E712
+        .values(is_read=True)
+    )
+    await db.commit()
+    return {"ok": True}

@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.team import TeamRole
+from app.models.column import Column
 from app.schemas.team import (
     TeamCreate, TeamUpdate, TeamResponse, TeamDetailResponse,
     TeamMemberResponse, AddMemberRequest, UpdateMemberRoleRequest,
@@ -52,8 +53,20 @@ async def create_team(
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
 ):
-    """Create a new team/workspace."""
-    return await crud_team.create_team(db=db, team_in=team_data, owner_id=current_user.id)
+    """Create a new team/workspace and seed default columns."""
+    team = await crud_team.create_team(db=db, team_in=team_data, owner_id=current_user.id)
+
+    # Seed 4 default kanban columns
+    default_columns = [
+        Column(team_id=team.id, title="Yapılacaklar", position=0),
+        Column(team_id=team.id, title="Devam Ediyor",  position=1),
+        Column(team_id=team.id, title="İncelemede",    position=2),
+        Column(team_id=team.id, title="Tamamlandı",    position=3),
+    ]
+    db.add_all(default_columns)
+    await db.commit()
+
+    return team
 
 
 @router.get("/{team_id}", response_model=TeamDetailResponse)

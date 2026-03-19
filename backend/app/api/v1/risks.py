@@ -5,6 +5,7 @@ from typing import Annotated, List
 import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
@@ -12,6 +13,9 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.task import Task, TaskStatus, TaskPriority
+from app.models.risk_scenario import RiskScenario
+from app.models.ai_suggestion import AiSuggestion
+from app.models.project_velocity import ProjectVelocity
 
 router = APIRouter()
 
@@ -147,3 +151,51 @@ async def simulate_scenario(
         "estimated_delays_days": round(delay_factor * 1.5, 1), # 1.5 days per delayed task assumption
         "recommendation": "Redistribute tasks" if capacity_drop > 20 else "Monitor closely"
     }
+
+
+# ── Risk Scenarios (PostgreSQL) ───────────────────────────────────
+
+class ScenarioUpsert(BaseModel):
+    scenario_type: str  # "optimistic" | "realistic" | "pessimistic"
+    data: dict
+
+
+@router.get("/scenarios")
+async def list_scenarios(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    r = await db.execute(select(RiskScenario).where(RiskScenario.team_id == team_id))
+    return [{"id": s.id, "scenario_type": s.scenario_type, "data": s.data} for s in r.scalars().all()]
+
+
+@router.post("/scenarios", status_code=201)
+async def upsert_scenario(
+    team_id: str,
+    body: ScenarioUpsert,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    stmt = pg_insert(RiskScenario).values(
+        team_id=team_id, scenario_type=body.scenario_type, data=body.data
+    ).on_conflict_do_update(
+        constraint="uq_risk_scenarios_team_type",
+        set_={"data": body.data}
+    )
+    await db.execute(stmt)
+    await db.commit()
+    return {"ok": True}
+
+
+# ── Project Velocity (PostgreSQL) ────────────────────────────────
+
+@router.get("/velocity")
+async def list_velocity(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    r = await db.execute(select(ProjectVelocity).where(ProjectVelocity.team_id == team_id).order_by(ProjectVelocity.created_at))
+    return [{"id": v.id, "period": v.period, "value": v.value} for v in r.scalars().all()]

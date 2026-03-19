@@ -1,27 +1,26 @@
-"""
-Tasks API — migrated from teamai-server/routes/tasks.js
-"""
-import json
-from datetime import datetime, timezone
+# backend/app/api/v1/tasks.py
+"""Tasks API — Kanban tasks scoped to a team."""
 from typing import Optional, List
-
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
-from app.data.data_store import get_table, save_data, find_index, parse_tags
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.task import Task, TaskPriority
+from app.models.column import Column
 
 router = APIRouter()
 
 
-# ── Pydantic models ──────────────────────────────────────────────
-
 class TaskCreate(BaseModel):
-    id: Optional[str] = None
     title: str = Field(..., min_length=1, max_length=500)
-    column_id: Optional[str] = "todo"
+    column_id: Optional[str] = None
     points: Optional[int] = 0
-    priority: Optional[str] = "medium"
-    tags: Optional[list] = []
+    priority: Optional[str] = "medium"  # "low" | "medium" | "high" | "urgent"
+    tags: Optional[list] = Field(default_factory=list)
     assignee_avatar: Optional[str] = None
 
 
@@ -31,12 +30,8 @@ class TaskUpdate(BaseModel):
     points: Optional[int] = None
     tags: Optional[list] = None
     assignee_avatar: Optional[str] = None
-    comments_count: Optional[int] = None
-    attachments_count: Optional[int] = None
-    ai_suggestion: Optional[str] = None
-    ai_warning: Optional[str] = None
     progress: Optional[int] = Field(None, ge=0, le=100)
-    priority: Optional[str] = None
+    priority: Optional[str] = None  # "low" | "medium" | "high" | "urgent"
 
 
 class TaskMove(BaseModel):
@@ -50,232 +45,198 @@ class BatchRequest(BaseModel):
     priority: Optional[str] = None
 
 
-# ── Helpers ──────────────────────────────────────────────────────
+def _task_out(task: Task) -> dict:
+    return {
+        "id": task.id,
+        "title": task.title,
+        "column_id": task.column_id,
+        "points": task.points or 0,
+        "tags": task.tags or [],
+        "priority": task.priority.value if hasattr(task.priority, "value") else (task.priority or "medium"),
+        "progress": task.progress,
+        "assignee_avatar": task.assignee_avatar,
+        "team_id": task.team_id,
+        "created_at": task.created_at.isoformat(),
+        "updated_at": task.updated_at.isoformat(),
+    }
 
-def _task_response(task: dict) -> dict:
-    return {**task, "tags": parse_tags(task.get("tags"))}
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-# ── Routes ───────────────────────────────────────────────────────
 
 @router.get("/stats")
-async def task_stats():
-    tasks = get_table("tasks")
-    columns = get_table("columns")
+async def task_stats(
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    tasks_result = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks = tasks_result.scalars().all()
+
+    cols_result = await db.execute(
+        select(Column).where(Column.team_id == team_id).order_by(Column.position)
+    )
+    columns = cols_result.scalars().all()
 
     total = len(tasks)
-    done = sum(1 for t in tasks if t.get("column_id") == "done")
+    done_col = next((c for c in columns if "tamamlan" in c.title.lower()), None)
+    done = sum(1 for t in tasks if t.column_id == done_col.id) if done_col else 0
 
-    by_column = sorted(
-        [
-            {"id": c["id"], "title": c["title"], "count": sum(1 for t in tasks if t.get("column_id") == c["id"])}
-            for c in columns
-        ],
-        key=lambda x: x.get("position", 0),
-    )
+    by_column = [
+        {"id": c.id, "title": c.title, "count": sum(1 for t in tasks if t.column_id == c.id)}
+        for c in columns
+    ]
     return {"total": total, "done": done, "byColumn": by_column}
 
 
 @router.get("")
 async def list_tasks(
+    team_id: str,
     column_id: Optional[str] = None,
     priority: Optional[str] = None,
     search: Optional[str] = None,
-    assignee: Optional[str] = None,
-    sort_by: Optional[str] = None,
-    sort_order: Optional[str] = "desc",
-    page: Optional[int] = None,
-    limit: Optional[int] = 50,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    tasks = list(get_table("tasks"))
-
+    query = select(Task).where(Task.team_id == team_id)
     if column_id:
-        tasks = [t for t in tasks if t.get("column_id") == column_id]
+        query = query.where(Task.column_id == column_id)
     if priority:
-        tasks = [t for t in tasks if t.get("priority") == priority]
-    if assignee:
-        a = assignee.lower()
-        tasks = [t for t in tasks if a in (t.get("assignee_avatar") or "").lower()]
+        query = query.where(Task.priority == priority)
     if search:
-        s = search.lower()
-        filtered = []
-        for t in tasks:
-            title = (t.get("title") or "").lower()
-            tag_str = " ".join(parse_tags(t.get("tags"))).lower()
-            if s in title or s in tag_str:
-                filtered.append(t)
-        tasks = filtered
+        query = query.where(Task.title.ilike(f"%{search}%"))
+    query = query.order_by(Task.created_at.desc())
 
-    parsed = [_task_response(t) for t in tasks]
-
-    # Sorting
-    reverse = sort_order != "asc"
-    prio_map = {"high": 3, "medium": 2, "low": 1}
-
-    if sort_by == "priority":
-        parsed.sort(key=lambda t: prio_map.get(t.get("priority"), 0), reverse=reverse)
-    elif sort_by == "created_at":
-        parsed.sort(key=lambda t: t.get("created_at") or "", reverse=reverse)
-    elif sort_by == "progress":
-        parsed.sort(key=lambda t: t.get("progress") or 0, reverse=reverse)
-    elif sort_by == "points":
-        parsed.sort(key=lambda t: t.get("points") or 0, reverse=reverse)
-    else:
-        parsed.sort(key=lambda t: t.get("created_at") or "", reverse=True)
-
-    # Pagination
-    if page is not None:
-        page_num = max(1, page)
-        limit_num = min(100, max(1, limit or 50))
-        offset = (page_num - 1) * limit_num
-        total = len(parsed)
-        return {
-            "data": parsed[offset : offset + limit_num],
-            "pagination": {
-                "page": page_num,
-                "limit": limit_num,
-                "total": total,
-                "totalPages": -(-total // limit_num),
-            },
-        }
-
-    return parsed
-
-
-@router.get("/{task_id}")
-async def get_task(task_id: str):
-    tasks = get_table("tasks")
-    idx = find_index(tasks, task_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Görev bulunamadı.")
-    return _task_response(tasks[idx])
+    result = await db.execute(query)
+    return [_task_out(t) for t in result.scalars().all()]
 
 
 @router.post("", status_code=201)
-async def create_task(body: TaskCreate):
-    columns = get_table("columns")
-    col_id = body.column_id or "todo"
-    if not any(c["id"] == col_id for c in columns):
-        raise HTTPException(status_code=400, detail=f"Geçersiz kolon: '{col_id}'")
+async def create_task(
+    team_id: str,
+    body: TaskCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    # Cast priority string → enum (Task.priority is SQLEnum[TaskPriority])
+    try:
+        priority_val = TaskPriority(body.priority or "medium")
+    except ValueError:
+        priority_val = TaskPriority.MEDIUM
 
-    task_id = body.id or f"TSK-{int(datetime.now(timezone.utc).timestamp() * 1000)}"
+    task = Task(
+        team_id=team_id,
+        created_by_id=current_user.id,
+        title=body.title,
+        column_id=body.column_id,
+        points=body.points or 0,
+        tags=body.tags or [],
+        priority=priority_val,
+        assignee_avatar=body.assignee_avatar,
+    )
+    db.add(task)
+    await db.commit()
+    await db.refresh(task)
+    return _task_out(task)
 
-    new_task = {
-        "id": task_id,
-        "title": body.title,
-        "column_id": col_id,
-        "points": body.points or 0,
-        "tags": json.dumps(body.tags or []),
-        "assignee_avatar": body.assignee_avatar,
-        "priority": body.priority or "medium",
-        "created_at": _now(),
-        "updated_at": _now(),
-    }
 
-    get_table("tasks").append(new_task)
-    save_data()
-    return {**new_task, "tags": body.tags or []}
+@router.get("/{task_id}")
+async def get_task(
+    task_id: str,
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Task).where(Task.id == task_id, Task.team_id == team_id)
+    )
+    task = result.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Görev bulunamadı")
+    return _task_out(task)
 
 
 @router.put("/{task_id}")
-async def update_task(task_id: str, body: TaskUpdate):
-    tasks = get_table("tasks")
-    idx = find_index(tasks, task_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Görev bulunamadı.")
+async def update_task(
+    task_id: str,
+    team_id: str,
+    body: TaskUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Task).where(Task.id == task_id, Task.team_id == team_id)
+    )
+    task = result.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Görev bulunamadı")
 
-    if body.column_id is not None:
-        columns = get_table("columns")
-        if not any(c["id"] == body.column_id for c in columns):
-            raise HTTPException(status_code=400, detail=f"Geçersiz kolon: '{body.column_id}'")
+    for field, val in body.model_dump(exclude_none=True).items():
+        setattr(task, field, val)
 
-    if body.priority is not None and body.priority not in ("low", "medium", "high"):
-        raise HTTPException(status_code=400, detail=f"Geçersiz öncelik: '{body.priority}'")
-
-    updates = body.model_dump(exclude_unset=True)
-    if "tags" in updates:
-        updates["tags"] = json.dumps(updates["tags"])
-    updates["updated_at"] = _now()
-
-    tasks[idx] = {**tasks[idx], **updates}
-    save_data()
-    return _task_response(tasks[idx])
+    await db.commit()
+    await db.refresh(task)
+    return _task_out(task)
 
 
 @router.patch("/{task_id}/move")
-async def move_task(task_id: str, body: TaskMove):
-    tasks = get_table("tasks")
-    idx = find_index(tasks, task_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Görev bulunamadı.")
+async def move_task(
+    task_id: str,
+    team_id: str,
+    body: TaskMove,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Task).where(Task.id == task_id, Task.team_id == team_id)
+    )
+    task = result.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Görev bulunamadı")
+    task.column_id = body.column_id
+    await db.commit()
+    return {"ok": True}
 
-    columns = get_table("columns")
-    if not any(c["id"] == body.column_id for c in columns):
-        raise HTTPException(status_code=400, detail=f"Geçersiz kolon: '{body.column_id}'")
 
-    tasks[idx]["column_id"] = body.column_id
-    tasks[idx]["updated_at"] = _now()
-    save_data()
-    return _task_response(tasks[idx])
-
-
-@router.delete("/{task_id}")
-async def delete_task(task_id: str):
-    tasks = get_table("tasks")
-    idx = find_index(tasks, task_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Görev bulunamadı.")
-    tasks.pop(idx)
-    save_data()
-    return {"success": True, "message": "Görev silindi."}
+@router.delete("/{task_id}", status_code=204)
+async def delete_task(
+    task_id: str,
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Task).where(Task.id == task_id, Task.team_id == team_id)
+    )
+    task = result.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Görev bulunamadı")
+    await db.delete(task)
+    await db.commit()
 
 
 @router.post("/batch")
-async def batch_operations(body: BatchRequest):
-    tasks = get_table("tasks")
-    results = {"success": 0, "failed": 0, "errors": []}
+async def batch_action(
+    team_id: str,
+    body: BatchRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Task).where(Task.id.in_(body.task_ids), Task.team_id == team_id)
+    )
+    tasks = result.scalars().all()
 
-    for tid in body.task_ids:
-        idx = find_index(tasks, tid)
-        if idx == -1:
-            results["failed"] += 1
-            results["errors"].append(f"Görev '{tid}' bulunamadı.")
-            continue
+    if body.action == "move" and body.column_id:
+        for t in tasks:
+            t.column_id = body.column_id
+    elif body.action == "delete":
+        for t in tasks:
+            await db.delete(t)
+    elif body.action == "update_priority" and body.priority:
+        try:
+            priority_val = TaskPriority(body.priority)
+        except ValueError:
+            priority_val = TaskPriority.MEDIUM
+        for t in tasks:
+            t.priority = priority_val
 
-        if body.action == "move":
-            if not body.column_id:
-                results["failed"] += 1
-                results["errors"].append("'column_id' gerekli.")
-                continue
-            columns = get_table("columns")
-            if not any(c["id"] == body.column_id for c in columns):
-                results["failed"] += 1
-                results["errors"].append(f"Geçersiz kolon: '{body.column_id}'")
-                continue
-            tasks[idx]["column_id"] = body.column_id
-            tasks[idx]["updated_at"] = _now()
-            results["success"] += 1
-
-        elif body.action == "delete":
-            tasks.pop(idx)
-            results["success"] += 1
-
-        elif body.action == "update_priority":
-            if not body.priority or body.priority not in ("low", "medium", "high"):
-                results["failed"] += 1
-                results["errors"].append(f"Geçersiz öncelik: '{body.priority}'")
-                continue
-            tasks[idx]["priority"] = body.priority
-            tasks[idx]["updated_at"] = _now()
-            results["success"] += 1
-
-    save_data()
-    return {
-        "success": True,
-        "message": f"{results['success']} görev işlendi, {results['failed']} hata.",
-        **results,
-    }
+    await db.commit()
+    return {"ok": True, "affected": len(tasks)}

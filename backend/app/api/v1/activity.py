@@ -1,91 +1,69 @@
-"""
-Activity API — migrated from teamai-server/routes/activity.js
-"""
-from datetime import datetime, timezone
+# backend/app/api/v1/activity.py
+"""Activity Log API — audit trail scoped to a team."""
 from typing import Optional
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-
-from app.data.data_store import db_data, save_data
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.activity_log import ActivityLog
 
 router = APIRouter()
 
 
-# ── Pydantic models ──────────────────────────────────────────────
-
 class ActivityCreate(BaseModel):
-    action: str
-    type: Optional[str] = "system"
+    model_config = {"populate_by_name": True}
+
+    action: str = Field(..., min_length=1, max_length=200)
+    entity_type: Optional[str] = None
     entity_id: Optional[str] = None
-    entity_name: Optional[str] = None
-    details: Optional[str] = None
+    metadata_: Optional[dict] = Field(None, alias="metadata")  # frontend sends "metadata"
 
 
-# ── Helpers ──────────────────────────────────────────────────────
+def _out(a: ActivityLog) -> dict:
+    return {
+        "id": a.id, "action": a.action, "entity_type": a.entity_type,
+        "entity_id": a.entity_id, "metadata": a.metadata_,
+        "user_id": a.user_id, "team_id": a.team_id,
+        "created_at": a.created_at.isoformat(),
+    }
 
-def _ensure_log() -> list:
-    if "activity_log" not in db_data:
-        db_data["activity_log"] = []
-    return db_data["activity_log"]
-
-
-# ── Routes ───────────────────────────────────────────────────────
 
 @router.get("")
 async def list_activity(
-    limit: Optional[int] = 20,
-    offset: Optional[int] = 0,
-    type: Optional[str] = None,
+    team_id: str,
+    limit: int = 20,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    logs = list(_ensure_log())
-
-    if type:
-        logs = [l for l in logs if l.get("type") == type]
-
-    logs.sort(key=lambda l: l.get("timestamp", ""), reverse=True)
-
-    limit_num = min(100, max(1, limit or 20))
-    offset_num = max(0, offset or 0)
-
-    return {
-        "data": logs[offset_num : offset_num + limit_num],
-        "total": len(logs),
-        "limit": limit_num,
-        "offset": offset_num,
-    }
+    r = await db.execute(
+        select(ActivityLog)
+        .where(ActivityLog.team_id == team_id)
+        .order_by(ActivityLog.created_at.desc())
+        .limit(limit)
+    )
+    return [_out(a) for a in r.scalars().all()]
 
 
 @router.post("", status_code=201)
-async def log_activity(body: ActivityCreate):
-    if not body.action:
-        raise HTTPException(status_code=400, detail="'action' alanı zorunludur.")
-
-    log = _ensure_log()
-    entry = {
-        "id": f"act-{int(datetime.now(timezone.utc).timestamp() * 1000)}",
-        "action": body.action,
-        "type": body.type or "system",
-        "entity_id": body.entity_id,
-        "entity_name": body.entity_name,
-        "details": body.details,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "user": "Hamza Yılmaz",
-    }
-
-    log.append(entry)
-
-    # Keep max 200 entries
-    if len(log) > 200:
-        del log[: len(log) - 200]
-
-    save_data()
-    return entry
-
-
-@router.delete("")
-async def clear_activity():
-    log = _ensure_log()
-    log.clear()
-    save_data()
-    return {"success": True, "message": "Aktivite geçmişi temizlendi."}
+async def log_activity(
+    team_id: str,
+    body: ActivityCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    log = ActivityLog(
+        team_id=team_id,
+        user_id=current_user.id,
+        action=body.action,
+        entity_type=body.entity_type,
+        entity_id=body.entity_id,
+        metadata_=body.metadata_,
+    )
+    db.add(log)
+    await db.commit()
+    await db.refresh(log)
+    return _out(log)

@@ -15,6 +15,7 @@ from app.config import settings
 from app.models import user, team, task, daily_report, reward
 from app.models import column, workflow_node, workflow_dependency, bottleneck
 from app.models import dashboard_stat, risk_scenario, ai_suggestion, project_velocity
+from app.models import notification, activity_log
 
 # Alembic Config object
 config = context.config

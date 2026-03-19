@@ -1,191 +1,161 @@
-"""
-Workflow API — migrated from teamai-server/routes/workflow.js
-"""
+# backend/app/api/v1/workflow.py
+"""Workflow API — nodes, dependencies, bottlenecks scoped to a team."""
 from typing import Optional
-
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
-from app.data.data_store import get_table, save_data, find_index
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.workflow_node import WorkflowNode
+from app.models.workflow_dependency import WorkflowDependency
+from app.models.bottleneck import Bottleneck
 
 router = APIRouter()
 
 
-# ── Pydantic models ──────────────────────────────────────────────
+# ── Pydantic schemas ──────────────────────────────────────────────
 
 class NodeCreate(BaseModel):
-    id: str = Field(..., min_length=1, max_length=100)
     name: str = Field(..., min_length=1, max_length=200)
-    phase: Optional[int] = 1
-    phase_label: Optional[str] = None
-    team: Optional[str] = None
+    department_name: Optional[str] = None
     progress: Optional[int] = Field(0, ge=0, le=100)
-    status: Optional[str] = "pending"
-    position_x: Optional[float] = 0
-    position_y: Optional[float] = 0
-    note: Optional[str] = None
+    status: Optional[str] = "on_track"
+    x: Optional[float] = 0.0
+    y: Optional[float] = 0.0
 
 
 class NodeUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=200)
-    phase: Optional[int] = None
-    phase_label: Optional[str] = None
-    team: Optional[str] = None
+    name: Optional[str] = None
+    department_name: Optional[str] = None
     progress: Optional[int] = Field(None, ge=0, le=100)
     status: Optional[str] = None
-    position_x: Optional[float] = None
-    position_y: Optional[float] = None
-    note: Optional[str] = None
+    x: Optional[float] = None
+    y: Optional[float] = None
 
 
-class DependencyCreate(BaseModel):
-    from_node_id: str
-    to_node_id: str
-    stroke_color: Optional[str] = "#3b82f6"
-    is_dashed: Optional[bool] = False
-    path_data: Optional[str] = None
+class DepCreate(BaseModel):
+    source_id: str
+    target_id: str
 
 
-# ── Routes ───────────────────────────────────────────────────────
+class BottleneckCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=300)
+    severity: Optional[str] = "medium"
+    delay_days: Optional[int] = 0
+    assigned_to: Optional[str] = None
+
+
+def _node_out(n: WorkflowNode) -> dict:
+    return {
+        "id": n.id, "name": n.name, "department_name": n.department_name,
+        "progress": n.progress, "status": n.status, "x": n.x, "y": n.y,
+        "team_id": n.team_id,
+    }
+
+
+def _dep_out(d: WorkflowDependency) -> dict:
+    return {"id": d.id, "source_id": d.source_id, "target_id": d.target_id, "team_id": d.team_id}
+
+
+def _bn_out(b: Bottleneck) -> dict:
+    return {
+        "id": b.id, "name": b.name, "severity": b.severity,
+        "delay_days": b.delay_days, "assigned_to": b.assigned_to, "team_id": b.team_id,
+    }
+
+
+# ── Nodes ─────────────────────────────────────────────────────────
 
 @router.get("/nodes")
-async def list_nodes():
-    nodes = get_table("workflow_nodes")
-    return sorted(
-        list(nodes),
-        key=lambda n: (n.get("phase", 0), n.get("position_x", 0)),
-    )
-
-
-@router.get("/dependencies")
-async def list_dependencies():
-    return get_table("workflow_dependencies")
-
-
-@router.get("/bottlenecks")
-async def list_bottlenecks():
-    return get_table("bottlenecks")
-
-
-@router.get("/stats")
-async def workflow_stats():
-    return get_table("workflow_stats")
-
-
-@router.get("/velocity")
-async def project_velocity():
-    velocity = get_table("project_velocity")
-    return sorted(list(velocity), key=lambda v: v.get("position", 0))
-
-
-@router.get("/ai-insights")
-async def ai_insights():
-    insights = [i for i in get_table("ai_insights") if i.get("context") == "workflow"]
-    return sorted(insights, key=lambda i: i.get("created_at", ""), reverse=True)
-
-
-@router.get("/ai-suggestions")
-async def ai_suggestions():
-    return [s for s in get_table("ai_suggestions") if s.get("context") == "workflow"]
+async def list_nodes(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(WorkflowNode).where(WorkflowNode.team_id == team_id))
+    return [_node_out(n) for n in r.scalars().all()]
 
 
 @router.post("/nodes", status_code=201)
-async def create_node(body: NodeCreate):
-    nodes = get_table("workflow_nodes")
-
-    if any(n["id"] == body.id for n in nodes):
-        raise HTTPException(status_code=409, detail=f"'{body.id}' ID'sine sahip node zaten mevcut.")
-
-    if body.status and body.status not in ("pending", "in-progress", "completed", "blocked"):
-        raise HTTPException(status_code=400, detail=f"Geçersiz status: '{body.status}'")
-
-    new_node = {
-        "id": body.id,
-        "name": body.name,
-        "phase": body.phase or 1,
-        "phase_label": body.phase_label,
-        "team": body.team,
-        "progress": body.progress or 0,
-        "status": body.status or "pending",
-        "position_x": body.position_x or 0,
-        "position_y": body.position_y or 0,
-        "note": body.note,
-    }
-
-    nodes.append(new_node)
-    save_data()
-    return new_node
+async def create_node(team_id: str, body: NodeCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    node = WorkflowNode(team_id=team_id, **body.model_dump())
+    db.add(node)
+    await db.commit()
+    await db.refresh(node)
+    return _node_out(node)
 
 
 @router.put("/nodes/{node_id}")
-async def update_node(node_id: str, body: NodeUpdate):
-    nodes = get_table("workflow_nodes")
-    idx = find_index(nodes, node_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Workflow node bulunamadı.")
-
-    if body.status is not None and body.status not in ("pending", "in-progress", "completed", "blocked"):
-        raise HTTPException(status_code=400, detail=f"Geçersiz status: '{body.status}'")
-
-    updates = body.model_dump(exclude_unset=True)
-    nodes[idx] = {**nodes[idx], **updates}
-    save_data()
-    return nodes[idx]
+async def update_node(node_id: str, team_id: str, body: NodeUpdate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(WorkflowNode).where(WorkflowNode.id == node_id, WorkflowNode.team_id == team_id))
+    node = r.scalar_one_or_none()
+    if not node:
+        raise HTTPException(404, "Node bulunamadı")
+    for k, v in body.model_dump(exclude_none=True).items():
+        setattr(node, k, v)
+    await db.commit()
+    await db.refresh(node)
+    return _node_out(node)
 
 
-@router.delete("/nodes/{node_id}")
-async def delete_node(node_id: str):
-    nodes = get_table("workflow_nodes")
-    idx = find_index(nodes, node_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Workflow node bulunamadı.")
+@router.delete("/nodes/{node_id}", status_code=204)
+async def delete_node(node_id: str, team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(WorkflowNode).where(WorkflowNode.id == node_id, WorkflowNode.team_id == team_id))
+    node = r.scalar_one_or_none()
+    if not node:
+        raise HTTPException(404, "Node bulunamadı")
+    await db.delete(node)
+    await db.commit()
 
-    # Delete related dependencies
-    deps = get_table("workflow_dependencies")
-    remaining = [d for d in deps if d.get("from_node_id") != node_id and d.get("to_node_id") != node_id]
-    deps.clear()
-    deps.extend(remaining)
 
-    nodes.pop(idx)
-    save_data()
-    return {"success": True, "message": "Node ve ilişkili bağımlılıklar silindi."}
+# ── Dependencies ──────────────────────────────────────────────────
+
+@router.get("/dependencies")
+async def list_deps(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(WorkflowDependency).where(WorkflowDependency.team_id == team_id))
+    return [_dep_out(d) for d in r.scalars().all()]
 
 
 @router.post("/dependencies", status_code=201)
-async def create_dependency(body: DependencyCreate):
-    nodes = get_table("workflow_nodes")
-    deps = get_table("workflow_dependencies")
-
-    if not any(n["id"] == body.from_node_id for n in nodes):
-        raise HTTPException(status_code=400, detail=f"Kaynak node bulunamadı: '{body.from_node_id}'")
-    if not any(n["id"] == body.to_node_id for n in nodes):
-        raise HTTPException(status_code=400, detail=f"Hedef node bulunamadı: '{body.to_node_id}'")
-
-    if any(d.get("from_node_id") == body.from_node_id and d.get("to_node_id") == body.to_node_id for d in deps):
-        raise HTTPException(status_code=409, detail="Bu bağımlılık zaten mevcut.")
-
-    max_id = max((d["id"] for d in deps if isinstance(d.get("id"), (int, float))), default=0)
-
-    new_dep = {
-        "id": int(max_id) + 1,
-        "from_node_id": body.from_node_id,
-        "to_node_id": body.to_node_id,
-        "stroke_color": body.stroke_color or "#3b82f6",
-        "is_dashed": 1 if body.is_dashed else 0,
-        "path_data": body.path_data,
-    }
-
-    deps.append(new_dep)
-    save_data()
-    return new_dep
+async def create_dep(team_id: str, body: DepCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    dep = WorkflowDependency(team_id=team_id, source_id=body.source_id, target_id=body.target_id)
+    db.add(dep)
+    await db.commit()
+    await db.refresh(dep)
+    return _dep_out(dep)
 
 
-@router.delete("/dependencies/{dep_id}")
-async def delete_dependency(dep_id: str):
-    deps = get_table("workflow_dependencies")
-    idx = find_index(deps, dep_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Bağımlılık bulunamadı.")
-    deps.pop(idx)
-    save_data()
-    return {"success": True, "message": "Bağımlılık silindi."}
+@router.delete("/dependencies/{dep_id}", status_code=204)
+async def delete_dep(dep_id: str, team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(WorkflowDependency).where(WorkflowDependency.id == dep_id, WorkflowDependency.team_id == team_id))
+    dep = r.scalar_one_or_none()
+    if not dep:
+        raise HTTPException(404, "Bağımlılık bulunamadı")
+    await db.delete(dep)
+    await db.commit()
+
+
+# ── Bottlenecks ───────────────────────────────────────────────────
+
+@router.get("/bottlenecks")
+async def list_bottlenecks(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(Bottleneck).where(Bottleneck.team_id == team_id))
+    return [_bn_out(b) for b in r.scalars().all()]
+
+
+@router.post("/bottlenecks", status_code=201)
+async def create_bottleneck(team_id: str, body: BottleneckCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    bn = Bottleneck(team_id=team_id, **body.model_dump())
+    db.add(bn)
+    await db.commit()
+    await db.refresh(bn)
+    return _bn_out(bn)
+
+
+@router.delete("/bottlenecks/{bn_id}", status_code=204)
+async def delete_bottleneck(bn_id: str, team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(Bottleneck).where(Bottleneck.id == bn_id, Bottleneck.team_id == team_id))
+    bn = r.scalar_one_or_none()
+    if not bn:
+        raise HTTPException(404, "Darboğaz bulunamadı")
+    await db.delete(bn)
+    await db.commit()
