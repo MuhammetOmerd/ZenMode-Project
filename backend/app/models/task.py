@@ -1,7 +1,7 @@
 """
 Task Model - For task assignment module
 """
-from sqlalchemy import String, ForeignKey, Enum as SQLEnum, JSON, Integer, Float, Text, DateTime
+from sqlalchemy import String, ForeignKey, Enum as SQLEnum, JSON, Integer, Float, Text, DateTime, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 import enum
@@ -49,3 +49,17 @@ class Task(Base, UUIDMixin, TimestampMixin):
     
     due_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # Kanban board fields
+    column_id: Mapped[str] = mapped_column(
+        ForeignKey("columns.id", use_alter=True, name="fk_tasks_column_id"),
+        nullable=True
+    )
+    points: Mapped[int] = mapped_column(Integer, default=0)
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    progress: Mapped[int] = mapped_column(Integer, nullable=True)
+    assignee_avatar: Mapped[str] = mapped_column(String(500), nullable=True)
+
+    __table_args__ = (
+        Index("ix_tasks_team_id", "team_id"),
+    )
