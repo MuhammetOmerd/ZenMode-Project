@@ -1,103 +1,151 @@
 # ZenMode-Project — Claude Code Handoff Belgesi
 
-Bu belgeyi Claude Code'a yapıştır, devam etmek için yeterli context sağlar.
+Bu belgeyi yeni bir Claude Code oturumuna yapıştır. Projeyi sıfırdan anlatmak zorunda kalmadan devam edebilirsin.
 
 ---
 
-## Proje Hakkında
+## Proje Nedir
 
-**ZenMode / ZenTeam** — Türkçe, oyunlaştırılmış bir takım yönetim uygulaması.
+**ZenTeam** — Türkçe, oyunlaştırılmış bir takım yönetim uygulaması.
 
-- **Frontend:** Next.js 14 (App Router), TypeScript, Tailwind — `frontend/` klasöründe
-- **Backend:** FastAPI + SQLAlchemy (async) + PostgreSQL + Docker Compose — `backend/` klasöründe
-- **Çalıştırma:** `.claude/launch.json` dosyasında frontend (port 3000) ve backend (port 8000) konfigürasyonu var
+### Stack
+
+| Katman | Teknoloji |
+|--------|-----------|
+| Frontend | **Next.js 15.5.12**, React 18, TypeScript 5, Tailwind CSS |
+| UI Bileşenleri | lucide-react, @tanstack/react-query 5, react-hook-form 7 |
+| Backend | **FastAPI 0.109**, Python 3.11, SQLAlchemy 2.0 (async/asyncpg) |
+| Veritabanı | **PostgreSQL 15** (Docker), Alembic 1.13 migrations |
+| Önbellek | Redis 7 (Docker), Celery (async görevler) |
+| Çalıştırma | Docker Compose — proje kökünde `docker-compose.yml` |
+
+### Klasör Yapısı
+
+```
+ZenMode-Project/
+├── frontend/          # Next.js 15 uygulaması
+│   └── src/app/(dashboard)/   # Tüm dashboard sayfaları
+│       ├── tasks/        ← Kanban görev yönetimi
+│       ├── workflow/     ← İş akışı & bağımlılık haritası
+│       ├── dashboard/    ← Ana dashboard
+│       ├── team/         ← Takım yönetimi
+│       ├── inbox/        ← Bildirimler
+│       ├── risks/        ← Risk yönetimi
+│       ├── daily-report/ ← Günlük raporlar
+│       ├── rewards/      ← Ödül sistemi (düşük öncelik)
+│       ├── skill-tree/   ← Yetenek ağacı (düşük öncelik)
+│       ├── time-tracking/← Zaman takibi (düşük öncelik)
+│       ├── sprints/      ← Sprint (düşük öncelik)
+│       └── mood/         ← Ruh hali (düşük öncelik)
+├── backend/
+│   └── app/
+│       ├── api/v1/       # Tüm API endpoint'leri
+│       ├── models/       # SQLAlchemy modelleri
+│       ├── core/         # database.py, config, security
+│       ├── data/         # teamai_data.json (LEGACY — silinecek)
+│       └── data_store.py # JSON store helper (LEGACY — silinecek)
+├── docs/
+│   └── superpowers/specs/2026-03-19-json-to-postgres-migration-design.md
+└── docker-compose.yml
+```
+
+### Sunucuları Başlatmak
+
+`.claude/launch.json` konfigürasyonu var:
+- Frontend: `next dev` → port **3000**
+- Backend: `docker-compose up --build` → port **8000**
+
+Frontend API istekleri Next.js rewrite ile `/api/*` → `backend:8000/api/*` şeklinde proxy'leniyor.
 
 ---
 
 ## Şu An Ne Yapılıyordu
 
-**Görev:** Backend'i JSON dosyasından gerçek PostgreSQL veritabanına geçirmek + workspace (takım) bazlı veri ayrımı sağlamak.
+### Problem
 
-**Sorun:** `backend/app/data/teamai_data.json` adlı tek bir JSON dosyası tüm veriler için "veritabanı" olarak kullanılıyor. Hiçbir `team_id` filtresi yok, yani tüm takımlar aynı görevleri, aynı workflow verilerini görüyor.
+`backend/app/data/teamai_data.json` tek bir JSON dosyası tüm veriler için "veritabanı" olarak kullanılıyor. `team_id` filtresi yok — yani tüm takımlar aynı görevleri, aynı workflow verilerini görüyor.
 
-**Hedef:** Her varlık PostgreSQL'de `team_id` ile scope'lanmış olsun. Frontend'de sıfır değişiklik.
+### Hedef
+
+Her varlık PostgreSQL'de `team_id` ile scope'lanmış olsun. Farklı takımlar birbirinin verilerini görmesin. **Frontend'de sıfır değişiklik** — URL'ler ve istek formatları aynı kalıyor.
+
+### Mevcut Altyapı Durumu (PostgreSQL ZATEN BAĞLI)
+
+Şu endpoint'ler zaten SQLAlchemy + PostgreSQL kullanıyor:
+- `auth.py` — kayıt, giriş, JWT
+- `teams.py` — takım yönetimi
+- `daily_logs.py`, `daily_reports.py` — günlük loglar
+- `profiles.py` — kullanıcı profilleri
+- `rewards.py` — ödüller
+- `risks.py` — risk (SQLAlchemy versiyonu)
+
+Şu endpoint'ler hâlâ JSON store kullanıyor (bunlar taşınacak):
+- `tasks.py`, `columns.py`, `workflow.py`, `dashboard.py`
+- `risk.py` (**SİLİNECEK** — `risks.py` canonical)
+- `ai.py`, `notifications.py`, `activity.py`
+
+Düşük öncelik, şimdilik JSON'da kalacak:
+- `time_tracking.py`, `mood.py`, `sprints.py`, `skill_tree.py`, `rewards.py`, `export.py`
 
 ---
 
-## Mevcut Altyapı Durumu
+## Migration Planı
 
-PostgreSQL zaten Docker'da çalışıyor ve bağlı:
-- `backend/app/core/database.py` — async SQLAlchemy engine (asyncpg)
-- `backend/alembic/` — migration sistemi kurulu, 5 migration mevcut
-- Zaten SQLAlchemy kullanan endpoint'ler: `auth.py`, `teams.py`, `daily_logs.py`, `daily_reports.py`, `profiles.py`, `rewards.py`, `risks.py`
-- Hâlâ JSON kullanan endpoint'ler: `tasks.py`, `columns.py`, `workflow.py`, `dashboard.py`, `risk.py`, `ai.py`, `notifications.py`, `activity.py` + Group 3
+Detaylı spec: `docs/superpowers/specs/2026-03-19-json-to-postgres-migration-design.md`
 
----
+### Grup 1 — Core + Dashboard + Workflow + Risk (ÖNCE)
 
-## Migration Planı (3 Grup)
+Eklenecek SQLAlchemy modeller (`backend/app/models/` altında yeni dosyalar):
 
-### Grup 1 — Core + Dashboard + Workflow + Risk (ÖNCE BUNLAR)
-
-**Eklenecek SQLAlchemy modeller:**
-
-| Model | Alanlar |
-|-------|---------|
-| `Column` | `team_id`, `title`, `position` |
-| `Task` (mevcut genişletilir) | `team_id`, `column_id`, `points`, `tags` (JSON), `progress`, `assignee_avatar`, `priority` ekle |
+| Model | Kritik Alanlar |
+|-------|---------------|
+| `Column` | `team_id` FK, `title`, `position` |
+| `Task` (mevcut genişlet) | `team_id`, `column_id` FK→columns, `points`, `tags` (JSON), `progress`, `assignee_avatar`, `priority` |
 | `WorkflowNode` | `team_id`, `name`, `department_name`, `progress`, `status`, `x`, `y` |
-| `WorkflowDependency` | `team_id`, `source_id`, `target_id` |
+| `WorkflowDependency` | `team_id`, `source_id` FK→workflow_nodes, `target_id` FK→workflow_nodes |
 | `Bottleneck` | `team_id`, `name`, `severity`, `delay_days`, `assigned_to` |
-| `DashboardStat` | `team_id`, `key`, `value` (JSON) — UniqueConstraint(`team_id`, `key`) |
-| `RiskScenario` | `team_id`, `scenario_type`, `data` (JSON) — UniqueConstraint(`team_id`, `scenario_type`) |
+| `DashboardStat` | `team_id`, `key`, `value` JSON — `UniqueConstraint(team_id, key)` |
+| `RiskScenario` | `team_id`, `scenario_type`, `data` JSON — `UniqueConstraint(team_id, scenario_type)` |
 | `AiSuggestion` | `team_id`, `title`, `description`, `impact`, `recommendation` |
 | `ProjectVelocity` | `team_id`, `period`, `value` |
 
-**Migration sırası önemli:** `columns` tablosu `tasks`'dan önce oluşturulmalı (FK bağımlılığı).
+**Kritik kurallar:**
+1. `alembic/env.py`'a her yeni model import ekle — yoksa Alembic tabloları görmez
+2. Migration sırası: önce `columns` tablosu, sonra `tasks` (FK bağımlılığı)
+3. Tüm modellere `Index('ix_<tablo>_team_id', 'team_id')` ekle
+4. `team_id` query param olarak geçirilecek (JWT'den implicit çözümleme yok)
+5. `risk.py` silinecek, `risks.py` canonical kalacak
 
-**Tüm modellere** `Index('ix_<tablo>_team_id', 'team_id')` ekle.
+**Takım seed:** `teams.py` POST'ta yeni takım oluşturulunca 4 varsayılan kolon ekle:
+Yapılacaklar (0), Devam Ediyor (1), İncelemede (2), Tamamlandı (3)
 
-**`risk.py` SİLİNECEK** — `risks.py` canonical dosya.
+### Grup 2 — Bildirimler & Aktivite (SONRA)
 
-**Takım oluşturulunca:** `teams.py` POST endpoint'inde yeni takım için 4 varsayılan kolon otomatik seed edilecek:
-- Yapılacaklar (pos:0), Devam Ediyor (pos:1), İncelemede (pos:2), Tamamlandı (pos:3)
-
-### Grup 2 — Bildirimler & Aktivite (SONRA BUNLAR)
-
-| Model | Alanlar |
-|-------|---------|
-| `Notification` | `team_id`, `user_id`, `message`, `type`, `is_read` (bool) |
-| `ActivityLog` | `team_id`, `user_id`, `action`, `entity_type`, `entity_id`, `metadata` (JSON) |
+| Model | Kritik Alanlar |
+|-------|---------------|
+| `Notification` | `team_id`, `user_id` FK, `message`, `type`, `is_read` bool |
+| `ActivityLog` | `team_id`, `user_id` FK, `action`, `entity_type`, `entity_id`, `metadata` JSON |
 
 ### Grup 3 — Ertelenmiş (DOKUNMA)
 
 `TimeEntry`, `Sprint`, `MoodEntry`, `Reward`, `SkillTree`, `Export` — şimdilik JSON'da kalsın.
-**`data_store.py` Grup 3 tamamlanana kadar SİLİNMEYECEK.**
+`data_store.py` **Grup 3 tamamlanana kadar silinmeyecek.**
 
 ---
 
-## Kritik Kurallar
+## Başlamadan Önce Kontrol
 
-1. **`alembic/env.py`'a her yeni model import ekle** — eklenmezse Alembic tabloları görmez, sessizce başarısız olur
-2. **`team_id` query param olarak geçirilecek** — JWT'den implicit çözümleme yok, `risks.py`'daki pattern kullanılacak
-3. **Boş state = `[]` dön** — crash yok, frontend boş array'i handle ediyor
-4. **Frontend'de değişiklik yok** — URL'ler aynı kalıyor
-
----
-
-## Detaylı Spec
-
-Tam teknik spec burada:
-`docs/superpowers/specs/2026-03-19-json-to-postgres-migration-design.md`
-
----
-
-## Başlamak İçin
-
-Şu komutu çalıştır ve hazır olduğunu doğrula:
-
+Backend çalışıyor mu:
 ```bash
-curl http://localhost:8000/api/teams -H "Authorization: Bearer GECERSIZ_TOKEN"
-# Beklenen: {"detail":"Could not validate credentials"} → backend çalışıyor
+curl http://localhost:8000/api/teams -H "Authorization: Bearer GECERSIZ"
+# Beklenen: {"detail":"Could not validate credentials"} → backend ayakta
 ```
 
-Sonra `superpowers:writing-plans` skill'ini invoke et ve yukarıdaki planı implementation planına dönüştür.
+---
+
+## Dikkat Edilecekler
+
+- Boş state'te crash yok — tüm list endpoint'ler veri yoksa `[]` dönsün
+- Frontend'de URL değişikliği yok
+- `data_store.py` Grup 3 bitmeden silinmeyecek
+- `tags` alanı `ARRAY` değil `JSON` tipinde saklanacak
