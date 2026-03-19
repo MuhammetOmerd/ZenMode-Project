@@ -3,23 +3,29 @@
   "configurations": [
     {
       "name": "frontend",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["node_modules/next/dist/bin/next", "dev"],
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
       "port": 3000,
       "cwd": "frontend"
     },
     {
+      "name": "teamai-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["index.js"],
+      "port": 3001,
+      "cwd": "frontend/teamai-server"
+    },
+    {
       "name": "backend",
       "runtimeExecutable": "docker-compose",
-      "runtimeArgs": ["up", "--build"],
+      "runtimeArgs": ["up"],
       "port": 8000
     },
     {
-      "name": "teamai-backend",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["tsx", "server/index.ts"],
-      "port": 3001,
-      "cwd": "/Users/doruk/Desktop/oburmodul-master"
+      "name": "frontend-docker",
+      "runtimeExecutable": "docker-compose",
+      "runtimeArgs": ["up", "frontend"],
+      "port": 3002
     }
   ]
 }
