@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bell, CheckCheck, Info, AlertTriangle, CheckCircle2, XCircle, Zap, Loader2 } from 'lucide-react'
 import { notificationsApi } from '@/lib/api'
+import { useWorkspaceStore } from '@/stores/workspace-store'
 
 type NotifType = 'info' | 'warning' | 'error' | 'success' | 'alert'
 
@@ -35,6 +36,8 @@ function timeAgo(dateStr: string) {
 
 export default function NotificationBell() {
     const router = useRouter()
+    const { activeWorkspace } = useWorkspaceStore()
+    const teamId = activeWorkspace?.id || ''
     const [open, setOpen] = useState(false)
     const [visible, setVisible] = useState(false)   // controls CSS transition
     const [notifications, setNotifications] = useState<Notification[]>([])
@@ -46,28 +49,30 @@ export default function NotificationBell() {
 
     // Poll unread count
     useEffect(() => {
+        if (!teamId) return
         const fetch = async () => {
             try {
-                const data = await notificationsApi.unreadCount()
+                const data = await notificationsApi.unreadCount(teamId)
                 setUnreadCount(data?.count ?? 0)
             } catch {}
         }
         fetch()
         const iv = setInterval(fetch, 30000)
         return () => clearInterval(iv)
-    }, [])
+    }, [teamId])
 
     const loadNotifications = useCallback(async () => {
+        if (!teamId) return
         setLoading(true)
         try {
-            const data = await notificationsApi.list(true)
+            const data = await notificationsApi.list(teamId)
             setNotifications((data || []).slice(0, 6))
             const count = (data || []).filter((n: Notification) => n.is_read === 0).length
             setUnreadCount(count)
         } finally {
             setLoading(false)
         }
-    }, [])
+    }, [teamId])
 
     const handleEnter = () => {
         if (leaveTimer.current) clearTimeout(leaveTimer.current)
@@ -90,7 +95,7 @@ export default function NotificationBell() {
         e.stopPropagation()
         setMarkingAll(true)
         try {
-            await notificationsApi.markAllRead()
+            await notificationsApi.markAllRead(teamId)
             setNotifications(prev => prev.map(n => ({ ...n, is_read: 1 })))
             setUnreadCount(0)
         } finally {

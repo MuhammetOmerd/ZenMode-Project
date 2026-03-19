@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trash2, Save, ArrowRight, Zap, Clock, AlertTriangle, Tag, MessageSquare, Paperclip, BrainCircuit, Loader2, CheckCircle2 } from 'lucide-react';
 import { tasksApi, type Task, type Column } from '@/lib/tasks-api';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 
 interface TaskDetailModalProps {
     task: Task | null;
@@ -21,6 +22,7 @@ const PRIORITY_OPTIONS = [
 const TAG_PRESETS = ['Frontend', 'Backend', 'Tasarım', 'Güvenlik', 'Veritabanı', 'DevOps', 'Test', 'Performans', 'Finans', 'Altyapı'];
 
 export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, columns }: TaskDetailModalProps) {
+    const { activeWorkspace } = useWorkspaceStore();
     const [isEditing, setIsEditing] = useState(false);
     const [title, setTitle] = useState('');
     const [columnId, setColumnId] = useState('');
@@ -57,8 +59,9 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
 
     const handleSave = async () => {
         setSaving(true);
+        const teamId = activeWorkspace?.id || '';
         try {
-            await tasksApi.update(task.id, { title, column_id: columnId, priority, points, progress, tags: selectedTags });
+            await tasksApi.update(task.id, { title, column_id: columnId, priority, points, progress, tags: selectedTags }, teamId);
             setSuccessMsg('Görev güncellendi!');
             setIsEditing(false);
             // Execute parent callback and reset success after brief notification
@@ -74,8 +77,9 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
     };
 
     const handleMove = async (newColumnId: string) => {
+        const teamId = activeWorkspace?.id || '';
         try {
-            await tasksApi.move(task.id, newColumnId);
+            await tasksApi.move(task.id, newColumnId, teamId);
             setColumnId(newColumnId);
             setSuccessMsg('Görev taşındı!');
             // Execute parent callback and reset success after brief notification
@@ -91,8 +95,9 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
     const handleDelete = async () => {
         if (!confirmDelete) { setConfirmDelete(true); return; }
         setDeleting(true);
+        const teamId = activeWorkspace?.id || '';
         try {
-            await tasksApi.delete(task.id);
+            await tasksApi.delete(task.id, teamId);
             onUpdated();
             onClose();
         } catch (err: any) {

@@ -15,10 +15,11 @@ export default function TasksPage() {
     const router = useRouter();
     const { activeWorkspace } = useWorkspaceStore();
     const wsPrefix = activeWorkspace ? `/w/${activeWorkspace.id}` : '';
+    const teamId = activeWorkspace?.id || '';
     const { data, loading, error, refetch } = useMultiApi({
-        columns: tasksApi.getColumns,
-        tasks: tasksApi.getAll,
-        summary: dashboardApi.getSummary,
+        columns: () => tasksApi.getColumns(teamId),
+        tasks: () => tasksApi.getAll(teamId),
+        summary: () => dashboardApi.getSummary(teamId),
     });
 
     const columns: Column[] = data.columns || [];
@@ -88,7 +89,7 @@ export default function TasksPage() {
         setPendingMoves(prev => ({ ...prev, [taskId]: colId }));
 
         try {
-            await tasksApi.move(taskId, colId);
+            await tasksApi.move(taskId, colId, teamId);
             // Clear pending move and sync with server
             setPendingMoves(prev => { const m = { ...prev }; delete m[taskId]; return m; });
             refetch();

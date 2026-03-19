@@ -1,6 +1,7 @@
 /**
  * tasks-api.ts — Merkezi api.ts üzerinden çalışır.
  * Auth token otomatik eklenir (axios interceptor sayesinde).
+ * Tüm metodlar artık team_id (teamId) parametresi alır.
  */
 import { tasksApi as _tasksApi, columnsApi, dashboardApi as _dashboardApi } from './api'
 
@@ -10,7 +11,9 @@ export interface Column {
     id: string
     title: string
     position: number
-    count: number
+    team_id: string
+    created_at: string
+    updated_at: string
 }
 
 export interface Task {
@@ -20,56 +23,45 @@ export interface Task {
     points: number
     tags: string[]
     assignee_avatar: string | null
-    comments_count: number
-    attachments_count: number
-    ai_suggestion: string | null
-    ai_warning: string | null
     progress: number | null
     priority: string
+    team_id: string
     created_at: string
     updated_at: string
 }
 
 export interface DashboardSummary {
-    health: { score: string; trend: string }
-    bottlenecks: { count: number }
-    risk: { confidence: string }
-    global: { healthScore: string; healthTrend: string }
-    tasks: {
-        total: number
-        done: number
-        inProgress: number
-        highPriority: number
+    global: {
+        totalTasks: number
+        doneTasks: number
         completionRate: number
-        recentlyCompleted: { id: string; title: string; updated_at: string }[]
+        healthScore: number | string
+        healthTrend: string
     }
-    totalDelayDays: string
-    userXp: string
-    unreadNotifications: number
+    columns: { id: string; title: string; count: number }[]
 }
 
-// ── API (geriye dönük uyumlu + yeni metodlar) ────────────────────────
+// ── API (team-scoped) ────────────────────────────────────────────────
 
 export const tasksApi = {
-    // Eski isimler (mevcut bileşenler için)
-    getAll: () => _tasksApi.list(),
-    getColumns: () => columnsApi.list(),
-
-    // Yeni / tam isimler
-    list: (params?: Parameters<typeof _tasksApi.list>[0]) => _tasksApi.list(params),
-    getById: (id: string) => _tasksApi.getById(id),
-    create: (data: Parameters<typeof _tasksApi.create>[0]) => _tasksApi.create(data),
-    update: (id: string, data: Parameters<typeof _tasksApi.update>[1]) => _tasksApi.update(id, data),
-    move: (id: string, column_id: string) => _tasksApi.move(id, column_id),
-    delete: (id: string) => _tasksApi.delete(id),
-    stats: () => _tasksApi.stats(),
-    batch: (data: Parameters<typeof _tasksApi.batch>[0]) => _tasksApi.batch(data),
+    // Fetchers that accept teamId
+    getColumns: (teamId: string) => columnsApi.list(teamId),
+    getAll: (teamId: string, params?: Parameters<typeof _tasksApi.list>[1]) =>
+        _tasksApi.list(teamId, params),
+    getById: (id: string, teamId: string) => _tasksApi.getById(id, teamId),
+    create: (data: Parameters<typeof _tasksApi.create>[0], teamId: string) =>
+        _tasksApi.create(data, teamId),
+    update: (id: string, data: Parameters<typeof _tasksApi.update>[1], teamId: string) =>
+        _tasksApi.update(id, data, teamId),
+    move: (id: string, column_id: string, teamId: string) =>
+        _tasksApi.move(id, column_id, teamId),
+    delete: (id: string, teamId: string) => _tasksApi.delete(id, teamId),
+    stats: (teamId: string) => _tasksApi.stats(teamId),
+    batch: (data: Parameters<typeof _tasksApi.batch>[0], teamId: string) =>
+        _tasksApi.batch(data, teamId),
 }
 
 export const dashboardApi = {
-    // Eski isim (mevcut bileşenler için)
-    getSummary: () => _dashboardApi.summary(),
-
-    // Yeni isim
-    summary: () => _dashboardApi.summary(),
+    summary: (teamId: string) => _dashboardApi.summary(teamId),
+    getSummary: (teamId: string) => _dashboardApi.summary(teamId),
 }

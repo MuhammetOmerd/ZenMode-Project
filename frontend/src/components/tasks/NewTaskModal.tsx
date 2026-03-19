@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { X, Zap, Tag, AlertTriangle, Layers } from 'lucide-react';
 import { tasksApi, type Task, type Column } from '@/lib/tasks-api';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 
 interface NewTaskModalProps {
     isOpen: boolean;
@@ -21,8 +22,9 @@ const PRIORITY_OPTIONS = [
 const TAG_PRESETS = ['Frontend', 'Backend', 'Tasarım', 'Güvenlik', 'Veritabanı', 'DevOps', 'Test', 'Performans', 'Finans', 'Altyapı'];
 
 export default function NewTaskModal({ isOpen, onClose, onTaskCreated, columns, defaultColumnId }: NewTaskModalProps) {
+    const { activeWorkspace } = useWorkspaceStore();
     const [title, setTitle] = useState('');
-    const [columnId, setColumnId] = useState(defaultColumnId || 'todo');
+    const [columnId, setColumnId] = useState(defaultColumnId || (columns[0]?.id || ''));
     const [priority, setPriority] = useState('medium');
     const [points, setPoints] = useState(0);
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -54,16 +56,17 @@ export default function NewTaskModal({ isOpen, onClose, onTaskCreated, columns, 
         setError('');
         setSubmitting(true);
         try {
+            const teamId = activeWorkspace?.id || '';
             const newTask = await tasksApi.create({
                 title: title.trim(),
                 column_id: columnId,
                 priority,
                 points,
                 tags: selectedTags,
-            });
+            }, teamId);
             onTaskCreated(newTask);
             setTitle('');
-            setColumnId(defaultColumnId || 'todo');
+            setColumnId(defaultColumnId || (columns[0]?.id || ''));
             setPriority('medium');
             setPoints(0);
             setSelectedTags([]);
