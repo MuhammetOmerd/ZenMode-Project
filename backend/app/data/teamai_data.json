@@ -725,5 +725,17 @@
     }
   ],
   "sprints": [],
-  "mood_entries": []
+  "mood_entries": [
+    {
+      "id": 1,
+      "user_id": "9af913cd-f84c-4311-af90-d100b41fb11c",
+      "score": 5,
+      "note": "31313131",
+      "energy_level": 5,
+      "stress_level": 1,
+      "date": "2026-03-18",
+      "created_at": "2026-03-18T21:09:14.000600+00:00",
+      "updated_at": "2026-03-18T21:09:29.804428+00:00"
+    }
+  ]
 }
