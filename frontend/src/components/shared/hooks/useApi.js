@@ -54,9 +54,11 @@ export function useApi(fetcher) {
 }
 
 /**
- * Hook for fetching data from multiple API endpoints in parallel
+ * Hook for fetching data from multiple API endpoints in parallel.
+ * Pass an optional `deps` array (like useEffect deps) to re-fetch when
+ * values change — e.g. when `teamId` becomes available after mount.
  */
-export function useMultiApi(fetchers) {
+export function useMultiApi(fetchers, deps = []) {
     const keys = Object.keys(fetchers);
     const initialData = {};
     keys.forEach(k => { initialData[k] = null; });
@@ -64,6 +66,12 @@ export function useMultiApi(fetchers) {
     const [data, setData] = useState(initialData);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+
+    // Keep a stable ref to the latest fetchers so the effect can call them
+    // without needing to list every fetcher fn as a dep (which would cause
+    // infinite re-render loops when callers create new arrow functions each render).
+    const fetchersRef = { current: fetchers };
+    fetchersRef.current = fetchers;
 
     useEffect(() => {
         let cancelled = false;
@@ -73,13 +81,14 @@ export function useMultiApi(fetchers) {
                 setLoading(true);
                 setError(null);
 
+                const currentKeys = Object.keys(fetchersRef.current);
                 const results = await Promise.all(
-                    keys.map(k => fetchers[k]())
+                    currentKeys.map(k => fetchersRef.current[k]())
                 );
 
                 if (!cancelled) {
                     const newData = {};
-                    keys.forEach((k, i) => {
+                    currentKeys.forEach((k, i) => {
                         newData[k] = results[i];
                     });
                     setData(newData);
@@ -100,17 +109,19 @@ export function useMultiApi(fetchers) {
         return () => {
             cancelled = true;
         };
-    }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, deps);
 
     const refetch = async () => {
         try {
             setLoading(true);
             setError(null);
+            const currentKeys = Object.keys(fetchersRef.current);
             const results = await Promise.all(
-                keys.map(k => fetchers[k]())
+                currentKeys.map(k => fetchersRef.current[k]())
             );
             const newData = {};
-            keys.forEach((k, i) => {
+            currentKeys.forEach((k, i) => {
                 newData[k] = results[i];
             });
             setData(newData);

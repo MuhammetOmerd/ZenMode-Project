@@ -7,9 +7,13 @@ import { useMultiApi } from '@/components/shared/hooks/useApi';
 import { workflowApi, dashboardApi, tasksApi } from '@/components/shared/lib/api';
 import { useCanvas } from '@/components/shared/hooks/useCanvas';
 import { useToast } from '@/components/shared/Toast';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 
 export default function WorkflowPage() {
   const { showToast } = useToast();
+  const { activeWorkspace } = useWorkspaceStore();
+  const teamId = activeWorkspace?.id || '';
+
   const [selectedNode, setSelectedNode] = useState(null);
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const [headerVisible, setHeaderVisible] = useState(true);
@@ -36,17 +40,32 @@ export default function WorkflowPage() {
   const [statsCollapsed, setStatsCollapsed] = useState(false);
   const transformRef = useRef(null);
 
-  const { data, loading, error } = useMultiApi({
-    nodes: workflowApi.getNodes,
-    dependencies: workflowApi.getDependencies,
-    bottlenecks: workflowApi.getBottlenecks,
-    stats: workflowApi.getStats,
-    velocity: workflowApi.getVelocity,
-    aiInsights: workflowApi.getAiInsights,
-    aiSuggestions: workflowApi.getAiSuggestions,
-    summary: dashboardApi.getSummary,
-    tasks: tasksApi.getAll,
-  });
+  const { data, loading, error } = useMultiApi(
+    teamId
+      ? {
+          nodes:         () => workflowApi.getNodes(teamId),
+          dependencies:  () => workflowApi.getDependencies(teamId),
+          bottlenecks:   () => workflowApi.getBottlenecks(teamId),
+          stats:         () => workflowApi.getStats(teamId),
+          velocity:      () => workflowApi.getVelocity(teamId),
+          aiInsights:    () => workflowApi.getAiInsights(teamId),
+          aiSuggestions: () => workflowApi.getAiSuggestions(teamId),
+          summary:       () => dashboardApi.getSummary(teamId),
+          tasks:         () => tasksApi.getAll(teamId),
+        }
+      : {
+          nodes: () => Promise.resolve([]),
+          dependencies: () => Promise.resolve([]),
+          bottlenecks: () => Promise.resolve([]),
+          stats: () => Promise.resolve([]),
+          velocity: () => Promise.resolve([]),
+          aiInsights: () => Promise.resolve([]),
+          aiSuggestions: () => Promise.resolve([]),
+          summary: () => Promise.resolve(null),
+          tasks: () => Promise.resolve([]),
+        },
+    [teamId],
+  );
 
   const nodes = data.nodes || [];
   const dependencies = data.dependencies || [];
@@ -124,7 +143,7 @@ export default function WorkflowPage() {
   const handleCanvasPointerUp = () => {
     if (dragNodeId) {
       const node = localNodes.find(n => n.id === dragNodeId);
-      if (node) workflowApi.updateNode(dragNodeId, { position_x: Math.round(node.position_x), position_y: Math.round(node.position_y) }).catch(console.error);
+      if (node) workflowApi.updateNode(dragNodeId, { x: Math.round(node.position_x ?? node.x ?? 0), y: Math.round(node.position_y ?? node.y ?? 0) }, teamId).catch(console.error);
       setDragNodeId(null);
     }
   };
@@ -138,7 +157,7 @@ export default function WorkflowPage() {
       const to = localNodes.find(n => n.id === nodeId);
       if (from && to) {
         const pathData = computePath(from, to);
-        const dep = await workflowApi.createDependency({ from_node_id: arrowSource, to_node_id: nodeId, stroke_color: '#3b82f6', path_data: pathData });
+        const dep = await workflowApi.createDependency({ source_id: arrowSource, target_id: nodeId }, teamId);
         setLocalDeps(prev => [...prev, dep]);
         showToast('Bağımlılık başarıyla eklendi.', 'success');
       }
@@ -158,7 +177,7 @@ export default function WorkflowPage() {
   const saveEditing = async () => {
     if (!editingNodeId) return;
     try {
-      const updated = await workflowApi.updateNode(editingNodeId, editForm);
+      const updated = await workflowApi.updateNode(editingNodeId, editForm, teamId);
       setLocalNodes(prev => prev.map(n => n.id === editingNodeId ? { ...n, ...updated } : n));
       showToast('Değişiklikler kaydedildi.', 'success');
     } catch (err) {
@@ -172,7 +191,7 @@ export default function WorkflowPage() {
   const createNode = async () => {
     const id = 'node-' + Date.now();
     try {
-      const node = await workflowApi.createNode({ id, name: newNodeForm.name || 'Yeni Node', phase: newNodeForm.phase, phase_label: `Faz ${newNodeForm.phase}`, team: newNodeForm.team || 'Atanmamış', position_x: Math.round(newNodePos.x), position_y: Math.round(newNodePos.y), status: 'pending', progress: 0 });
+      const node = await workflowApi.createNode({ name: newNodeForm.name || 'Yeni Node', department_name: newNodeForm.team || 'Atanmamış', x: Math.round(newNodePos.x), y: Math.round(newNodePos.y), status: 'on_track', progress: 0 }, teamId);
       setLocalNodes(prev => [...prev, node]);
       showToast('Kutup (Node) başarıyla oluşturuldu.', 'success');
     } catch (err) {
@@ -186,7 +205,7 @@ export default function WorkflowPage() {
   // Delete node or dependency
   const deleteNode = async (nodeId) => {
     try {
-      await workflowApi.deleteNode(nodeId);
+      await workflowApi.deleteNode(nodeId, teamId);
       setLocalNodes(prev => prev.filter(n => n.id !== nodeId));
       setLocalDeps(prev => prev.filter(d => d.from_node_id !== nodeId && d.to_node_id !== nodeId));
       showToast('Kutup başarıyla silindi.', 'success');
@@ -199,7 +218,7 @@ export default function WorkflowPage() {
 
   const deleteDep = async (depId) => {
     try {
-      await workflowApi.deleteDependency(depId);
+      await workflowApi.deleteDependency(depId, teamId);
       setLocalDeps(prev => prev.filter(d => d.id !== depId));
       showToast('Bağımlılık silindi.', 'info');
     } catch (err) {

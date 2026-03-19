@@ -199,3 +199,65 @@ async def list_velocity(
 ):
     r = await db.execute(select(ProjectVelocity).where(ProjectVelocity.team_id == team_id).order_by(ProjectVelocity.created_at))
     return [{"id": v.id, "period": v.period, "value": v.value} for v in r.scalars().all()]
+
+
+# ── UI-facing stat endpoints (used by risks page dashboard) ───────
+
+@router.get("/stats")
+async def risk_stats(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Derive stat cards from real task data for the risk dashboard."""
+    total = (await db.execute(select(func.count(Task.id)).where(Task.team_id == team_id))).scalar() or 0
+    completed = (await db.execute(select(func.count(Task.id)).where(
+        Task.team_id == team_id, Task.status == TaskStatus.COMPLETED
+    ))).scalar() or 0
+    high_priority = (await db.execute(select(func.count(Task.id)).where(
+        Task.team_id == team_id,
+        Task.priority.in_([TaskPriority.HIGH, TaskPriority.URGENT]),
+        Task.status.notin_([TaskStatus.COMPLETED, TaskStatus.CANCELLED]),
+    ))).scalar() or 0
+    completion_rate = round(completed / total * 100, 1) if total > 0 else 0
+    return [
+        {"key": "completion_rate", "title": "Tamamlanma Oranı", "value": f"{completion_rate}%",  "unit": "", "icon": "CheckCircle2", "icon_color": "text-emerald-500", "trend": "Genel ilerleme",    "trend_up": True,  "has_bar": 1},
+        {"key": "total_tasks",     "title": "Toplam Görev",      "value": total,                 "unit": "", "icon": "Heart",        "icon_color": "text-blue-500",    "trend": "Aktif proje",      "trend_up": True,  "has_bar": 0},
+        {"key": "high_priority",   "title": "Yüksek Öncelik",    "value": high_priority,         "unit": "", "icon": "AlertTriangle","icon_color": "text-amber-500",   "trend": "Kritik görevler",  "trend_up": False, "has_bar": 0},
+        {"key": "completed",       "title": "Tamamlandı",        "value": completed,             "unit": "", "icon": "Zap",          "icon_color": "text-violet-500",  "trend": "Başarıyla kapandı", "trend_up": True,  "has_bar": 0},
+    ]
+
+
+@router.get("/timeline")
+async def risk_timeline(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Return an empty timeline — populated when tasks have due dates."""
+    return []
+
+
+@router.get("/heatmap")
+async def risk_heatmap(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Return an empty heatmap grid."""
+    return []
+
+
+@router.get("/suggestions")
+async def risk_suggestions(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Return AI suggestions stored for this team."""
+    r = await db.execute(select(AiSuggestion).where(AiSuggestion.team_id == team_id))
+    return [
+        {"id": s.id, "title": s.title, "description": s.description,
+         "impact": s.impact, "recommendation": s.recommendation}
+        for s in r.scalars().all()
+    ]

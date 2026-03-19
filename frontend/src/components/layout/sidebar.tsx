@@ -42,16 +42,18 @@ export function Sidebar() {
     const [unreadCount, setUnreadCount] = useState(0)
 
     useEffect(() => {
+        const teamId = activeWorkspace?.id || ''
+        if (!teamId) return
         const fetchCount = async () => {
             try {
-                const data = await notificationsApi.unreadCount()
+                const data = await notificationsApi.unreadCount(teamId)
                 setUnreadCount(data?.count ?? 0)
             } catch { }
         }
         fetchCount()
         const interval = setInterval(fetchCount, 30000)
         return () => clearInterval(interval)
-    }, [])
+    }, [activeWorkspace?.id])
 
     const handleLogout = () => {
         logout()

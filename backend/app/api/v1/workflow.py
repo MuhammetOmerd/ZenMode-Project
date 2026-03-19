@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
@@ -12,6 +12,8 @@ from app.models.user import User
 from app.models.workflow_node import WorkflowNode
 from app.models.workflow_dependency import WorkflowDependency
 from app.models.bottleneck import Bottleneck
+from app.models.project_velocity import ProjectVelocity
+from app.models.ai_suggestion import AiSuggestion
 
 router = APIRouter()
 
@@ -159,3 +161,54 @@ async def delete_bottleneck(bn_id: str, team_id: str, current_user: User = Depen
         raise HTTPException(404, "Darboğaz bulunamadı")
     await db.delete(bn)
     await db.commit()
+
+
+# ── Stats ─────────────────────────────────────────────────────────
+
+@router.get("/stats")
+async def workflow_stats(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Return summary stat cards for the workflow dashboard."""
+    node_count = (await db.execute(select(func.count(WorkflowNode.id)).where(WorkflowNode.team_id == team_id))).scalar() or 0
+    dep_count = (await db.execute(select(func.count(WorkflowDependency.id)).where(WorkflowDependency.team_id == team_id))).scalar() or 0
+    bn_count = (await db.execute(select(func.count(Bottleneck.id)).where(Bottleneck.team_id == team_id))).scalar() or 0
+    at_risk = (await db.execute(
+        select(func.count(WorkflowNode.id)).where(
+            WorkflowNode.team_id == team_id,
+            WorkflowNode.status.in_(["at_risk", "blocked"]),
+        )
+    )).scalar() or 0
+    return [
+        {"key": "nodes",       "label": "Toplam Node",    "value": node_count, "sub_text": "Aktif iş akışı",       "sub_color": "text-blue-500"},
+        {"key": "deps",        "label": "Bağımlılıklar",  "value": dep_count,  "sub_text": "Bağlantı sayısı",      "sub_color": "text-slate-500"},
+        {"key": "bottlenecks", "label": "Darboğazlar",    "value": bn_count,   "sub_text": "İzleniyor",            "sub_color": "text-amber-500"},
+        {"key": "at_risk",     "label": "Risk Altında",   "value": at_risk,    "sub_text": "Dikkat gerektiren",    "sub_color": "text-red-500"},
+    ]
+
+
+# ── Velocity ──────────────────────────────────────────────────────
+
+@router.get("/velocity")
+async def workflow_velocity(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Return project velocity data for the team."""
+    r = await db.execute(
+        select(ProjectVelocity)
+        .where(ProjectVelocity.team_id == team_id)
+        .order_by(ProjectVelocity.created_at)
+    )
+    return [{"id": v.id, "period": v.period, "value": v.value} for v in r.scalars().all()]
+
+
+# ── AI Insights / Suggestions ─────────────────────────────────────
+
+@router.get("/ai-insights")
+@router.get("/ai-suggestions")
+async def workflow_ai_suggestions(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Return AI suggestions for the workflow dashboard."""
+    r = await db.execute(select(AiSuggestion).where(AiSuggestion.team_id == team_id))
+    return [
+        {
+            "id": s.id, "title": s.title, "description": s.description,
+            "impact": s.impact, "recommendation": s.recommendation,
+        }
+        for s in r.scalars().all()
+    ]

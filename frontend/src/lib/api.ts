@@ -179,6 +179,12 @@ export const notificationsApi = {
         const response = await api.post(`/notifications/mark-all-read?team_id=${teamId}`)
         return response.data
     },
+    delete: async (notifId: string, teamId: string) => {
+        await api.delete(`/notifications/${notifId}?team_id=${teamId}`)
+    },
+    deleteRead: async (teamId: string) => {
+        await api.delete(`/notifications/read/all?team_id=${teamId}`)
+    },
 }
 
 // ── Workflow API ────────────────────────────────────────────────────

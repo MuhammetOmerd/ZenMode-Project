@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, update
+from sqlalchemy import select, func, update, delete
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
@@ -106,3 +106,34 @@ async def mark_all_read(
     )
     await db.commit()
     return {"ok": True}
+
+
+@router.delete("/{notif_id}", status_code=204)
+async def delete_notification(
+    notif_id: str,
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a single notification."""
+    await db.execute(
+        delete(Notification).where(
+            Notification.id == notif_id, Notification.team_id == team_id
+        )
+    )
+    await db.commit()
+
+
+@router.delete("/read/all", status_code=204)
+async def delete_read_notifications(
+    team_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete all read notifications for the team."""
+    await db.execute(
+        delete(Notification).where(
+            Notification.team_id == team_id, Notification.is_read == True  # noqa: E712
+        )
+    )
+    await db.commit()

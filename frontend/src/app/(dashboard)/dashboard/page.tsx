@@ -76,14 +76,15 @@ export default function DashboardPage() {
         let activities: any[] = []
         let unreadCount = 0
 
-        try { summary = await dashboardApi.summary() } catch (e: any) { errors.summary = e?.message || 'Özet yüklenemedi' }
-        try { stats = await tasksApi.stats() } catch (e: any) { errors.stats = e?.message || 'Görev istatistikleri yüklenemedi' }
+        const teamId = activeWorkspace?.id || ''
+        try { summary = teamId ? await dashboardApi.summary(teamId) : null } catch (e: any) { errors.summary = e?.message || 'Özet yüklenemedi' }
+        try { stats = teamId ? await tasksApi.stats(teamId) : null } catch (e: any) { errors.stats = e?.message || 'Görev istatistikleri yüklenemedi' }
         try {
-            const raw = await activityApi.list({ limit: 6 })
+            const raw = teamId ? await activityApi.list(teamId, { limit: 6 }) : []
             activities = Array.isArray(raw) ? raw : []
         } catch (e: any) { errors.activities = e?.message || 'Aktiviteler yüklenemedi' }
         try {
-            const unread = await notificationsApi.unreadCount()
+            const unread = teamId ? await notificationsApi.unreadCount(teamId) : { count: 0 }
             unreadCount = unread?.count ?? 0
         } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
         try {

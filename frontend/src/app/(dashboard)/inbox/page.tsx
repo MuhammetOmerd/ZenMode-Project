@@ -5,6 +5,7 @@ import {
     CheckCircle2, XCircle, Zap, Loader2, Inbox,
 } from 'lucide-react'
 import { notificationsApi } from '@/lib/api'
+import { useWorkspaceStore } from '@/stores/workspace-store'
 
 type NotifType = 'info' | 'warning' | 'error' | 'success' | 'alert'
 
@@ -40,27 +41,31 @@ function timeAgo(dateStr: string) {
 }
 
 export default function InboxPage() {
+    const { activeWorkspace } = useWorkspaceStore()
+    const teamId = activeWorkspace?.id || ''
+
     const [notifications, setNotifications] = useState<Notification[]>([])
     const [loading, setLoading] = useState(true)
     const [filter, setFilter] = useState<Filter>('all')
     const [actionLoading, setActionLoading] = useState<string | null>(null)
 
     const load = useCallback(async () => {
+        if (!teamId) return
         setLoading(true)
         try {
-            const data = await notificationsApi.list(true)
+            const data = await notificationsApi.list(teamId)
             setNotifications(data || [])
         } finally {
             setLoading(false)
         }
-    }, [])
+    }, [teamId])
 
     useEffect(() => { load() }, [load])
 
     const markRead = async (id: string | number) => {
         setActionLoading(String(id))
         try {
-            await notificationsApi.markAsRead(String(id))
+            await notificationsApi.markAsRead(String(id), teamId)
             setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: 1 } : n))
         } finally {
             setActionLoading(null)
@@ -70,7 +75,7 @@ export default function InboxPage() {
     const deleteOne = async (id: string | number) => {
         setActionLoading(`del-${id}`)
         try {
-            await notificationsApi.delete(String(id))
+            await notificationsApi.delete(String(id), teamId)
             setNotifications(prev => prev.filter(n => n.id !== id))
         } finally {
             setActionLoading(null)
@@ -80,7 +85,7 @@ export default function InboxPage() {
     const markAllRead = async () => {
         setActionLoading('mark-all')
         try {
-            await notificationsApi.markAllRead()
+            await notificationsApi.markAllRead(teamId)
             setNotifications(prev => prev.map(n => ({ ...n, is_read: 1 })))
         } finally {
             setActionLoading(null)
@@ -90,7 +95,7 @@ export default function InboxPage() {
     const deleteRead = async () => {
         setActionLoading('del-read')
         try {
-            await notificationsApi.deleteRead()
+            await notificationsApi.deleteRead(teamId)
             setNotifications(prev => prev.filter(n => n.is_read !== 1))
         } finally {
             setActionLoading(null)

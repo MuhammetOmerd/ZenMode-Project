@@ -4,6 +4,7 @@ import { Download, Play, CheckCircle2, Zap, AlertTriangle, Heart, ArrowRight, Pl
 import { useMultiApi } from '@/components/shared/hooks/useApi';
 import { riskApi, exportApi } from '@/components/shared/lib/api';
 import { useToast } from '@/components/shared/Toast';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 
 const iconMap = {
   CheckCircle2, Zap, AlertTriangle, Heart,
@@ -156,13 +157,27 @@ function SimulationResultModal({ result, onClose }) {
 // ─── Main Dashboard ─────────────────────────────────────────────
 export default function RisksPage() {
   const { showToast } = useToast();
-  const { data, loading, error, refetch } = useMultiApi({
-    stats: riskApi.getStats,
-    timeline: riskApi.getTimeline,
-    heatmap: riskApi.getHeatmap,
-    scenarios: riskApi.getScenarios,
-    suggestions: riskApi.getSuggestions,
-  });
+  const { activeWorkspace } = useWorkspaceStore();
+  const teamId = activeWorkspace?.id || '';
+
+  const { data, loading, error, refetch } = useMultiApi(
+    teamId
+      ? {
+          stats:       () => riskApi.getStats(teamId),
+          timeline:    () => riskApi.getTimeline(teamId),
+          heatmap:     () => riskApi.getHeatmap(teamId),
+          scenarios:   () => riskApi.getScenarios(teamId),
+          suggestions: () => riskApi.getSuggestions(teamId),
+        }
+      : {
+          stats:       () => Promise.resolve([]),
+          timeline:    () => Promise.resolve([]),
+          heatmap:     () => Promise.resolve([]),
+          scenarios:   () => Promise.resolve([]),
+          suggestions: () => Promise.resolve([]),
+        },
+    [teamId],
+  );
 
   const [simulating, setSimulating] = useState(false);
   const [simResult, setSimResult] = useState(null);
@@ -177,7 +192,7 @@ export default function RisksPage() {
     setSimulating(true);
     showToast('Risk simülasyonu başlatıldı...', 'info');
     try {
-      const result = await riskApi.runSimulation();
+      const result = await riskApi.runSimulation(teamId);
       setSimResult(result);
       showToast('Simülasyon başarıyla tamamlandı.', 'success');
     } catch (err) {
