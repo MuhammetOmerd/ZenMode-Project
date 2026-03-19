@@ -1,4 +1,5 @@
 'use client'
+// v2
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3, ChevronDown, Map, BarChart2, GitFork } from 'lucide-react';
@@ -11,6 +12,7 @@ export default function WorkflowPage() {
   const { showToast } = useToast();
   const [selectedNode, setSelectedNode] = useState(null);
   const [activeTab, setActiveTab] = useState('dependency-map');
+  const [rightCollapsed, setRightCollapsed] = useState(false);
   const [simulationRunning, setSimulationRunning] = useState(false);
   const [simulationResult, setSimulationResult] = useState(null);
   const canvas = useCanvas();
@@ -853,7 +855,7 @@ export default function WorkflowPage() {
         {/* Left Sidebar */}
         <div
           className="flex flex-col shrink-0 relative transition-all duration-300 ease-in-out"
-          style={{ width: sidebarCollapsed ? '32px' : '320px' }}
+          style={{ width: sidebarCollapsed ? '32px' : '260px' }}
         >
           {/* Collapse toggle button */}
           <button
@@ -869,7 +871,7 @@ export default function WorkflowPage() {
           {/* Sidebar content — hidden when collapsed */}
           <div
             className="flex flex-col gap-6 overflow-y-auto pr-2 custom-scrollbar transition-all duration-300 ease-in-out"
-            style={{ opacity: sidebarCollapsed ? 0 : 1, pointerEvents: sidebarCollapsed ? 'none' : 'auto', width: '320px' }}
+            style={{ opacity: sidebarCollapsed ? 0 : 1, pointerEvents: sidebarCollapsed ? 'none' : 'auto', width: '260px' }}
           >
           <div>
             <h2 className="text-[11px] font-bold text-slate-9000 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
@@ -944,7 +946,19 @@ export default function WorkflowPage() {
         </div>
 
         {/* Right Area — dikey genişleyen paneller */}
-        <div className="flex-1 flex flex-col gap-2 min-h-0">
+        <div className="flex-1 flex flex-col gap-2 min-h-0 relative">
+
+          {/* ^ / ∨ — sağ paneli dikey kapat/aç butonu (sol sidebar'daki < butonunun dikey versiyonu) */}
+          <button
+            onClick={() => setRightCollapsed(c => !c)}
+            className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 w-6 h-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-500 transition-all shadow-sm"
+            title={rightCollapsed ? 'Panelleri Aç' : 'Panelleri Kapat'}
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+              <path d={rightCollapsed ? 'M2 7l3-4 3 4' : 'M2 3l3 4 3-4'} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </button>
+
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
@@ -952,10 +966,11 @@ export default function WorkflowPage() {
               <motion.div
                 key={tab.id}
                 layout
+                animate={{ height: rightCollapsed ? 'auto' : undefined }}
                 transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                className={`bg-secondary/50 border border-border rounded-2xl shadow-lg shadow-black/10 flex flex-col overflow-hidden ${isActive ? 'flex-1 min-h-0' : 'shrink-0'}`}
+                className={`bg-secondary/50 border border-border rounded-2xl shadow-lg shadow-black/10 flex flex-col overflow-hidden ${!rightCollapsed && isActive ? 'flex-1 min-h-0' : 'shrink-0'}`}
               >
-                {/* Panel başlığı — her zaman görünür, tıklanabilir */}
+                {/* Panel başlığı */}
                 <motion.button
                   layout="position"
                   onClick={() => setActiveTab(tab.id)}
@@ -980,15 +995,15 @@ export default function WorkflowPage() {
                   </motion.div>
                 </motion.button>
 
-                {/* İçerik — sadece aktif panelde */}
+                {/* İçerik */}
                 <AnimatePresence initial={false}>
-                  {isActive && (
+                  {isActive && !rightCollapsed && (
                     <motion.div
                       key={`content-${tab.id}`}
-                      initial={{ opacity: 0, y: -8 }}
+                      initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.2, ease: 'easeOut' }}
+                      exit={{ opacity: 0, y: -12 }}
+                      transition={{ type: 'spring', damping: 28, stiffness: 320 }}
                       className="flex-1 flex flex-col min-h-0 overflow-hidden"
                     >
                       {tab.id === 'dependency-map' && renderDependencyMap()}
@@ -996,7 +1011,7 @@ export default function WorkflowPage() {
                       {tab.id === 'bottleneck-list' && renderBottleneckList()}
                       {tab.id === 'ai-insights' && renderAiInsights()}
 
-                      {/* Alt istatistikler — sadece harita ve gantt için */}
+                      {/* Alt istatistikler */}
                       {(tab.id === 'dependency-map' || tab.id === 'gantt') && (
                         <div className="border-t border-border bg-secondary/50 shrink-0">
                           <button

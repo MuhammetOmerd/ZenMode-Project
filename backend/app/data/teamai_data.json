@@ -53,7 +53,7 @@
       "assignee_avatar": null,
       "priority": "medium",
       "created_at": "2026-03-15T11:07:33.914901+00:00",
-      "updated_at": "2026-03-15T11:07:36.515498+00:00"
+      "updated_at": "2026-03-19T02:06:59.333647+00:00"
     }
   ],
   "users": [
@@ -137,8 +137,8 @@
       "team": "Mühendislik",
       "progress": 65,
       "status": "in-progress",
-      "position_x": 372.0,
-      "position_y": 139.0,
+      "position_x": 353.0,
+      "position_y": 117.0,
       "note": null
     },
     {
@@ -708,5 +708,22 @@
       "label": "Toplam Biriken Gecikme (İş Günü)"
     }
   ],
-  "activity_log": []
+  "activity_log": [],
+  "skills": [],
+  "time_entries": [
+    {
+      "id": 1,
+      "user_id": "ad6b9aef-e0c1-402f-9618-866a04ed6743",
+      "task_id": "manual-1773871151683",
+      "task_title": "saf",
+      "start_time": null,
+      "end_time": null,
+      "duration_minutes": 30,
+      "is_running": false,
+      "notes": "av",
+      "date": "2026-03-18"
+    }
+  ],
+  "sprints": [],
+  "mood_entries": []
 }
