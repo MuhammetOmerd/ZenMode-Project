@@ -133,23 +133,91 @@ async def simulate_scenario(
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db)
 ):
-    """Simulate a risk scenario."""
-    query = select(func.count(Task.id)).where(
-        Task.team_id == team_id,
-        Task.status.notin_([TaskStatus.COMPLETED, TaskStatus.CANCELLED])
+    """Simulate a risk scenario — returns full shape expected by the frontend modal."""
+    # Task counts
+    total_r = await db.execute(select(func.count(Task.id)).where(Task.team_id == team_id))
+    total_tasks = total_r.scalar() or 0
+
+    active_r = await db.execute(
+        select(func.count(Task.id)).where(
+            Task.team_id == team_id,
+            Task.status.notin_([TaskStatus.COMPLETED, TaskStatus.CANCELLED])
+        )
     )
-    result = await db.execute(query)
-    active_task_count = result.scalar() or 0
-    
-    # Basic simulation logic
+    active_tasks = active_r.scalar() or 0
+
+    done_r = await db.execute(
+        select(func.count(Task.id)).where(
+            Task.team_id == team_id,
+            Task.status == TaskStatus.COMPLETED
+        )
+    )
+    done_tasks = done_r.scalar() or 0
+
+    # Simulation variables
     capacity_drop = scenario.get("capacity_reduction_percentage", 0)
-    delay_factor = (capacity_drop / 100) * active_task_count
-    
+    delay_days = round((capacity_drop / 100) * active_tasks * 1.5, 1)
+    completion_old = round((done_tasks / total_tasks * 100), 1) if total_tasks > 0 else 0
+    completion_new = max(0.0, round(completion_old - (capacity_drop * 0.3), 1))
+    risk_score_old = min(100, round(active_tasks * 5 + (capacity_drop * 0.2)))
+    risk_score_new = min(100, round(risk_score_old + capacity_drop * 0.8))
+
+    # Risk level label from new score
+    if risk_score_new < 20:
+        risk_level = "Çok Düşük"
+    elif risk_score_new < 40:
+        risk_level = "Düşük"
+    elif risk_score_new < 60:
+        risk_level = "Orta"
+    elif risk_score_new < 80:
+        risk_level = "Yüksek"
+    else:
+        risk_level = "Kritik"
+
+    # Scenario confidence shifts (RiskScenario table)
+    scenario_rows_r = await db.execute(
+        select(RiskScenario).where(RiskScenario.team_id == team_id)
+    )
+    scenario_rows = scenario_rows_r.scalars().all()
+
+    scenario_changes = []
+    for s in scenario_rows[:3]:  # cap at 3
+        old_conf = (s.data or {}).get("confidence", 50)
+        shift = -int(capacity_drop * 0.4) if s.scenario_type == "optimistic" else int(capacity_drop * 0.2)
+        new_conf = max(0, min(100, old_conf + shift))
+        scenario_changes.append({
+            "name": s.scenario_type.capitalize(),
+            "type": s.scenario_type,
+            "oldConfidence": old_conf,
+            "newConfidence": new_conf,
+        })
+
+    if not scenario_changes:
+        scenario_changes = [
+            {"name": "Optimistik", "type": "optimistic", "oldConfidence": 75, "newConfidence": max(0, 75 - int(capacity_drop * 0.4))},
+            {"name": "Gerçekçi",   "type": "realistic",  "oldConfidence": 50, "newConfidence": max(0, 50 - int(capacity_drop * 0.1))},
+            {"name": "Kötümser",   "type": "pessimistic", "oldConfidence": 25, "newConfidence": min(100, 25 + int(capacity_drop * 0.2))},
+        ]
+
     return {
-        "scenario_tested": scenario,
-        "active_tasks": active_task_count,
-        "estimated_delays_days": round(delay_factor * 1.5, 1), # 1.5 days per delayed task assumption
-        "recommendation": "Redistribute tasks" if capacity_drop > 20 else "Monitor closely"
+        "riskLevel": risk_level,
+        "summary": (
+            f"Kapasite %{capacity_drop} düşürüldüğünde {active_tasks} aktif görevin yaklaşık "
+            f"{delay_days} gün gecikeceği tahmin edilmektedir. "
+            f"{'Görev yeniden dağılımı önerilir.' if capacity_drop > 20 else 'Yakından izlenmesi önerilir.'}"
+        ),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "statChanges": [
+            {"key": "risk_score",  "title": "Risk Skoru",       "oldValue": f"{risk_score_old}",       "newValue": f"{risk_score_new}"},
+            {"key": "completion",  "title": "Tamamlanma (%)",    "oldValue": f"%{completion_old}",      "newValue": f"%{completion_new}"},
+            {"key": "active",      "title": "Aktif Görev",       "oldValue": f"{active_tasks}",         "newValue": f"{active_tasks}"},
+            {"key": "delay",       "title": "Tahmini Gecikme",   "oldValue": "0 gün",                   "newValue": f"{delay_days} gün"},
+        ],
+        "scenarioChanges": scenario_changes,
+        "timelineChanges": [
+            {"label": "Q1", "oldValue": completion_old,         "newValue": completion_new},
+            {"label": "Q2", "oldValue": min(100, completion_old + 20), "newValue": min(100, completion_new + 15)},
+        ],
     }
 
 

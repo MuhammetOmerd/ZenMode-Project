@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, TrendingUp, Zap, Loader2, X, Activity } from 'lucide-react';
 import { healthApi, dashboardApi } from '@/lib/api';
 import HealthReportModal from '@/components/shared/HealthReportModal';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 
 const iconMap = {
   Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, Zap,
@@ -60,6 +61,9 @@ function AllDepartmentsModal({ isOpen, onClose, departments }: AllDepartmentsMod
 }
 
 export default function HealthMatrixPage() {
+  const { activeWorkspace } = useWorkspaceStore();
+  const teamId = activeWorkspace?.id ?? '';
+
   const [reportOpen, setReportOpen] = useState(false);
   const [showAllDepts, setShowAllDepts] = useState(false);
   const [roiFilter, setRoiFilter] = useState('30');
@@ -74,17 +78,18 @@ export default function HealthMatrixPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!teamId) return;
     const load = async () => {
       setLoading(true);
       setError(null);
       try {
         const [statsData, deptsData, roiData, bottleneckData, aiData, summaryData] = await Promise.all([
-          healthApi.stats(),
-          healthApi.departments(),
-          healthApi.roi(),
-          healthApi.bottleneckMap(),
-          healthApi.aiInsight(),
-          dashboardApi.summary(),
+          healthApi.stats(teamId),
+          healthApi.departments(teamId),
+          healthApi.roi(teamId),
+          healthApi.bottleneckMap(teamId),
+          healthApi.aiInsight(teamId),
+          dashboardApi.summary(teamId),
         ]);
         setStats(statsData || []);
         setDepartments(deptsData || []);
@@ -99,7 +104,7 @@ export default function HealthMatrixPage() {
       }
     };
     load();
-  }, []);
+  }, [teamId]);
 
   if (loading) {
     return (
@@ -348,7 +353,7 @@ export default function HealthMatrixPage() {
           </table>
         </div>
       </div>
-      <HealthReportModal isOpen={reportOpen} onClose={() => setReportOpen(false)} />
+      <HealthReportModal isOpen={reportOpen} onClose={() => setReportOpen(false)} teamId={teamId} />
       <AllDepartmentsModal isOpen={showAllDepts} onClose={() => setShowAllDepts(false)} departments={departments} />
     </div>
   );

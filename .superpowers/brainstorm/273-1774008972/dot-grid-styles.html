@@ -1,0 +1,87 @@
+<h2>Workflow Canvas — Nokta Izgara Stili</h2>
+<p class="subtitle">Bağımlılık haritası için hangi arka plan stili daha havalı duruyor?</p>
+
+<div class="cards">
+
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:0;overflow:hidden;border-radius:8px 8px 0 0;">
+      <div style="
+        width:100%;height:160px;
+        background-color:#f8fafc;
+        background-image: radial-gradient(circle, #94a3b8 1.2px, transparent 1.2px);
+        background-size: 24px 24px;
+        position:relative;
+        display:flex;align-items:center;justify-content:center;
+      ">
+        <!-- Sample nodes -->
+        <div style="position:absolute;top:30px;left:40px;background:white;border:1.5px solid #e2e8f0;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#334155;box-shadow:0 2px 8px rgba(0,0,0,0.08);">Frontend 🎨</div>
+        <div style="position:absolute;top:80px;left:140px;background:white;border:1.5px solid #e2e8f0;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#334155;box-shadow:0 2px 8px rgba(0,0,0,0.08);">Backend ⚙️</div>
+        <div style="position:absolute;top:30px;right:40px;background:white;border:1.5px solid #e2e8f0;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#334155;box-shadow:0 2px 8px rgba(0,0,0,0.08);">API 🔗</div>
+        <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">
+          <line x1="120" y1="50" x2="185" y2="95" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.6"/>
+          <line x1="285" y1="50" x2="230" y2="95" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.6"/>
+        </svg>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Subtle Light (Linear/Notion tarzı)</h3>
+      <p>Açık arka plan, görünür gri noktalar. Temiz ve profesyonel. Uygulamanın mevcut temasıyla uyumlu.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:0;overflow:hidden;border-radius:8px 8px 0 0;">
+      <div style="
+        width:100%;height:160px;
+        background-color:#0f172a;
+        background-image: radial-gradient(circle, #334155 1.2px, transparent 1.2px);
+        background-size: 24px 24px;
+        position:relative;
+        display:flex;align-items:center;justify-content:center;
+      ">
+        <div style="position:absolute;top:30px;left:40px;background:#1e293b;border:1.5px solid #334155;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#e2e8f0;box-shadow:0 2px 12px rgba(0,0,0,0.4);">Frontend 🎨</div>
+        <div style="position:absolute;top:80px;left:140px;background:#1e293b;border:1.5px solid #334155;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#e2e8f0;box-shadow:0 2px 12px rgba(0,0,0,0.4);">Backend ⚙️</div>
+        <div style="position:absolute;top:30px;right:40px;background:#1e293b;border:1.5px solid #334155;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#e2e8f0;box-shadow:0 2px 12px rgba(0,0,0,0.4);">API 🔗</div>
+        <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">
+          <line x1="120" y1="50" x2="185" y2="95" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.7"/>
+          <line x1="285" y1="50" x2="230" y2="95" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.7"/>
+        </svg>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — Dark Canvas (Figma/Miro tarzı)</h3>
+      <p>Koyu arka plan, slate noktalı ızgara. Diyagram araçlarına has o "profesyonel studio" hissi.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:0;overflow:hidden;border-radius:8px 8px 0 0;">
+      <div style="
+        width:100%;height:160px;
+        background-color:#f1f5f9;
+        background-image:
+          radial-gradient(circle, #cbd5e1 1.5px, transparent 1.5px),
+          linear-gradient(#e2e8f0 1px, transparent 1px),
+          linear-gradient(90deg, #e2e8f0 1px, transparent 1px);
+        background-size: 24px 24px, 120px 120px, 120px 120px;
+        position:relative;
+        display:flex;align-items:center;justify-content:center;
+      ">
+        <div style="position:absolute;top:30px;left:40px;background:white;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#334155;box-shadow:0 2px 8px rgba(0,0,0,0.08);">Frontend 🎨</div>
+        <div style="position:absolute;top:80px;left:140px;background:white;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#334155;box-shadow:0 2px 8px rgba(0,0,0,0.08);">Backend ⚙️</div>
+        <div style="position:absolute;top:30px;right:40px;background:white;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:11px;font-weight:600;color:#334155;box-shadow:0 2px 8px rgba(0,0,0,0.08);">API 🔗</div>
+        <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">
+          <line x1="120" y1="50" x2="185" y2="95" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.65"/>
+          <line x1="285" y1="50" x2="230" y2="95" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.65"/>
+        </svg>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C — Dot + Grid (Excalidraw tarzı)</h3>
+      <p>Hafif arka plan, küçük noktalar + büyük aralıklı ince çizgiler. Koordinat kağıdı hissi.</p>
+    </div>
+  </div>
+
+</div>
+
+<p class="subtitle" style="margin-top:16px;">Birini seç veya terminalde söyle — zooming/panning sırasında da animasyonlu hareketleri göstereceğim.</p>

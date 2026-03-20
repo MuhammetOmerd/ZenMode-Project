@@ -60,7 +60,7 @@ function SimulationResultModal({ result, onClose }) {
               <BarChart3 size={14} className="text-slate-9000" /> Metrik Değişimleri
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
-              {result.statChanges.map((change) => {
+              {(result.statChanges ?? []).map((change) => {
                 const isChanged = change.oldValue !== change.newValue;
                 return (
                   <div key={change.key} className="bg-slate-100 rounded-xl p-3 border border-border">
@@ -82,7 +82,7 @@ function SimulationResultModal({ result, onClose }) {
               <AlertTriangle size={14} className="text-slate-9000" /> Senaryo Güven Değişimleri
             </h3>
             <div className="space-y-2">
-              {result.scenarioChanges.map((sc) => {
+              {(result.scenarioChanges ?? []).map((sc) => {
                 const diff = sc.newConfidence - sc.oldConfidence;
                 const isUp = diff >= 0;
                 return (
@@ -112,7 +112,7 @@ function SimulationResultModal({ result, onClose }) {
               <TrendingUp size={14} className="text-slate-9000" /> Zaman Çizelgesi Değişimleri
             </h3>
             <div className="flex gap-2">
-              {result.timelineChanges.map((tc) => {
+              {(result.timelineChanges ?? []).map((tc) => {
                 const diff = tc.newValue - tc.oldValue;
                 return (
                   <div key={tc.label} className="flex-1 bg-slate-100 rounded-xl p-3 border border-border text-center">
@@ -210,7 +210,7 @@ export default function RisksPage() {
 
   const handleExport = async () => {
     try {
-      await exportApi.downloadDashboard();
+      await exportApi.downloadDashboard(teamId);
       showToast('Rapor indirildi.', 'success');
     } catch {
       showToast('Dışa aktarma sırasında hata oluştu.', 'error');

@@ -276,12 +276,12 @@ export const riskApi = {
 
 // ── Users API ───────────────────────────────────────────────────────
 export const usersApi = {
-    list: async () => {
-        const response = await api.get('/users')
+    list: async (teamId: string) => {
+        const response = await api.get('/users', { params: { team_id: teamId } })
         return response.data
     },
-    getById: async (userId: string) => {
-        const response = await api.get(`/users/${userId}`)
+    getById: async (userId: string, teamId: string) => {
+        const response = await api.get(`/users/${userId}`, { params: { team_id: teamId } })
         return response.data
     },
     create: async (data: {
@@ -331,8 +331,8 @@ export const activityApi = {
 
 // ── Search API ──────────────────────────────────────────────────────
 export const searchApi = {
-    global: async (q: string, type?: 'all' | 'tasks' | 'pages' | 'users') => {
-        const response = await api.get('/search', { params: { q, type } })
+    global: async (q: string, teamId: string, type?: 'all' | 'tasks' | 'pages' | 'users') => {
+        const response = await api.get('/search', { params: { q, team_id: teamId, type } })
         return response.data
     },
 }
@@ -479,52 +479,52 @@ export const rewardsApi = {
 
 // -- Health API (health.py)
 export const healthApi = {
-    stats: async () => {
-        const response = await api.get('/health/stats')
+    stats: async (teamId: string) => {
+        const response = await api.get('/health/stats', { params: { team_id: teamId } })
         return response.data
     },
-    departments: async () => {
-        const response = await api.get('/health/departments')
+    departments: async (teamId: string) => {
+        const response = await api.get('/health/departments', { params: { team_id: teamId } })
         return response.data
     },
-    roi: async () => {
-        const response = await api.get('/health/roi')
+    roi: async (teamId: string) => {
+        const response = await api.get('/health/roi', { params: { team_id: teamId } })
         return response.data
     },
-    bottleneckMap: async () => {
-        const response = await api.get('/health/bottleneck-map')
+    bottleneckMap: async (teamId: string) => {
+        const response = await api.get('/health/bottleneck-map', { params: { team_id: teamId } })
         return response.data
     },
-    aiInsight: async () => {
-        const response = await api.get('/health/ai-insight')
+    aiInsight: async (teamId: string) => {
+        const response = await api.get('/health/ai-insight', { params: { team_id: teamId } })
         return response.data
     },
-    createDepartment: async (data: Record<string, unknown>) => {
-        const response = await api.post('/health/departments', data)
+    createDepartment: async (teamId: string, data: Record<string, unknown>) => {
+        const response = await api.post(`/health/departments?team_id=${teamId}`, data)
         return response.data
     },
-    updateDepartment: async (deptId: string, data: Record<string, unknown>) => {
-        const response = await api.put(`/health/departments/${deptId}`, data)
+    updateDepartment: async (teamId: string, deptId: string, data: Record<string, unknown>) => {
+        const response = await api.put(`/health/departments/${deptId}?team_id=${teamId}`, data)
         return response.data
     },
-    deleteDepartment: async (deptId: string) => {
-        const response = await api.delete(`/health/departments/${deptId}`)
+    deleteDepartment: async (teamId: string, deptId: string) => {
+        const response = await api.delete(`/health/departments/${deptId}?team_id=${teamId}`)
         return response.data
     },
 }
 
 // -- Export API (export.py)
 export const exportApi = {
-    dashboard: async () => {
-        const response = await api.get('/export/dashboard', { responseType: 'text' })
+    dashboard: async (teamId: string) => {
+        const response = await api.get('/export/dashboard', { params: { team_id: teamId }, responseType: 'text' })
         return response.data
     },
-    json: async () => {
-        const response = await api.get('/export/json')
+    json: async (teamId: string) => {
+        const response = await api.get('/export/json', { params: { team_id: teamId } })
         return response.data
     },
-    csv: async () => {
-        const response = await api.get('/export/csv', { responseType: 'text' })
+    csv: async (teamId: string) => {
+        const response = await api.get('/export/csv', { params: { team_id: teamId }, responseType: 'text' })
         return response.data
     },
 }
@@ -539,32 +539,32 @@ export const skillTreeApi = {
         const response = await api.get('/skill-tree/thresholds')
         return response.data
     },
-    getUserSkills: async (userId: string) => {
-        const response = await api.get(`/skill-tree/user/${userId}`)
+    getUserSkills: async (userId: string, teamId: string) => {
+        const response = await api.get(`/skill-tree/user/${userId}`, { params: { team_id: teamId } })
         return response.data
     },
     getTeamMatrix: async (teamId?: string) => {
         const response = await api.get('/skill-tree/team-matrix', { params: teamId ? { team_id: teamId } : undefined })
         return response.data
     },
-    create: async (data: { user_id: string; skill_name: string; category: string; level?: number; xp?: number }) => {
-        const response = await api.post('/skill-tree', data)
+    create: async (data: { user_id: string; skill_name: string; category: string; level?: number; xp?: number }, teamId: string) => {
+        const response = await api.post(`/skill-tree?team_id=${teamId}`, data)
         return response.data
     },
-    update: async (skillId: string, data: { skill_name?: string; category?: string; level?: number; xp?: number }) => {
-        const response = await api.put(`/skill-tree/${skillId}`, data)
+    update: async (skillId: string, data: { skill_name?: string; category?: string; level?: number; xp?: number }, teamId: string) => {
+        const response = await api.put(`/skill-tree/${skillId}?team_id=${teamId}`, data)
         return response.data
     },
-    delete: async (skillId: string) => {
-        const response = await api.delete(`/skill-tree/${skillId}`)
+    delete: async (skillId: string, teamId: string) => {
+        const response = await api.delete(`/skill-tree/${skillId}?team_id=${teamId}`)
         return response.data
     },
-    gainXP: async (data: { user_id: string; skill_name: string; xp_amount: number }) => {
-        const response = await api.post('/skill-tree/gain-xp', data)
+    gainXP: async (data: { user_id: string; skill_name: string; xp_amount: number }, teamId: string) => {
+        const response = await api.post(`/skill-tree/gain-xp?team_id=${teamId}`, data)
         return response.data
     },
-    aiGaps: async (userId: string) => {
-        const response = await api.get(`/skill-tree/ai-gaps/${userId}`)
+    aiGaps: async (userId: string, teamId: string) => {
+        const response = await api.get(`/skill-tree/ai-gaps/${userId}`, { params: { team_id: teamId } })
         return response.data
     },
 }

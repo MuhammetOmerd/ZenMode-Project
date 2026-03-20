@@ -6,6 +6,7 @@ import {
     Loader2, Clock, Trash2,
 } from 'lucide-react'
 import { exportApi } from '@/lib/api'
+import { useWorkspaceStore } from '@/stores/workspace-store'
 
 interface ExportHistory {
     id: string
@@ -46,6 +47,8 @@ function addToHistory(item: Omit<ExportHistory, 'id' | 'exportedAt'>) {
 }
 
 export default function ExportPage() {
+    const { activeWorkspace } = useWorkspaceStore()
+    const teamId = activeWorkspace?.id ?? ''
     const [loading, setLoading] = useState<string | null>(null)
     const [done, setDone] = useState<string | null>(null)
     const [history, setHistory] = useState<ExportHistory[]>(getHistory)
@@ -61,16 +64,16 @@ export default function ExportPage() {
             let content = ''
 
             if (type === 'txt') {
-                content = await exportApi.dashboard()
+                content = await exportApi.dashboard(teamId)
                 filename = `zenteam-rapor-${dateStr}.txt`
                 mime = 'text/plain;charset=utf-8'
             } else if (type === 'json') {
-                const data = await exportApi.json()
+                const data = await exportApi.json(teamId)
                 content = JSON.stringify(data, null, 2)
                 filename = `zenteam-data-${dateStr}.json`
                 mime = 'application/json'
             } else {
-                content = await exportApi.csv()
+                content = await exportApi.csv(teamId)
                 filename = `zenteam-gorevler-${dateStr}.csv`
                 mime = 'text/csv;charset=utf-8'
             }

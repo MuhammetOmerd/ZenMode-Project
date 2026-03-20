@@ -7,22 +7,22 @@ import {
 } from 'lucide-react';
 import { healthApi, dashboardApi } from './lib/api';
 
-export default function HealthReportModal({ isOpen, onClose }) {
+export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
     const [loading, setLoading] = useState(true);
     const [reportData, setReportData] = useState(null);
     const reportRef = useRef(null);
 
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen || !teamId) return;
         setLoading(true);
 
         Promise.all([
-            healthApi.getStats(),
-            healthApi.getDepartments(),
-            healthApi.getRoi(),
-            healthApi.getBottleneckMap(),
-            healthApi.getAiInsight(),
-            dashboardApi.getSummary(),
+            healthApi.getStats(teamId),
+            healthApi.getDepartments(teamId),
+            healthApi.getRoi(teamId),
+            healthApi.getBottleneckMap(teamId),
+            healthApi.getAiInsight(teamId),
+            dashboardApi.getSummary(teamId),
         ])
             .then(([stats, departments, roi, bottleneckMap, aiInsight, summary]) => {
                 setReportData({

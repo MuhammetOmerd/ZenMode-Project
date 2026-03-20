@@ -2,7 +2,7 @@
 // v2
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3, ChevronDown, Map, BarChart2, GitFork } from 'lucide-react';
+import { Download, Play, BrainCircuit, AlertTriangle, ArrowRight, MoreHorizontal, ZoomIn, ZoomOut, Maximize, Maximize2, Activity, X, Users, ListTodo, Lightbulb, Loader2, CheckCircle2, Clock, Zap, Sparkles, Plus, Trash2, MousePointer, Pen, StickyNote, Link2, GripVertical, Save, Edit3, ChevronDown, Map, BarChart2, GitFork } from 'lucide-react';
 import { useMultiApi } from '@/components/shared/hooks/useApi';
 import { workflowApi, dashboardApi, tasksApi } from '@/components/shared/lib/api';
 import { useCanvas } from '@/components/shared/hooks/useCanvas';
@@ -27,8 +27,10 @@ export default function WorkflowPage() {
   const [localDeps, setLocalDeps] = useState([]);
   const [dragNodeId, setDragNodeId] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [editingNodeId, setEditingNodeId] = useState(null);
-  const [editForm, setEditForm] = useState({ name: '', team: '', progress: 0, status: '', note: '' });
+  const [editForm, setEditForm] = useState({ name: '', department_name: '', progress: 0, status: '', note: '' });
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [arrowMode, setArrowMode] = useState(false);
   const [arrowSource, setArrowSource] = useState(null);
   const [arrowMouse, setArrowMouse] = useState({ x: 0, y: 0 });
@@ -81,6 +83,21 @@ export default function WorkflowPage() {
   useEffect(() => { if (nodes.length) setLocalNodes(nodes); }, [JSON.stringify(nodes)]);
   useEffect(() => { if (dependencies.length) setLocalDeps(dependencies); }, [JSON.stringify(dependencies)]);
 
+  // Fullscreen tracking
+  useEffect(() => {
+    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(console.error);
+    } else {
+      document.exitFullscreen().catch(console.error);
+    }
+  };
+
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -103,8 +120,8 @@ export default function WorkflowPage() {
 
   // Helper: compute SVG path between two nodes
   const computePath = (from, to) => {
-    const fx = from.position_x + 100, fy = from.position_y + 50;
-    const tx = to.position_x + 100, ty = to.position_y + 50;
+    const fx = from.x + 100, fy = from.y + 50;
+    const tx = to.x + 100, ty = to.y + 50;
     const cx = (fx + tx) / 2;
     return `M ${fx} ${fy} C ${cx} ${fy}, ${cx} ${ty}, ${tx} ${ty}`;
   };
@@ -120,7 +137,7 @@ export default function WorkflowPage() {
     if (!rect) return;
     const mx = (e.clientX - rect.left) / canvas.zoom;
     const my = (e.clientY - rect.top) / canvas.zoom;
-    setDragOffset({ x: mx - node.position_x, y: my - node.position_y });
+    setDragOffset({ x: mx - node.x, y: my - node.y });
     setDragNodeId(nodeId);
     (e.target).setPointerCapture(e.pointerId);
   };
@@ -137,13 +154,17 @@ export default function WorkflowPage() {
     const my = (e.clientY - rect.top) / canvas.zoom;
     const nx = Math.max(0, mx - dragOffset.x);
     const ny = Math.max(0, my - dragOffset.y);
-    setLocalNodes(prev => prev.map(n => n.id === dragNodeId ? { ...n, position_x: nx, position_y: ny } : n));
+    setDragPos({ x: nx, y: ny });
   };
 
   const handleCanvasPointerUp = () => {
-    if (dragNodeId) {
-      const node = localNodes.find(n => n.id === dragNodeId);
-      if (node) workflowApi.updateNode(dragNodeId, { x: Math.round(node.position_x ?? node.x ?? 0), y: Math.round(node.position_y ?? node.y ?? 0) }, teamId).catch(console.error);
+    if (dragNodeId && dragPos) {
+      const { x, y } = dragPos;
+      setLocalNodes(prev => prev.map(n => n.id === dragNodeId ? { ...n, x, y } : n));
+      workflowApi.updateNode(dragNodeId, { x: Math.round(x), y: Math.round(y) }, teamId).catch(console.error);
+      setDragPos(null);
+      setDragNodeId(null);
+    } else if (dragNodeId) {
       setDragNodeId(null);
     }
   };
@@ -171,7 +192,7 @@ export default function WorkflowPage() {
   // Inline editing
   const startEditing = (node) => {
     setEditingNodeId(node.id);
-    setEditForm({ name: node.name, team: node.team || '', progress: node.progress, status: node.status, note: (node).note || '' });
+    setEditForm({ name: node.name, department_name: node.department_name || '', progress: node.progress, status: node.status, note: (node).note || '' });
   };
 
   const saveEditing = async () => {
@@ -207,7 +228,7 @@ export default function WorkflowPage() {
     try {
       await workflowApi.deleteNode(nodeId, teamId);
       setLocalNodes(prev => prev.filter(n => n.id !== nodeId));
-      setLocalDeps(prev => prev.filter(d => d.from_node_id !== nodeId && d.to_node_id !== nodeId));
+      setLocalDeps(prev => prev.filter(d => d.source_id !== nodeId && d.target_id !== nodeId));
       showToast('Kutup başarıyla silindi.', 'success');
     } catch (err) {
       console.error(err);
@@ -333,14 +354,15 @@ export default function WorkflowPage() {
       onDoubleClick={handleCanvasDblClick}
       onClick={() => setContextMenu(null)}
     >
-      {/* Background Grid */}
+      {/* Background Grid — slate-300 dots, scales with zoom/pan */}
       <div
-        className="absolute opacity-[0.06] pointer-events-none"
+        className="absolute pointer-events-none"
         style={{
-          backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)',
+          backgroundImage: 'radial-gradient(circle, #94a3b8 1.2px, transparent 1.2px)',
           backgroundSize: `${24 * canvas.zoom}px ${24 * canvas.zoom}px`,
           backgroundPosition: `${canvas.panX}px ${canvas.panY}px`,
           inset: 0,
+          opacity: 0.45,
         }}
       />
 
@@ -403,9 +425,11 @@ export default function WorkflowPage() {
             </marker>
           </defs>
           {localDeps.map(dep => {
-            const from = localNodes.find(n => n.id === dep.from_node_id);
-            const to = localNodes.find(n => n.id === dep.to_node_id);
-            if (!from || !to) return null;
+            const fromBase = localNodes.find(n => n.id === dep.source_id);
+            const toBase = localNodes.find(n => n.id === dep.target_id);
+            if (!fromBase || !toBase) return null;
+            const from = (dragNodeId === fromBase.id && dragPos) ? { ...fromBase, ...dragPos } : fromBase;
+            const to = (dragNodeId === toBase.id && dragPos) ? { ...toBase, ...dragPos } : toBase;
             const pathD = computePath(from, to);
             return (
               <path
@@ -426,7 +450,7 @@ export default function WorkflowPage() {
           {arrowMode && arrowSource && (() => {
             const src = localNodes.find(n => n.id === arrowSource);
             if (!src) return null;
-            const sx = src.position_x + 100, sy = src.position_y + 50;
+            const sx = src.x + 100, sy = src.y + 50;
             return <line x1={sx} y1={sy} x2={arrowMouse.x} y2={arrowMouse.y} stroke="#3b82f6" strokeWidth="2" strokeDasharray="6 4" markerEnd="url(#arrowhead)" />;
           })()}
         </svg>
@@ -449,10 +473,10 @@ export default function WorkflowPage() {
                 ${isInProgress ? 'ring-4 ring-blue-500/10' : ''}
                 ${isPending ? 'opacity-70' : ''}
                 ${isArrowSrc ? 'ring-4 ring-blue-500/30 border-blue-500' : ''}
-                ${dragNodeId === node.id ? 'shadow-xl scale-105 z-50' : 'hover:-translate-y-0.5'}
-                transition-all duration-150 cursor-grab active:cursor-grabbing
+                ${dragNodeId === node.id ? 'shadow-xl scale-105 z-50 transition-none' : 'hover:-translate-y-0.5 transition-[box-shadow,transform,opacity,border-color,ring] duration-150'}
+                cursor-grab active:cursor-grabbing
               `}
-              style={{ top: `${node.position_y}px`, left: `${node.position_x}px`, zIndex: dragNodeId === node.id ? 50 : 10 }}
+              style={{ top: `${dragNodeId === node.id && dragPos ? dragPos.y : node.y}px`, left: `${dragNodeId === node.id && dragPos ? dragPos.x : node.x}px`, zIndex: dragNodeId === node.id ? 50 : 10, willChange: dragNodeId === node.id ? 'top, left' : 'auto' }}
             >
               {/* Drag handle indicator */}
               <div className="absolute -top-1 left-1/2 -translate-x-1/2 opacity-0 hover:opacity-50 transition-opacity">
@@ -463,7 +487,7 @@ export default function WorkflowPage() {
                 /* Inline Edit Form */
                 <div className="space-y-2" onClick={e => e.stopPropagation()}>
                   <input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[13px] font-semibold text-slate-900 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="İsim" />
-                  <input value={editForm.team} onChange={e => setEditForm(p => ({ ...p, team: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
+                  <input value={editForm.department_name} onChange={e => setEditForm(p => ({ ...p, department_name: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ekip" />
                   <div className="flex gap-1">
                     <input type="number" min={0} max={100} value={editForm.progress} onChange={e => setEditForm(p => ({ ...p, progress: +e.target.value }))} className="w-16 text-[11px] border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     <select value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} className="flex-1 text-[11px] border border-slate-700 rounded-lg px-1 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -487,7 +511,7 @@ export default function WorkflowPage() {
                     <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-slate-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-slate-9000" /></button>
                   </div>
                   <h4 className="text-[14px] font-semibold text-slate-900 mb-1">{node.name}</h4>
-                  <p className="text-[11px] text-slate-500 mb-3">{node.team} &bull; {node.progress}%</p>
+                  <p className="text-[11px] text-slate-500 mb-3">{node.department_name} &bull; {node.progress}%</p>
                   <div className="h-1.5 w-full bg-slate-50 border border-border rounded-full overflow-hidden">
                     <div className={`h-full ${getNodeBarColor(node.status)} rounded-full transition-all`} style={{ width: `${node.progress}%` }} />
                   </div>
@@ -570,7 +594,7 @@ export default function WorkflowPage() {
                     <Users size={14} className="text-blue-500" /> Atanan Ekipler
                   </h4>
                   <div className="flex gap-2 flex-wrap">
-                    <span className="px-2.5 py-1.5 bg-slate-100 border border-border rounded-lg text-[12px] font-medium text-slate-600">{node.team}</span>
+                    <span className="px-2.5 py-1.5 bg-slate-100 border border-border rounded-lg text-[12px] font-medium text-slate-600">{node.department_name}</span>
                   </div>
                 </div>
                 <div>
@@ -638,6 +662,10 @@ export default function WorkflowPage() {
         <button onClick={canvas.resetView} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors" title="Görünümü Sıfırla">
           <Maximize size={14} />
         </button>
+        <div className="w-px h-5 bg-slate-700 mx-0.5" />
+        <button onClick={toggleFullscreen} className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${isFullscreen ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`} title={isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}>
+          <Maximize2 size={14} />
+        </button>
       </div>
     </div>
   );
@@ -671,7 +699,7 @@ export default function WorkflowPage() {
                   <span className={`w-2 h-2 rounded-full ${getNodeBarColor(node.status)}`}></span>
                   <span className="text-[13px] font-semibold text-slate-900 truncate">{node.name}</span>
                 </div>
-                <p className="text-[11px] text-slate-500 ml-4">{node.team}</p>
+                <p className="text-[11px] text-slate-500 ml-4">{node.department_name}</p>
               </div>
 
               {/* Gantt bar area */}
@@ -740,7 +768,7 @@ export default function WorkflowPage() {
                   </div>
                   <div>
                     <h3 className="text-[15px] font-semibold text-slate-900">{bn.name}</h3>
-                    <p className="text-[12px] text-slate-500">{bn.team} Ekibi</p>
+                    <p className="text-[12px] text-slate-500">{bn.assigned_to} Ekibi</p>
                   </div>
                 </div>
                 <span className={`${bn.severity === 'critical' ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'} border text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider`}>
@@ -941,7 +969,7 @@ export default function WorkflowPage() {
                       {bn.severity === 'critical' ? 'Kritik' : 'Gecikmeli'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mb-4">{bn.team}'a Atandı</p>
+                  <p className="text-[11px] text-slate-500 mb-4">{bn.assigned_to}'a Atandı</p>
                   <button
                     onClick={() => setActiveTab('bottleneck-list')}
                     className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}

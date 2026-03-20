@@ -77,11 +77,11 @@ export const workflowApi = {
 };
 
 export const healthApi = {
-    getStats: () => fetchApi('/health/stats'),
-    getDepartments: () => fetchApi('/health/departments'),
-    getRoi: () => fetchApi('/health/roi'),
-    getBottleneckMap: () => fetchApi('/health/bottleneck-map'),
-    getAiInsight: () => fetchApi('/health/ai-insight'),
+    getStats: (teamId) => fetchApi(`/health/stats?team_id=${teamId}`),
+    getDepartments: (teamId) => fetchApi(`/health/departments?team_id=${teamId}`),
+    getRoi: (teamId) => fetchApi(`/health/roi?team_id=${teamId}`),
+    getBottleneckMap: (teamId) => fetchApi(`/health/bottleneck-map?team_id=${teamId}`),
+    getAiInsight: (teamId) => fetchApi(`/health/ai-insight?team_id=${teamId}`),
 };
 
 export const riskApi = {
@@ -94,9 +94,9 @@ export const riskApi = {
 };
 
 export const usersApi = {
-    getAll: () => fetchApi('/users'),
-    getById: (id) => fetchApi(`/users/${id}`),
-    update: (id, data) => fetchApi(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    getAll: (teamId) => fetchApi(`/users?team_id=${teamId}`),
+    getById: (id, teamId) => fetchApi(`/users/${id}?team_id=${teamId}`),
+    update: (id, data, teamId) => fetchApi(`/users/${id}?team_id=${teamId}`, { method: 'PUT', body: JSON.stringify(data) }),
 };
 
 export const notificationsApi = {
@@ -113,7 +113,7 @@ export const dashboardApi = {
 };
 
 export const searchApi = {
-    search: (query, type = 'all') => fetchApi(`/search?q=${encodeURIComponent(query)}&type=${type}`),
+    search: (query, teamId, type = 'all') => fetchApi(`/search?team_id=${teamId}&q=${encodeURIComponent(query)}&type=${type}`),
 };
 
 export const activityApi = {
@@ -127,7 +127,7 @@ export const activityApi = {
 };
 
 export const exportApi = {
-    downloadDashboard: () => downloadFile('/export/dashboard', `teamai-rapor-${new Date().toISOString().slice(0, 10)}.txt`),
-    downloadJSON: () => downloadFile('/export/json', `teamai-export-${new Date().toISOString().slice(0, 10)}.json`),
-    downloadCSV: () => downloadFile('/export/csv', `teamai-tasks-${new Date().toISOString().slice(0, 10)}.csv`),
+    downloadDashboard: (teamId) => downloadFile(`/export/dashboard?team_id=${teamId}`, `teamai-rapor-${new Date().toISOString().slice(0, 10)}.txt`),
+    downloadJSON: (teamId) => downloadFile(`/export/json?team_id=${teamId}`, `teamai-export-${new Date().toISOString().slice(0, 10)}.json`),
+    downloadCSV: (teamId) => downloadFile(`/export/csv?team_id=${teamId}`, `teamai-tasks-${new Date().toISOString().slice(0, 10)}.csv`),
 };

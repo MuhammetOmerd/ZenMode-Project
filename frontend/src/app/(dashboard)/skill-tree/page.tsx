@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { skillTreeApi } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
+import { useWorkspaceStore } from '@/stores/workspace-store'
 import {
     Sparkles, Plus, TrendingUp, Brain, Target, Star,
     Monitor, Server, Palette, Cloud, Users, MessageCircle, X,
@@ -64,6 +65,8 @@ interface GapsData {
 
 export default function SkillTreePage() {
     const { user } = useAuthStore()
+    const { activeWorkspace } = useWorkspaceStore()
+    const teamId = activeWorkspace?.id ?? ''
     const [skills, setSkills] = useState<Skill[]>([])
     const [categories, setCategories] = useState<Category[]>([])
     const [gaps, setGaps] = useState<GapsData | null>(null)
@@ -75,8 +78,9 @@ export default function SkillTreePage() {
     const userId = user?.id || 'current'
 
     useEffect(() => {
+        if (!teamId) return
         loadData()
-    }, [userId])
+    }, [userId, teamId])
 
     // ESC key closes the add skill modal
     useEffect(() => {
@@ -89,9 +93,9 @@ export default function SkillTreePage() {
         setLoading(true)
         try {
             const [skillsData, catsData, gapsData] = await Promise.all([
-                skillTreeApi.getUserSkills(userId),
+                skillTreeApi.getUserSkills(userId, teamId),
                 skillTreeApi.categories(),
-                skillTreeApi.aiGaps(userId),
+                skillTreeApi.aiGaps(userId, teamId),
             ])
             setSkills(skillsData)
             setCategories(catsData)
@@ -111,7 +115,7 @@ export default function SkillTreePage() {
                 skill_name: newSkill.skill_name,
                 category: newSkill.category,
                 xp: newSkill.xp,
-            })
+            }, teamId)
             setShowAddModal(false)
             setNewSkill({ skill_name: '', category: 'general', xp: 0 })
             loadData()
@@ -126,7 +130,7 @@ export default function SkillTreePage() {
                 user_id: userId,
                 skill_name: skill.skill_name,
                 xp_amount: 50,
-            })
+            }, teamId)
             if (result.leveled_up) {
                 alert(`🎉 Seviye atladınız! ${result.old_level} → ${result.new_level}`)
             }
@@ -138,7 +142,7 @@ export default function SkillTreePage() {
 
     const handleDeleteSkill = async (skillId: number) => {
         try {
-            await skillTreeApi.delete(String(skillId))
+            await skillTreeApi.delete(String(skillId), teamId)
             loadData()
         } catch (err) {
             console.error(err)

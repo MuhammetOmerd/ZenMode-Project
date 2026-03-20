@@ -1,30 +1,54 @@
 """
-Export API — migrated from teamai-server/routes/export.js
+Export API — PostgreSQL version using SQLAlchemy 2.0 async ORM
 """
 import json
 from datetime import datetime, timezone
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
-from app.data.data_store import get_table, parse_tags
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.task import Task
+from app.models.column import Column
 
 router = APIRouter()
 
 
 @router.get("/dashboard")
-async def export_dashboard():
-    tasks = get_table("tasks")
-    columns = get_table("columns")
-    health_stats = get_table("health_stats")
-    risk_stats = get_table("risk_stats")
-    bottlenecks = get_table("bottlenecks")
+async def export_dashboard(
+    team_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[User, Depends(get_current_user)] = None,
+):
+    tasks_r = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks = tasks_r.scalars().all()
+
+    cols_r = await db.execute(
+        select(Column).where(Column.team_id == team_id).order_by(Column.position)
+    )
+    columns = cols_r.scalars().all()
+
+    # Build a column_id -> title map for grouping
+    col_map = {col.id: col for col in columns}
 
     total_tasks = len(tasks)
-    done_tasks = sum(1 for t in tasks if t.get("column_id") == "done")
-    in_progress = sum(1 for t in tasks if t.get("column_id") == "in-progress")
-    todo = sum(1 for t in tasks if t.get("column_id") == "todo")
-    review = sum(1 for t in tasks if t.get("column_id") == "review")
+
+    # Group tasks by column_id for counts; detect "done/in-progress/todo/review"
+    # by checking column titles (case-insensitive substring match)
+    done_col_ids = {c.id for c in columns if "done" in c.title.lower() or "tamamlan" in c.title.lower()}
+    in_progress_col_ids = {c.id for c in columns if "progress" in c.title.lower() or "devam" in c.title.lower()}
+    todo_col_ids = {c.id for c in columns if "todo" in c.title.lower() or "bekle" in c.title.lower()}
+    review_col_ids = {c.id for c in columns if "review" in c.title.lower() or "inceleme" in c.title.lower()}
+
+    done_tasks = sum(1 for t in tasks if str(t.column_id) in done_col_ids)
+    in_progress = sum(1 for t in tasks if str(t.column_id) in in_progress_col_ids)
+    todo = sum(1 for t in tasks if str(t.column_id) in todo_col_ids)
+    review = sum(1 for t in tasks if str(t.column_id) in review_col_ids)
 
     now_str = datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M")
 
@@ -47,48 +71,37 @@ async def export_dashboard():
         "──────────────────────────────────────────────────────",
         "  SAĞLIK İSTATİSTİKLERİ",
         "──────────────────────────────────────────────────────",
-    ]
-    for s in health_stats:
-        lines.append(f"  {s.get('title', '')}: {s.get('value', '')}{s.get('sub_text', '')} ({s.get('trend', '')})")
-
-    lines.extend([
+        "  (Henüz veri yok — ilerleyen sürümde eklenecek)",
         "",
         "──────────────────────────────────────────────────────",
         "  RİSK İSTATİSTİKLERİ",
         "──────────────────────────────────────────────────────",
-    ])
-    for s in risk_stats:
-        lines.append(f"  {s.get('title', '')}: {s.get('value', '')} {s.get('unit', '')} ({s.get('trend', '')})")
-
-    lines.extend([
+        "  (Henüz veri yok — ilerleyen sürümde eklenecek)",
         "",
         "──────────────────────────────────────────────────────",
         "  DARBOĞAZLAR",
         "──────────────────────────────────────────────────────",
-    ])
-    for b in bottlenecks:
-        lines.append(f"  [{(b.get('severity') or '').upper()}] {b.get('name', '')} — {b.get('description', '')}")
-
-    lines.extend([
+        "  (Henüz veri yok — ilerleyen sürümde eklenecek)",
         "",
         "──────────────────────────────────────────────────────",
         "  GÖREV DETAYLARI",
         "──────────────────────────────────────────────────────",
-    ])
+    ]
 
-    for col in sorted(columns, key=lambda c: c.get("position", 0)):
-        col_tasks = [t for t in tasks if t.get("column_id") == col["id"]]
+    for col in columns:
+        col_tasks = [t for t in tasks if str(t.column_id) == str(col.id)]
         if not col_tasks:
             continue
         lines.append("")
-        lines.append(f"  ▸ {col['title']} ({len(col_tasks)})")
+        lines.append(f"  ▸ {col.title} ({len(col_tasks)})")
         for task in col_tasks:
-            tags = parse_tags(task.get("tags"))
-            lines.append(f"    • [{(task.get('priority') or 'medium').upper()}] {task.get('title', '')}")
+            tags = task.tags or []
+            priority_val = task.priority.value if task.priority else "medium"
+            lines.append(f"    • [{priority_val.upper()}] {task.title or ''}")
             if tags:
                 lines.append(f"      Etiketler: {', '.join(tags)}")
-            if task.get("progress"):
-                lines.append(f"      İlerleme: %{task['progress']}")
+            if task.progress:
+                lines.append(f"      İlerleme: %{task.progress}")
 
     lines.extend([
         "",
@@ -109,25 +122,53 @@ async def export_dashboard():
 
 
 @router.get("/json")
-async def export_json():
-    tasks = [
-        {**t, "tags": parse_tags(t.get("tags"))}
-        for t in get_table("tasks")
+async def export_json(
+    team_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[User, Depends(get_current_user)] = None,
+):
+    tasks_r = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks = tasks_r.scalars().all()
+
+    cols_r = await db.execute(
+        select(Column).where(Column.team_id == team_id).order_by(Column.position)
+    )
+    columns = cols_r.scalars().all()
+
+    tasks_data = [
+        {
+            "id": t.id,
+            "title": t.title,
+            "column_id": t.column_id,
+            "priority": t.priority.value if t.priority else None,
+            "progress": t.progress,
+            "points": t.points,
+            "tags": t.tags or [],
+            "created_at": t.created_at.isoformat() if t.created_at else None,
+            "team_id": t.team_id,
+        }
+        for t in tasks
     ]
-    columns = get_table("columns")
-    health_stats = get_table("health_stats")
-    risk_stats = get_table("risk_stats")
+    columns_data = [
+        {
+            "id": c.id,
+            "title": c.title,
+            "position": c.position,
+            "team_id": c.team_id,
+        }
+        for c in columns
+    ]
 
     export_data = {
         "exported_at": datetime.now(timezone.utc).isoformat(),
-        "tasks": tasks,
-        "columns": columns,
-        "health_stats": health_stats,
-        "risk_stats": risk_stats,
+        "tasks": tasks_data,
+        "columns": columns_data,
+        "health_stats": [],
+        "risk_stats": [],
         "summary": {
-            "total_tasks": len(tasks),
-            "completed": sum(1 for t in tasks if t.get("column_id") == "done"),
-            "in_progress": sum(1 for t in tasks if t.get("column_id") == "in-progress"),
+            "total_tasks": len(tasks_data),
+            "completed": sum(1 for t in tasks_data if t.get("column_id") == "done"),
+            "in_progress": sum(1 for t in tasks_data if t.get("column_id") == "in-progress"),
         },
     }
 
@@ -142,15 +183,22 @@ async def export_json():
 
 
 @router.get("/csv")
-async def export_csv():
-    tasks = get_table("tasks")
+async def export_csv(
+    team_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[User, Depends(get_current_user)] = None,
+):
+    tasks_r = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks = tasks_r.scalars().all()
 
     header = "ID,Başlık,Kolon,Öncelik,İlerleme,Puan,Oluşturulma\n"
     rows = []
     for t in tasks:
-        title = (t.get("title") or "").replace('"', '""')
+        title = (t.title or "").replace('"', '""')
+        priority_val = t.priority.value if t.priority else "medium"
+        created_at_str = t.created_at.isoformat() if t.created_at else ""
         rows.append(
-            f'"{t.get("id", "")}","{title}","{t.get("column_id", "")}","{t.get("priority", "medium")}",{t.get("progress", 0)},{t.get("points", 0)},"{t.get("created_at", "")}"'
+            f'"{t.id}","{title}","{t.column_id or ""}","{priority_val}",{t.progress or 0},{t.points or 0},"{created_at_str}"'
         )
 
     content = "\ufeff" + header + "\n".join(rows)  # BOM for Excel UTF-8

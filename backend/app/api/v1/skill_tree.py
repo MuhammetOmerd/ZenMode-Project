@@ -2,13 +2,17 @@
 Skill Tree / Competency Matrix API
 Her çalışanın yeteneklerini görsel harita, AI skill analizi, seviye atlama sistemi
 """
-from typing import Optional, List
-from datetime import datetime, timezone
+from typing import Annotated, Optional, List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func
 
-from app.data.data_store import get_table, get_next_id, save_data, find_index
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.skill import Skill
 
 router = APIRouter()
 
@@ -62,91 +66,128 @@ def _calc_level(xp: int) -> int:
     return level
 
 
+def _out(s: Skill) -> dict:
+    return {
+        "id": s.id,
+        "team_id": s.team_id,
+        "user_id": s.user_id,
+        "skill_name": s.skill_name,
+        "category": s.category,
+        "level": s.level,
+        "xp": s.xp,
+        "xp_to_next": s.xp_to_next,
+        "created_at": s.created_at.isoformat(),
+        "updated_at": s.updated_at.isoformat(),
+    }
+
+
 # ── Routes ──────────────────────────────────────────────────────
 
 @router.get("/categories")
-async def list_categories():
+async def list_categories(
+    current_user: Annotated[User, Depends(get_current_user)]
+):
     """List all skill categories."""
     return SKILL_CATEGORIES
 
 
 @router.get("/thresholds")
-async def get_thresholds():
+async def get_thresholds(
+    current_user: Annotated[User, Depends(get_current_user)]
+):
     """Get XP thresholds for each level."""
     return XP_THRESHOLDS
 
 
 @router.get("/user/{user_id}")
-async def get_user_skills(user_id: str):
-    """Get all skills for a specific user."""
-    skills = get_table("skills")
-    user_skills = [s for s in skills if s.get("user_id") == user_id]
-    return sorted(user_skills, key=lambda s: s.get("xp", 0), reverse=True)
+async def get_user_skills(
+    user_id: str,
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Get all skills for a specific user within a team."""
+    r = await db.execute(
+        select(Skill)
+        .where(Skill.team_id == team_id, Skill.user_id == user_id)
+        .order_by(Skill.xp.desc())
+    )
+    skills = r.scalars().all()
+    return [_out(s) for s in skills]
 
 
 @router.get("/team-matrix")
-async def get_team_matrix(team_id: Optional[str] = None):
-    """Get full competency matrix for all users (skill map)."""
-    skills = get_table("skills")
-
-    # Group by user
+async def get_team_matrix(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Get full competency matrix for all users in a team."""
+    r = await db.execute(select(Skill).where(Skill.team_id == team_id))
+    skills = r.scalars().all()
     user_map = {}
     for s in skills:
-        uid = s.get("user_id")
-        if uid not in user_map:
-            user_map[uid] = {
-                "user_id": uid,
-                "skills": [],
-                "total_xp": 0,
-                "avg_level": 0,
-                "skill_count": 0
-            }
-        user_map[uid]["skills"].append(s)
-        user_map[uid]["total_xp"] += s.get("xp", 0)
-        user_map[uid]["skill_count"] += 1
-
+        if s.user_id not in user_map:
+            user_map[s.user_id] = {"user_id": s.user_id, "skills": [], "total_xp": 0, "avg_level": 0, "skill_count": 0}
+        user_map[s.user_id]["skills"].append(_out(s))
+        user_map[s.user_id]["total_xp"] += s.xp
+        user_map[s.user_id]["skill_count"] += 1
     for uid, data in user_map.items():
         if data["skill_count"] > 0:
-            data["avg_level"] = round(
-                sum(s.get("level", 1) for s in data["skills"]) / data["skill_count"], 1
-            )
-
+            data["avg_level"] = round(sum(s["level"] for s in data["skills"]) / data["skill_count"], 1)
     return list(user_map.values())
 
 
-@router.post("", status_code=201)
-async def create_skill(body: SkillCreate):
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_skill(
+    body: SkillCreate,
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
     """Add a new skill to a user's skill tree."""
-    skills = get_table("skills")
+    existing = await db.execute(
+        select(Skill).where(
+            Skill.team_id == team_id,
+            Skill.user_id == body.user_id,
+            func.lower(Skill.skill_name) == body.skill_name.lower()
+        )
+    )
+    if existing.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="Bu kullanıcı bu yeteneğe zaten sahip.")
 
-    # Check duplicate
-    for s in skills:
-        if s.get("user_id") == body.user_id and s.get("skill_name", "").lower() == body.skill_name.lower():
-            raise HTTPException(status_code=400, detail="Bu kullanıcı bu yeteneğe zaten sahip.")
+    computed_level = _calc_level(body.xp) if body.xp > 0 else body.level
+    xp_to_next = XP_THRESHOLDS.get(computed_level + 1, XP_THRESHOLDS[10]) - body.xp
 
-    new_skill = {
-        "id": get_next_id("skills"),
-        "user_id": body.user_id,
-        "skill_name": body.skill_name,
-        "category": body.category,
-        "level": _calc_level(body.xp) if body.xp > 0 else body.level,
-        "xp": body.xp,
-        "xp_to_next": XP_THRESHOLDS.get(_calc_level(body.xp) + 1, XP_THRESHOLDS[10]) - body.xp,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-    skills.append(new_skill)
-    save_data()
-    return new_skill
+    new_skill = Skill(
+        team_id=team_id,
+        user_id=body.user_id,
+        skill_name=body.skill_name,
+        category=body.category,
+        level=computed_level,
+        xp=body.xp,
+        xp_to_next=xp_to_next,
+    )
+    db.add(new_skill)
+    await db.commit()
+    await db.refresh(new_skill)
+    return _out(new_skill)
 
 
 @router.put("/{skill_id}")
-async def update_skill(skill_id: str, body: SkillUpdate):
-    """Update a skill."""
-    skills = get_table("skills")
-    idx = find_index(skills, skill_id)
-    if idx == -1:
+async def update_skill(
+    skill_id: str,
+    body: SkillUpdate,
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Update a skill (must belong to the given team)."""
+    r = await db.execute(
+        select(Skill).where(Skill.id == skill_id, Skill.team_id == team_id)
+    )
+    skill = r.scalar_one_or_none()
+    if not skill:
         raise HTTPException(status_code=404, detail="Yetenek bulunamadı.")
 
     updates = body.model_dump(exclude_unset=True)
@@ -154,71 +195,76 @@ async def update_skill(skill_id: str, body: SkillUpdate):
         updates["level"] = _calc_level(updates["xp"])
         updates["xp_to_next"] = XP_THRESHOLDS.get(updates["level"] + 1, XP_THRESHOLDS[10]) - updates["xp"]
 
-    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
-    skills[idx] = {**skills[idx], **updates}
-    save_data()
-    return skills[idx]
+    for field, value in updates.items():
+        setattr(skill, field, value)
+
+    await db.commit()
+    await db.refresh(skill)
+    return _out(skill)
 
 
 @router.delete("/{skill_id}")
-async def delete_skill(skill_id: str):
-    """Remove a skill from a user."""
-    skills = get_table("skills")
-    idx = find_index(skills, skill_id)
-    if idx == -1:
+async def delete_skill(
+    skill_id: str,
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Remove a skill (must belong to the given team)."""
+    r = await db.execute(
+        select(Skill).where(Skill.id == skill_id, Skill.team_id == team_id)
+    )
+    skill = r.scalar_one_or_none()
+    if not skill:
         raise HTTPException(status_code=404, detail="Yetenek bulunamadı.")
 
-    skills.pop(idx)
-    save_data()
+    await db.delete(skill)
+    await db.commit()
     return {"success": True, "message": "Yetenek silindi."}
 
 
 @router.post("/gain-xp")
-async def gain_xp(body: XPGain):
+async def gain_xp(
+    body: XPGain,
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
     """Add XP to a skill and auto-level-up if threshold reached."""
-    skills = get_table("skills")
-
-    target = None
-    target_idx = -1
-    for i, s in enumerate(skills):
-        if s.get("user_id") == body.user_id and s.get("skill_name", "").lower() == body.skill_name.lower():
-            target = s
-            target_idx = i
-            break
-
-    if target is None:
+    r = await db.execute(
+        select(Skill).where(
+            Skill.team_id == team_id,
+            Skill.user_id == body.user_id,
+            func.lower(Skill.skill_name) == body.skill_name.lower()
+        )
+    )
+    skill = r.scalar_one_or_none()
+    if not skill:
         raise HTTPException(status_code=404, detail="Yetenek bulunamadı. Önce skill oluşturun.")
-
-    old_level = target.get("level", 1)
-    new_xp = target.get("xp", 0) + body.xp_amount
-    new_level = _calc_level(new_xp)
-    leveled_up = new_level > old_level
-
-    target["xp"] = new_xp
-    target["level"] = new_level
-    target["xp_to_next"] = XP_THRESHOLDS.get(new_level + 1, XP_THRESHOLDS[10]) - new_xp
-    target["updated_at"] = datetime.now(timezone.utc).isoformat()
-
-    skills[target_idx] = target
-    save_data()
-
-    return {
-        "skill": target,
-        "leveled_up": leveled_up,
-        "old_level": old_level,
-        "new_level": new_level,
-        "xp_gained": body.xp_amount,
-    }
+    old_level = skill.level
+    skill.xp += body.xp_amount
+    skill.level = _calc_level(skill.xp)
+    skill.xp_to_next = XP_THRESHOLDS.get(skill.level + 1, XP_THRESHOLDS[10]) - skill.xp
+    await db.commit()
+    await db.refresh(skill)
+    return {"skill": _out(skill), "leveled_up": skill.level > old_level, "old_level": old_level, "new_level": skill.level, "xp_gained": body.xp_amount}
 
 
 @router.get("/ai-gaps/{user_id}")
-async def ai_skill_gaps(user_id: str):
+async def ai_skill_gaps(
+    user_id: str,
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
     """AI analysis: which skills are missing or weak for this user."""
-    skills = get_table("skills")
-    user_skills = [s for s in skills if s.get("user_id") == user_id]
+    r = await db.execute(
+        select(Skill).where(Skill.team_id == team_id, Skill.user_id == user_id)
+    )
+    user_skills = r.scalars().all()
 
-    user_categories = {s.get("category") for s in user_skills}
-    user_skill_map = {s.get("skill_name", "").lower(): s for s in user_skills}
+    user_categories = {s.category for s in user_skills}
+    user_skill_map = {s.skill_name.lower(): s for s in user_skills}
 
     recommendations = []
 
@@ -236,20 +282,20 @@ async def ai_skill_gaps(user_id: str):
 
     # Check low-level skills
     for s in user_skills:
-        if s.get("level", 1) <= 2:
+        if s.level <= 2:
             recommendations.append({
                 "type": "low_level",
                 "severity": "medium",
-                "skill_name": s.get("skill_name"),
-                "category": s.get("category"),
-                "current_level": s.get("level", 1),
-                "message": f"'{s.get('skill_name')}' yeteneğiniz düşük seviyede. Daha fazla pratik yapmanızı öneriyoruz.",
-                "xp_needed": XP_THRESHOLDS.get(3, 250) - s.get("xp", 0)
+                "skill_name": s.skill_name,
+                "category": s.category,
+                "current_level": s.level,
+                "message": f"'{s.skill_name}' yeteneğiniz düşük seviyede. Daha fazla pratik yapmanızı öneriyoruz.",
+                "xp_needed": XP_THRESHOLDS.get(3, 250) - s.xp
             })
 
     # Overall score
     total_possible = len(SKILL_CATEGORIES) * 10  # max level per category
-    actual = sum(s.get("level", 1) for s in user_skills)
+    actual = sum(s.level for s in user_skills)
     completeness = round((actual / total_possible) * 100, 1) if total_possible > 0 else 0
 
     return {
@@ -257,8 +303,8 @@ async def ai_skill_gaps(user_id: str):
         "completeness_score": completeness,
         "total_skills": len(user_skills),
         "recommendations": recommendations,
-        "strength_areas": [s.get("category") for s in user_skills if s.get("level", 1) >= 7],
-        "weakness_areas": [s.get("category") for s in user_skills if s.get("level", 1) <= 3],
+        "strength_areas": [s.category for s in user_skills if s.level >= 7],
+        "weakness_areas": [s.category for s in user_skills if s.level <= 3],
     }
 
 
