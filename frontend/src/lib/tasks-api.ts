@@ -19,6 +19,7 @@ export interface Column {
 export interface Task {
     id: string
     title: string
+    description?: string | null
     column_id: string
     points: number
     tags: string[]
@@ -28,6 +29,10 @@ export interface Task {
     team_id: string
     created_at: string
     updated_at: string
+    comments_count?: number
+    attachments_count?: number
+    ai_suggestion?: string | null
+    ai_warning?: string | null
 }
 
 export interface DashboardSummary {
@@ -46,6 +51,10 @@ export interface DashboardSummary {
 export const tasksApi = {
     // Fetchers that accept teamId
     getColumns: (teamId: string) => columnsApi.list(teamId),
+    createColumn: (teamId: string, title: string) => columnsApi.create({ title }, teamId),
+    updateColumn: (colId: string, teamId: string, data: { title?: string; position?: number }) =>
+        columnsApi.update(colId, data, teamId),
+    deleteColumn: (colId: string, teamId: string) => columnsApi.delete(colId, teamId),
     getAll: (teamId: string, params?: Parameters<typeof _tasksApi.list>[1]) =>
         _tasksApi.list(teamId, params),
     getById: (id: string, teamId: string) => _tasksApi.getById(id, teamId),

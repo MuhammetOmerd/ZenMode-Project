@@ -41,7 +41,7 @@ export function useMultiApi<T extends Record<string, () => Promise<any>>>(fetche
 
     const refetch = async () => {
         try {
-            setLoading(true);
+            // No setLoading(true) — silent background refresh, no full-page spinner
             setError(null);
             const results = await Promise.all(keys.map(k => fetchers[k]()));
             const newData = {} as DataType;
@@ -54,5 +54,5 @@ export function useMultiApi<T extends Record<string, () => Promise<any>>>(fetche
         }
     };
 
-    return { data, loading, error, refetch };
+    return { data, setData, loading, error, refetch };
 }
