@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.workflow_node import WorkflowNode
+from app.services.event_publisher import publish_event
 from app.models.workflow_dependency import WorkflowDependency
 from app.models.bottleneck import Bottleneck
 from app.models.project_velocity import ProjectVelocity
@@ -83,6 +84,7 @@ async def create_node(team_id: str, body: NodeCreate, current_user: User = Depen
     db.add(node)
     await db.commit()
     await db.refresh(node)
+    await publish_event(team_id, "workflow.node.created", _node_out(node), user_id=current_user.id)
     return _node_out(node)
 
 
@@ -96,6 +98,7 @@ async def update_node(node_id: str, team_id: str, body: NodeUpdate, current_user
         setattr(node, k, v)
     await db.commit()
     await db.refresh(node)
+    await publish_event(team_id, "workflow.node.updated", _node_out(node), user_id=current_user.id)
     return _node_out(node)
 
 
@@ -107,6 +110,7 @@ async def delete_node(node_id: str, team_id: str, current_user: User = Depends(g
         raise HTTPException(404, "Node bulunamadı")
     await db.delete(node)
     await db.commit()
+    await publish_event(team_id, "workflow.node.deleted", {"node_id": node_id}, user_id=current_user.id)
 
 
 # ── Dependencies ──────────────────────────────────────────────────
@@ -123,6 +127,7 @@ async def create_dep(team_id: str, body: DepCreate, current_user: User = Depends
     db.add(dep)
     await db.commit()
     await db.refresh(dep)
+    await publish_event(team_id, "workflow.dependency.created", _dep_out(dep), user_id=current_user.id)
     return _dep_out(dep)
 
 
@@ -134,6 +139,7 @@ async def delete_dep(dep_id: str, team_id: str, current_user: User = Depends(get
         raise HTTPException(404, "Bağımlılık bulunamadı")
     await db.delete(dep)
     await db.commit()
+    await publish_event(team_id, "workflow.dependency.deleted", {"dep_id": dep_id}, user_id=current_user.id)
 
 
 # ── Bottlenecks ───────────────────────────────────────────────────

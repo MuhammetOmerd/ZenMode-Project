@@ -4,12 +4,14 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.column import Column
+from app.models.task import Task
+from app.services.event_publisher import publish_event
 
 router = APIRouter()
 
@@ -58,6 +60,7 @@ async def create_column(
     db.add(col)
     await db.commit()
     await db.refresh(col)
+    await publish_event(team_id, "column.created", _col_out(col), user_id=current_user.id)
     return _col_out(col)
 
 
@@ -81,6 +84,7 @@ async def update_column(
         col.position = body.position
     await db.commit()
     await db.refresh(col)
+    await publish_event(team_id, "column.updated", _col_out(col), user_id=current_user.id)
     return _col_out(col)
 
 
@@ -97,5 +101,8 @@ async def delete_column(
     col = result.scalar_one_or_none()
     if not col:
         raise HTTPException(status_code=404, detail="Kolon bulunamadı")
+    # Detach tasks from this column before deleting (prevents FK constraint error)
+    await db.execute(update(Task).where(Task.column_id == col_id).values(column_id=None))
     await db.delete(col)
     await db.commit()
+    await publish_event(team_id, "column.deleted", {"col_id": col_id}, user_id=current_user.id)

@@ -1,14 +1,20 @@
 """
-Mood / Wellbeing Tracker API
+Mood / Wellbeing Tracker API — PostgreSQL backed
 Günlük "nasılsın?" anket, takım mood trendi, Health Matrix entegrasyonu
 """
-from typing import Optional, List
+from typing import Optional
 from datetime import datetime, timezone, timedelta
+from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.data.data_store import get_table, get_next_id, save_data, find_index
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.mood_entry import MoodEntry
 
 router = APIRouter()
 
@@ -17,21 +23,67 @@ router = APIRouter()
 
 class MoodSubmit(BaseModel):
     user_id: str
-    score: int = Field(..., ge=1, le=5)  # 1=Çok Kötü, 2=Kötü, 3=Normal, 4=İyi, 5=Çok İyi
+    score: int = Field(..., ge=1, le=5)  # 1=Çok Kötü … 5=Çok İyi
     note: Optional[str] = Field(None, max_length=500)
     energy_level: Optional[int] = Field(None, ge=1, le=5)
     stress_level: Optional[int] = Field(None, ge=1, le=5)
+    team_id: Optional[str] = None
 
 
 # ── Mood labels and emoji mapping ───────────────────────────────
 
 MOOD_LABELS = {
     1: {"label": "Çok Kötü", "emoji": "😫", "color": "#ef4444"},
-    2: {"label": "Kötü", "emoji": "😟", "color": "#f97316"},
-    3: {"label": "Normal", "emoji": "😐", "color": "#eab308"},
-    4: {"label": "İyi", "emoji": "😊", "color": "#22c55e"},
-    5: {"label": "Çok İyi", "emoji": "🤩", "color": "#10b981"},
+    2: {"label": "Kötü",     "emoji": "😟", "color": "#f97316"},
+    3: {"label": "Normal",   "emoji": "😐", "color": "#eab308"},
+    4: {"label": "İyi",      "emoji": "😊", "color": "#22c55e"},
+    5: {"label": "Çok İyi",  "emoji": "🤩", "color": "#10b981"},
 }
+
+
+# ── Helpers ─────────────────────────────────────────────────────
+
+def _entry_to_dict(m: MoodEntry) -> dict:
+    return {
+        "id": m.id,
+        "user_id": m.user_id,
+        "team_id": m.team_id,
+        "score": m.score,
+        "note": m.note or "",
+        "energy_level": m.energy_level,
+        "stress_level": m.stress_level,
+        "date": m.date,
+        "created_at": m.created_at.isoformat() if m.created_at else None,
+        "updated_at": m.updated_at.isoformat() if m.updated_at else None,
+    }
+
+
+def _calc_streak(entries: list) -> int:
+    """Calculate consecutive days streak."""
+    if not entries:
+        return 0
+    dates = sorted(set(e["date"] for e in entries), reverse=True)
+    streak = 1
+    for i in range(1, len(dates)):
+        try:
+            d1 = datetime.strptime(dates[i - 1], "%Y-%m-%d")
+            d2 = datetime.strptime(dates[i], "%Y-%m-%d")
+            if (d1 - d2).days == 1:
+                streak += 1
+            else:
+                break
+        except ValueError:
+            break
+    return streak
+
+
+def _calc_participation(entries: list, days: int) -> float:
+    """Calculate participation rate."""
+    unique_users = len(set(e["user_id"] for e in entries))
+    if unique_users == 0 or days == 0:
+        return 0.0
+    expected = unique_users * days
+    return round(min(100, (len(entries) / expected) * 100), 1)
 
 
 # ── Routes ──────────────────────────────────────────────────────
@@ -43,219 +95,197 @@ async def get_mood_labels():
 
 
 @router.post("", status_code=201)
-async def submit_mood(body: MoodSubmit):
-    """Submit daily mood check-in."""
-    moods = get_table("mood_entries")
+async def submit_mood(
+    body: MoodSubmit,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Submit (or update) daily mood check-in — one entry per user per day."""
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-    # Check if user already submitted today
-    existing = [
-        m for m in moods
-        if m.get("user_id") == body.user_id and m.get("date") == today
-    ]
+    # Check if user already submitted today → upsert
+    result = await db.execute(
+        select(MoodEntry).where(
+            MoodEntry.user_id == body.user_id,
+            MoodEntry.date == today,
+        )
+    )
+    entry = result.scalar_one_or_none()
 
-    if existing:
-        # Update existing entry
-        idx = find_index(moods, str(existing[0].get("id")))
-        if idx != -1:
-            moods[idx]["score"] = body.score
-            moods[idx]["note"] = body.note or ""
-            moods[idx]["energy_level"] = body.energy_level
-            moods[idx]["stress_level"] = body.stress_level
-            moods[idx]["updated_at"] = datetime.now(timezone.utc).isoformat()
-            save_data()
-            return moods[idx]
+    if entry:
+        # Update existing
+        entry.score = body.score
+        entry.note = body.note or ""
+        entry.energy_level = body.energy_level if body.energy_level is not None else entry.energy_level
+        entry.stress_level = body.stress_level if body.stress_level is not None else entry.stress_level
+        db.add(entry)
+        await db.flush()
+        await db.refresh(entry)
+        return _entry_to_dict(entry)
 
-    new_entry = {
-        "id": get_next_id("mood_entries"),
-        "user_id": body.user_id,
-        "score": body.score,
-        "note": body.note or "",
-        "energy_level": body.energy_level or 3,
-        "stress_level": body.stress_level or 3,
-        "date": today,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-    moods.append(new_entry)
-    save_data()
-    return new_entry
+    # Create new entry
+    entry = MoodEntry(
+        id=str(uuid4()),
+        user_id=body.user_id,
+        team_id=body.team_id,
+        score=body.score,
+        note=body.note or "",
+        energy_level=body.energy_level if body.energy_level is not None else 3,
+        stress_level=body.stress_level if body.stress_level is not None else 3,
+        date=today,
+    )
+    db.add(entry)
+    await db.flush()
+    await db.refresh(entry)
+    return _entry_to_dict(entry)
 
 
 @router.get("/today/{user_id}")
-async def get_today_mood(user_id: str):
+async def get_today_mood(
+    user_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Check if user already submitted mood today."""
-    moods = get_table("mood_entries")
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-
-    entry = next(
-        (m for m in moods if m.get("user_id") == user_id and m.get("date") == today),
-        None
+    result = await db.execute(
+        select(MoodEntry).where(MoodEntry.user_id == user_id, MoodEntry.date == today)
     )
-
+    entry = result.scalar_one_or_none()
     return {
         "submitted": entry is not None,
-        "entry": entry,
+        "entry": _entry_to_dict(entry) if entry else None,
     }
 
 
 @router.get("/user/{user_id}")
-async def get_user_mood_history(user_id: str, days: int = 30):
+async def get_user_mood_history(
+    user_id: str,
+    days: int = 30,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Get user's mood history for the last N days."""
-    moods = get_table("mood_entries")
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
+    result = await db.execute(
+        select(MoodEntry).where(
+            MoodEntry.user_id == user_id,
+            MoodEntry.date >= cutoff,
+        ).order_by(MoodEntry.date.asc())
+    )
+    entries = [_entry_to_dict(e) for e in result.scalars().all()]
 
-    entries = [
-        m for m in moods
-        if m.get("user_id") == user_id and m.get("date", "") >= cutoff
-    ]
-
-    entries.sort(key=lambda m: m.get("date", ""))
-
-    avg_score = round(sum(m.get("score", 3) for m in entries) / len(entries), 1) if entries else 0
-    avg_energy = round(sum(m.get("energy_level", 3) for m in entries) / len(entries), 1) if entries else 0
-    avg_stress = round(sum(m.get("stress_level", 3) for m in entries) / len(entries), 1) if entries else 0
+    avg_score  = round(sum(e["score"]        for e in entries) / len(entries), 1) if entries else 0
+    avg_energy = round(sum(e["energy_level"] for e in entries) / len(entries), 1) if entries else 0
+    avg_stress = round(sum(e["stress_level"] for e in entries) / len(entries), 1) if entries else 0
 
     return {
         "user_id": user_id,
         "entries": entries,
         "stats": {
-            "avg_score": avg_score,
-            "avg_energy": avg_energy,
-            "avg_stress": avg_stress,
+            "avg_score":     avg_score,
+            "avg_energy":    avg_energy,
+            "avg_stress":    avg_stress,
             "total_entries": len(entries),
-            "streak": _calc_streak(entries),
-        }
+            "streak":        _calc_streak(entries),
+        },
     }
 
 
 @router.get("/team-trend")
-async def get_team_mood_trend(days: int = 14):
+async def get_team_mood_trend(
+    days: int = 14,
+    team_id: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Get team-wide mood trend (aggregated daily averages)."""
-    moods = get_table("mood_entries")
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
 
-    recent = [m for m in moods if m.get("date", "") >= cutoff]
+    q = select(MoodEntry).where(MoodEntry.date >= cutoff)
+    if team_id:
+        q = q.where(MoodEntry.team_id == team_id)
+    result = await db.execute(q)
+    recent = [_entry_to_dict(e) for e in result.scalars().all()]
 
     # Group by date
-    daily_data = {}
+    daily_data: dict = {}
     for m in recent:
-        day = m.get("date")
+        day = m["date"]
         if day not in daily_data:
             daily_data[day] = {"scores": [], "energy": [], "stress": [], "count": 0}
-        daily_data[day]["scores"].append(m.get("score", 3))
-        daily_data[day]["energy"].append(m.get("energy_level", 3))
-        daily_data[day]["stress"].append(m.get("stress_level", 3))
+        daily_data[day]["scores"].append(m["score"])
+        daily_data[day]["energy"].append(m["energy_level"])
+        daily_data[day]["stress"].append(m["stress_level"])
         daily_data[day]["count"] += 1
 
     trend = []
     for day in sorted(daily_data.keys()):
         d = daily_data[day]
         trend.append({
-            "date": day,
-            "avg_score": round(sum(d["scores"]) / len(d["scores"]), 1),
+            "date":       day,
+            "avg_score":  round(sum(d["scores"]) / len(d["scores"]), 1),
             "avg_energy": round(sum(d["energy"]) / len(d["energy"]), 1),
             "avg_stress": round(sum(d["stress"]) / len(d["stress"]), 1),
-            "responses": d["count"],
+            "responses":  d["count"],
         })
 
-    # Overall team health score (for Health Matrix integration)
-    all_scores = [m.get("score", 3) for m in recent]
+    all_scores = [m["score"] for m in recent]
     team_wellbeing = round((sum(all_scores) / len(all_scores) / 5) * 100, 1) if all_scores else 50
 
     return {
-        "trend": trend,
+        "trend":                trend,
         "team_wellbeing_score": team_wellbeing,
-        "total_responses": len(recent),
-        "participation_rate": _calc_participation(recent, days),
+        "total_responses":      len(recent),
+        "participation_rate":   _calc_participation(recent, days),
     }
 
 
 @router.get("/health-integration")
-async def health_matrix_data():
+async def health_matrix_data(
+    team_id: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Provide mood data formatted for Health Matrix integration."""
-    moods = get_table("mood_entries")
-    now = datetime.now(timezone.utc)
+    week_cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
 
-    # Last 7 days
-    week_cutoff = (now - timedelta(days=7)).strftime("%Y-%m-%d")
-    week_moods = [m for m in moods if m.get("date", "") >= week_cutoff]
+    q = select(MoodEntry).where(MoodEntry.date >= week_cutoff)
+    if team_id:
+        q = q.where(MoodEntry.team_id == team_id)
+    result = await db.execute(q)
+    week_moods = [_entry_to_dict(e) for e in result.scalars().all()]
 
     if not week_moods:
         return {
             "wellbeing_score": 50,
-            "energy_score": 50,
-            "stress_score": 50,
-            "status": "no_data",
-            "alert": None,
+            "energy_score":    50,
+            "stress_score":    50,
+            "status":          "no_data",
+            "alert":           None,
         }
 
-    avg_mood = sum(m.get("score", 3) for m in week_moods) / len(week_moods)
-    avg_energy = sum(m.get("energy_level", 3) for m in week_moods) / len(week_moods)
-    avg_stress = sum(m.get("stress_level", 3) for m in week_moods) / len(week_moods)
+    avg_mood   = sum(m["score"]        for m in week_moods) / len(week_moods)
+    avg_energy = sum(m["energy_level"] for m in week_moods) / len(week_moods)
+    avg_stress = sum(m["stress_level"] for m in week_moods) / len(week_moods)
 
-    wellbeing = round((avg_mood / 5) * 100, 1)
-    energy = round((avg_energy / 5) * 100, 1)
-    stress = round((avg_stress / 5) * 100, 1)
+    wellbeing = round((avg_mood   / 5) * 100, 1)
+    energy    = round((avg_energy / 5) * 100, 1)
+    stress    = round((avg_stress / 5) * 100, 1)
 
     alert = None
     if avg_mood <= 2:
-        alert = {
-            "type": "critical",
-            "message": "Takım morali kritik seviyede! Acil müdahale önerilir."
-        }
+        alert = {"type": "critical", "message": "Takım morali kritik seviyede! Acil müdahale önerilir."}
     elif avg_mood <= 3:
-        alert = {
-            "type": "warning",
-            "message": "Takım morali düşük. Motivasyon artırıcı adımlar atılmalı."
-        }
+        alert = {"type": "warning",  "message": "Takım morali düşük. Motivasyon artırıcı adımlar atılmalı."}
     elif avg_stress >= 4:
-        alert = {
-            "type": "stress",
-            "message": "Takım stres seviyesi yüksek. İş yükü dengelemesi gerekebilir."
-        }
+        alert = {"type": "stress",   "message": "Takım stres seviyesi yüksek. İş yükü dengelemesi gerekebilir."}
 
     return {
         "wellbeing_score": wellbeing,
-        "energy_score": energy,
-        "stress_score": round(100 - stress, 1),  # Invert: low stress = high score
-        "status": "healthy" if wellbeing >= 70 else "warning" if wellbeing >= 50 else "critical",
-        "alert": alert,
-        "sample_size": len(week_moods),
+        "energy_score":    energy,
+        "stress_score":    round(100 - stress, 1),   # invert: low stress = high score
+        "status":          "healthy" if wellbeing >= 70 else "warning" if wellbeing >= 50 else "critical",
+        "alert":           alert,
+        "sample_size":     len(week_moods),
     }
-
-
-def _calc_streak(entries: list) -> int:
-    """Calculate consecutive days streak."""
-    if not entries:
-        return 0
-
-    dates = sorted(set(m.get("date", "") for m in entries), reverse=True)
-    streak = 1
-
-    for i in range(1, len(dates)):
-        try:
-            d1 = datetime.strptime(dates[i - 1], "%Y-%m-%d")
-            d2 = datetime.strptime(dates[i], "%Y-%m-%d")
-            if (d1 - d2).days == 1:
-                streak += 1
-            else:
-                break
-        except ValueError:
-            break
-
-    return streak
-
-
-def _calc_participation(entries: list, days: int) -> float:
-    """Calculate participation rate."""
-    unique_users = len(set(m.get("user_id") for m in entries))
-    unique_dates = len(set(m.get("date") for m in entries))
-
-    if unique_users == 0 or days == 0:
-        return 0
-
-    expected = unique_users * days
-    actual = len(entries)
-
-    return round(min(100, (actual / expected) * 100), 1)

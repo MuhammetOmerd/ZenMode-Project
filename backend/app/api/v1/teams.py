@@ -4,12 +4,13 @@ Teams (Workspaces) API Routes
 from typing import Annotated, List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
-from app.models.team import TeamRole
+from app.models.team import TeamRole, TeamMember
 from app.models.column import Column
 from app.schemas.team import (
     TeamCreate, TeamUpdate, TeamResponse, TeamDetailResponse,
@@ -128,6 +129,35 @@ async def update_team(
         raise HTTPException(status_code=404, detail="Takım bulunamadı")
 
     return await crud_team.update_team(db=db, db_team=team, team_in=team_in)
+
+
+@router.get("/{team_id}/non-members")
+async def list_non_members(
+    team_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+) -> List[dict]:
+    """Return all registered users who are NOT yet members of this team.
+    Only accessible by team owners and admins."""
+    role = await crud_team.get_user_role_in_team(db=db, user_id=current_user.id, team_id=team_id)
+    if not role or role not in [TeamRole.OWNER, TeamRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
+
+    # Get IDs of current team members
+    result = await db.execute(
+        select(TeamMember.user_id).where(TeamMember.team_id == team_id)
+    )
+    member_ids = set(result.scalars().all())
+
+    # Get all users NOT in that set
+    result = await db.execute(select(User).where(User.is_active == True))
+    all_users = result.scalars().all()
+
+    return [
+        {"id": u.id, "full_name": u.full_name, "email": u.email}
+        for u in all_users
+        if u.id not in member_ids
+    ]
 
 
 @router.delete("/{team_id}", status_code=status.HTTP_204_NO_CONTENT)

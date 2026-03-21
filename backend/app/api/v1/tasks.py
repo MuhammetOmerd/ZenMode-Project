@@ -11,12 +11,14 @@ from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.task import Task, TaskPriority
 from app.models.column import Column
+from app.services.event_publisher import publish_event
 
 router = APIRouter()
 
 
 class TaskCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
+    description: Optional[str] = None
     column_id: Optional[str] = None
     points: Optional[int] = 0
     priority: Optional[str] = "medium"  # "low" | "medium" | "high" | "urgent"
@@ -26,6 +28,7 @@ class TaskCreate(BaseModel):
 
 class TaskUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=500)
+    description: Optional[str] = None
     column_id: Optional[str] = None
     points: Optional[int] = None
     tags: Optional[list] = None
@@ -49,6 +52,7 @@ def _task_out(task: Task) -> dict:
     return {
         "id": task.id,
         "title": task.title,
+        "description": task.description,
         "column_id": task.column_id,
         "points": task.points or 0,
         "tags": task.tags or [],
@@ -125,6 +129,7 @@ async def create_task(
         team_id=team_id,
         created_by_id=current_user.id,
         title=body.title,
+        description=body.description,
         column_id=body.column_id,
         points=body.points or 0,
         tags=body.tags or [],
@@ -134,6 +139,7 @@ async def create_task(
     db.add(task)
     await db.commit()
     await db.refresh(task)
+    await publish_event(team_id, "task.created", _task_out(task), user_id=current_user.id)
     return _task_out(task)
 
 
@@ -173,6 +179,7 @@ async def update_task(
 
     await db.commit()
     await db.refresh(task)
+    await publish_event(team_id, "task.updated", _task_out(task), user_id=current_user.id)
     return _task_out(task)
 
 
@@ -192,6 +199,11 @@ async def move_task(
         raise HTTPException(status_code=404, detail="Görev bulunamadı")
     task.column_id = body.column_id
     await db.commit()
+    await publish_event(
+        team_id, "task.moved",
+        {"task_id": task_id, "column_id": body.column_id},
+        user_id=current_user.id,
+    )
     return {"ok": True}
 
 
@@ -210,6 +222,7 @@ async def delete_task(
         raise HTTPException(status_code=404, detail="Görev bulunamadı")
     await db.delete(task)
     await db.commit()
+    await publish_event(team_id, "task.deleted", {"task_id": task_id}, user_id=current_user.id)
 
 
 @router.post("/batch")
