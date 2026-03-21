@@ -37,9 +37,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Include API router (both /api and /api/v1 prefixes for compatibility)
+    # Include API router
     app.include_router(api_router, prefix="/api")
-    app.include_router(api_router, prefix="/api/v1")
 
     @app.get("/health")
     async def health_check():

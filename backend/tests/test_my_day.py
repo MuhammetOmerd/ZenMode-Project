@@ -6,7 +6,7 @@ from httpx import AsyncClient
 @pytest.mark.asyncio
 async def test_my_day_requires_auth(client: AsyncClient):
     """Endpoint must return 401 when no token provided."""
-    response = await client.get("/api/v1/dashboard/my-day?team_id=test-team")
+    response = await client.get("/api/dashboard/my-day?team_id=test-team")
     assert response.status_code == 401
 
 
@@ -31,7 +31,7 @@ async def test_my_day_returns_shape(client: AsyncClient, async_session):
     headers = {"Authorization": f"Bearer {token}"}
 
     response = await client.get(
-        "/api/v1/dashboard/my-day?team_id=some-team-id",
+        "/api/dashboard/my-day?team_id=some-team-id",
         headers=headers,
     )
     assert response.status_code == 200
