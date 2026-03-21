@@ -12,7 +12,8 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
-import { tasksApi, dashboardApi, activityApi, notificationsApi, teamsApi } from '@/lib/api'
+import { tasksApi, dashboardApi, activityApi, notificationsApi, teamsApi, api, MyDayData } from '@/lib/api'
+import { MyDaySection } from '@/components/dashboard/MyDaySection'
 
 const WS_COLORS = [
     'bg-blue-500', 'bg-violet-500', 'bg-emerald-500',
@@ -64,6 +65,8 @@ export default function DashboardPage() {
     const [error, setError] = useState<string | null>(null)
     const [teams, setTeams] = useState<any[]>([])
     const [selectedTeam, setSelectedTeam] = useState<any>(null)
+    const [myDay, setMyDay] = useState<MyDayData | null>(null)
+    const [myDayLoading, setMyDayLoading] = useState(true)
 
     const fetchAll = async () => {
         setLoading(true)
@@ -101,7 +104,41 @@ export default function DashboardPage() {
         setLoading(false)
     }
 
-    useEffect(() => { fetchAll() }, [])
+    const fetchMyDay = async () => {
+        const teamId = activeWorkspace?.id
+        if (!teamId || teamId === '') {
+            setMyDayLoading(false)
+            return
+        }
+        try {
+            const result = await dashboardApi.myDay(teamId)
+            setMyDay(result)
+        } catch {
+            // Silent fail — personal section is optional
+        } finally {
+            setMyDayLoading(false)
+        }
+    }
+
+    const handleMoodSubmit = async (score: number, note?: string) => {
+        const teamId = activeWorkspace?.id
+        const userId = user?.id
+        if (!userId || !teamId) return
+        try {
+            await api.post('/mood', {
+                user_id: userId,
+                score,
+                note,
+                team_id: teamId,
+                date: new Date().toISOString().split('T')[0],
+            })
+            await fetchMyDay()
+        } catch (e) {
+            console.error('Mood submit failed:', e)
+        }
+    }
+
+    useEffect(() => { fetchAll(); fetchMyDay() }, [])
 
     const today = new Date().toLocaleDateString('tr-TR', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -179,6 +216,16 @@ export default function DashboardPage() {
                         </Link>
                     </div>
                 </div>
+
+                {/* My Day Personal Section */}
+                <MyDaySection
+                    data={myDay}
+                    loading={myDayLoading}
+                    onMoodSubmit={handleMoodSubmit}
+                    wsPrefix={wsPrefix}
+                    userId={user?.id ?? ''}
+                    teamId={activeWorkspace?.id ?? ''}
+                />
 
                 {/* Workspace'ler */}
                 {teams.length > 0 && (
