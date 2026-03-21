@@ -61,7 +61,7 @@ export default function NewTaskModal({ isOpen, onClose, onTaskCreated, columns, 
             const newTask = await tasksApi.create({
                 title: title.trim(),
                 description: description.trim() || undefined,
-                column_id: columnId,
+                column_id: columnId || undefined,
                 priority,
                 points,
                 tags: selectedTags,
