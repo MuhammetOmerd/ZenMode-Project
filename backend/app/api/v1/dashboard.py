@@ -138,16 +138,19 @@ async def get_my_day(
     )
     mood_today = mood_today_r.scalar_one_or_none()
 
-    week_scores = []
-    for i in range(6, -1, -1):
-        day = (datetime.now(timezone.utc) - timedelta(days=i)).strftime("%Y-%m-%d")
-        day_r = await db.execute(
-            select(MoodEntry.score)
-            .where(MoodEntry.user_id == current_user.id)
-            .where(MoodEntry.date == day)
-            .limit(1)
-        )
-        week_scores.append(day_r.scalar_one_or_none())
+    # Build last 7 day strings
+    week_days = [
+        (datetime.now(timezone.utc) - timedelta(days=i)).strftime("%Y-%m-%d")
+        for i in range(6, -1, -1)
+    ]
+    # Single query for all 7 days
+    week_r = await db.execute(
+        select(MoodEntry.date, MoodEntry.score)
+        .where(MoodEntry.user_id == current_user.id)
+        .where(MoodEntry.date.in_(week_days))
+    )
+    week_map = {row.date: row.score for row in week_r.all()}
+    week_scores = [week_map.get(day) for day in week_days]
 
     # ── Time ───────────────────────────────────────────────────────
     time_r = await db.execute(

@@ -28,7 +28,8 @@ export function ExpandableCard({ id, collapsed, expanded, className = '' }: Expa
       {/* Collapsed card */}
       <motion.div
         layoutId={`myday-card-${id}`}
-        onClick={() => setIsOpen(true)}
+        onClick={() => !isOpen && setIsOpen(true)}
+        style={isOpen ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
         className={`bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 cursor-pointer hover:shadow-md hover:border-blue-200 dark:hover:border-blue-700 transition-shadow ${className}`}
         whileHover={{ y: -2 }}
         whileTap={{ scale: 0.98 }}

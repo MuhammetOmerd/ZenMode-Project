@@ -138,7 +138,7 @@ export default function DashboardPage() {
         }
     }
 
-    useEffect(() => { fetchAll(); fetchMyDay() }, [])
+    useEffect(() => { fetchAll(); fetchMyDay() }, [activeWorkspace?.id])
 
     const today = new Date().toLocaleDateString('tr-TR', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',

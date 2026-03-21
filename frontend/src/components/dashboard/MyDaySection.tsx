@@ -29,6 +29,7 @@ const MOOD_LABELS: Record<number, { label: string; emoji: string }> = {
 
 const PRIORITY_STYLES: Record<string, { dot: string }> = {
   high:   { dot: 'bg-red-500' },
+  urgent: { dot: 'bg-red-500' },
   medium: { dot: 'bg-amber-400' },
   low:    { dot: 'bg-slate-400' },
 }
@@ -189,8 +190,11 @@ function MoodWidget({
 
   const handleSubmit = async (score: number) => {
     setSubmitting(true)
-    await onMoodSubmit(score, note || undefined)
-    setSubmitting(false)
+    try {
+      await onMoodSubmit(score, note || undefined)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const collapsed = (
@@ -306,7 +310,7 @@ function TimerWidget({ time }: { time: MyDayData['time'] }) {
     tick()
     const id = setInterval(tick, 1000)
     return () => clearInterval(id)
-  }, [time.active_entry])
+  }, [time.active_entry?.start_time])
 
   const collapsed = (
     <div className="flex items-center gap-3">
