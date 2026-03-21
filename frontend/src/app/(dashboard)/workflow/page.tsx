@@ -8,6 +8,7 @@ import { workflowApi, dashboardApi, tasksApi } from '@/components/shared/lib/api
 import { useCanvas } from '@/components/shared/hooks/useCanvas';
 import { useToast } from '@/components/shared/Toast';
 import { useWorkspaceStore } from '@/stores/workspace-store';
+import { useWebSocket, usePagePresence } from '@/hooks/useWebSocket';
 
 export default function WorkflowPage() {
   const { showToast } = useToast();
@@ -41,6 +42,37 @@ export default function WorkflowPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [statsCollapsed, setStatsCollapsed] = useState(false);
   const transformRef = useRef(null);
+
+  // ── Real-time: announce this page ────────────────────────────────
+  usePagePresence('/workflow');
+
+  // ── Real-time: workflow events ───────────────────────────────────
+  useWebSocket('workflow.node.created', (payload) => {
+    const node = payload as any;
+    setLocalNodes((prev: any[]) => [...prev, node]);
+  });
+
+  useWebSocket('workflow.node.updated', (payload) => {
+    const updated = payload as any;
+    setLocalNodes((prev: any[]) =>
+      prev.map((n: any) => (n.id === updated.id ? updated : n)),
+    );
+  });
+
+  useWebSocket('workflow.node.deleted', (payload) => {
+    const { node_id } = payload as { node_id: string };
+    setLocalNodes((prev: any[]) => prev.filter((n: any) => n.id !== node_id));
+  });
+
+  useWebSocket('workflow.dependency.created', (payload) => {
+    const dep = payload as any;
+    setLocalDeps((prev: any[]) => [...prev, dep]);
+  });
+
+  useWebSocket('workflow.dependency.deleted', (payload) => {
+    const { dep_id } = payload as { dep_id: string };
+    setLocalDeps((prev: any[]) => prev.filter((d: any) => d.id !== dep_id));
+  });
 
   const { data, loading, error } = useMultiApi(
     teamId

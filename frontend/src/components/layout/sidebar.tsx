@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
-    Folder, Sparkles, Clock, GitBranch, Smile,
+    Folder, Sparkles, Clock, GitBranch, Smile, ChevronLeft,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -40,6 +40,18 @@ export function Sidebar() {
     const { user, logout } = useAuthStore()
     const { activeWorkspace } = useWorkspaceStore()
     const [unreadCount, setUnreadCount] = useState(0)
+    const [collapsed, setCollapsed] = useState(() => {
+        if (typeof window === 'undefined') return false
+        return localStorage.getItem('zenteam-sidebar-collapsed') === 'true'
+    })
+
+    const toggleCollapsed = () => {
+        setCollapsed(prev => {
+            const next = !prev
+            localStorage.setItem('zenteam-sidebar-collapsed', String(next))
+            return next
+        })
+    }
 
     useEffect(() => {
         const teamId = activeWorkspace?.id || ''
@@ -61,73 +73,126 @@ export function Sidebar() {
     }
 
     return (
-        <aside className="w-64 bg-white dark:bg-[#0f1629] border-r border-slate-200 dark:border-slate-800 flex flex-col shadow-sm">
-            {/* Logo */}
-            <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
-                        <span className="text-white font-bold text-sm">Z</span>
-                    </div>
-                    <span className="font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight">ZenTeam</span>
+        <aside
+            className={`
+                ${collapsed ? 'w-16' : 'w-64'}
+                bg-white dark:bg-[#0f1629]
+                border-r border-slate-200 dark:border-slate-800
+                flex flex-col shadow-sm shrink-0
+                transition-[width] duration-200 ease-in-out
+                overflow-hidden
+            `}
+        >
+            {/* Logo + collapse toggle */}
+            <div className="px-3 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
+                    <span className="text-white font-bold text-sm">Z</span>
                 </div>
+                {!collapsed && (
+                    <span className="font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight flex-1 truncate">
+                        ZenTeam
+                    </span>
+                )}
+                <button
+                    onClick={toggleCollapsed}
+                    title={collapsed ? 'Sidebar\'ı aç' : 'Sidebar\'ı kapat'}
+                    className={`
+                        shrink-0 w-6 h-6 flex items-center justify-center rounded-lg
+                        text-slate-400 dark:text-slate-500
+                        hover:bg-slate-100 dark:hover:bg-slate-800
+                        hover:text-slate-700 dark:hover:text-slate-300
+                        transition-colors
+                        ${collapsed ? 'mx-auto' : 'ml-auto'}
+                    `}
+                >
+                    <ChevronLeft
+                        size={15}
+                        className={`transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
+                    />
+                </button>
             </div>
 
             {/* Nav */}
-            <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-                {/* Global nav items — her zaman görünür */}
+            <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overflow-x-hidden">
+                {/* Global nav items */}
                 {globalNavItems.map((item) => {
                     const isActive = pathname === item.href
                     return (
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
+                            title={collapsed ? item.label : undefined}
+                            className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
                                     ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
                                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
                                 }`}
                         >
                             <item.icon
                                 size={18}
-                                className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}
+                                className={`shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
                             />
-                            <span className="flex-1">{item.label}</span>
-                            {item.href === '/inbox' && unreadCount > 0 && (
-                                <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full leading-none">
-                                    {unreadCount > 99 ? '99+' : unreadCount}
-                                </span>
+                            {!collapsed && (
+                                <>
+                                    <span className="flex-1 truncate">{item.label}</span>
+                                    {item.href === '/inbox' && unreadCount > 0 && (
+                                        <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full leading-none shrink-0">
+                                            {unreadCount > 99 ? '99+' : unreadCount}
+                                        </span>
+                                    )}
+                                </>
+                            )}
+                            {collapsed && item.href === '/inbox' && unreadCount > 0 && (
+                                <span className="absolute top-1 right-1 w-2 h-2 bg-blue-600 rounded-full" />
                             )}
                         </Link>
                     )
                 })}
 
-                {/* Workspace nav — activeWorkspace varsa her sayfada göster */}
+                {/* Workspace nav */}
                 {activeWorkspace && (
                     <>
-                        <div className="pt-4 pb-2 px-3">
+                        <div className={`pt-4 pb-2 ${collapsed ? 'px-0' : 'px-1'}`}>
                             <div className="h-px bg-slate-200 dark:bg-slate-700" />
-                            <div className="flex items-center gap-2 mt-3 mb-1">
-                                <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
-                                    <span className="text-white font-bold text-[10px]">
-                                        {activeWorkspace.name.substring(0, 2).toUpperCase()}
+                            {!collapsed && (
+                                <div className="flex items-center gap-2 mt-3 mb-1">
+                                    <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
+                                        <span className="text-white font-bold text-[10px]">
+                                            {activeWorkspace.name.substring(0, 2).toUpperCase()}
+                                        </span>
+                                    </div>
+                                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider truncate flex-1">
+                                        {activeWorkspace.name}
                                     </span>
                                 </div>
-                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider truncate flex-1">
-                                    {activeWorkspace.name}
-                                </span>
-                            </div>
+                            )}
+                            {collapsed && (
+                                <div className="flex justify-center mt-3 mb-1">
+                                    <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center">
+                                        <span className="text-white font-bold text-[10px]">
+                                            {activeWorkspace.name.substring(0, 2).toUpperCase()}
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                         {workspaceNavItems.map((item) => {
                             const href = `/w/${activeWorkspace.id}/${item.path}`
                             const isActive = pathname === href || pathname.startsWith(href + '/')
                             return (
-                                <Link key={item.path} href={href}
-                                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
+                                <Link
+                                    key={item.path}
+                                    href={href}
+                                    title={collapsed ? item.label : undefined}
+                                    className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
                                         ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
                                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
                                     }`}
                                 >
-                                    <item.icon size={18} className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'} />
-                                    <span>{item.label}</span>
+                                    <item.icon
+                                        size={18}
+                                        className={`shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
+                                    />
+                                    {!collapsed && <span className="truncate">{item.label}</span>}
                                 </Link>
                             )
                         })}
@@ -136,19 +201,20 @@ export function Sidebar() {
             </nav>
 
             {/* Footer */}
-            <div className="px-3 py-4 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
-                {user && (
-                    <div className="px-3 py-2 mb-1">
-                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{user.full_name}</p>
+            <div className="px-2 py-4 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
+                {user && !collapsed && (
+                    <div className="px-2.5 py-2 mb-1">
+                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{user.full_name}</p>
                         <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{user.email}</p>
                     </div>
                 )}
                 <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    title={collapsed ? 'Çıkış Yap' : undefined}
+                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 >
-                    <LogOut size={18} />
-                    <span>Çıkış Yap</span>
+                    <LogOut size={18} className="shrink-0" />
+                    {!collapsed && <span>Çıkış Yap</span>}
                 </button>
             </div>
         </aside>

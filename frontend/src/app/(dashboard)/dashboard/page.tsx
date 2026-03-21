@@ -90,9 +90,10 @@ export default function DashboardPage() {
             const unread = teamId ? await notificationsApi.unreadCount(teamId) : { count: 0 }
             unreadCount = unread?.count ?? 0
         } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
+        let teamsList: any[] = []
         try {
-            const t = await teamsApi.list()
-            setTeams(t || [])
+            teamsList = await teamsApi.list()
+            setTeams(teamsList)
         } catch { }
 
         setData({ summary, stats, activities, unreadCount, errors })
@@ -102,26 +103,34 @@ export default function DashboardPage() {
         }
 
         setLoading(false)
+
+        // Fetch My Day with the best available teamId — fallback to first team
+        const myDayTeamId = activeWorkspace?.id || teamsList[0]?.id
+        if (myDayTeamId) {
+            try {
+                const result = await dashboardApi.myDay(myDayTeamId)
+                setMyDay(result)
+            } catch (e) {
+                console.error('fetchMyDay failed:', e)
+            }
+        }
+        setMyDayLoading(false)
     }
 
+    // Lightweight refresh used only after mood submit (teams already loaded)
     const fetchMyDay = async () => {
-        const teamId = activeWorkspace?.id
-        if (!teamId || teamId === '') {
-            setMyDayLoading(false)
-            return
-        }
+        const teamId = activeWorkspace?.id || teams[0]?.id
+        if (!teamId) return
         try {
             const result = await dashboardApi.myDay(teamId)
             setMyDay(result)
-        } catch {
-            // Silent fail — personal section is optional
-        } finally {
-            setMyDayLoading(false)
+        } catch (e) {
+            console.error('fetchMyDay failed:', e)
         }
     }
 
     const handleMoodSubmit = async (score: number, note?: string) => {
-        const teamId = activeWorkspace?.id
+        const teamId = activeWorkspace?.id || teams[0]?.id
         const userId = user?.id
         if (!userId || !teamId) return
         try {
@@ -138,7 +147,7 @@ export default function DashboardPage() {
         }
     }
 
-    useEffect(() => { fetchAll(); fetchMyDay() }, [activeWorkspace?.id])
+    useEffect(() => { fetchAll() }, [activeWorkspace?.id])
 
     const today = new Date().toLocaleDateString('tr-TR', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -222,9 +231,11 @@ export default function DashboardPage() {
                     data={myDay}
                     loading={myDayLoading}
                     onMoodSubmit={handleMoodSubmit}
+                    onTaskAdded={fetchMyDay}
                     wsPrefix={wsPrefix}
                     userId={user?.id ?? ''}
-                    teamId={activeWorkspace?.id ?? ''}
+                    teamId={activeWorkspace?.id ?? teams[0]?.id ?? ''}
+                    teams={teams}
                 />
 
                 {/* Workspace'ler */}

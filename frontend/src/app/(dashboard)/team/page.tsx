@@ -69,6 +69,10 @@ export default function TeamPage() {
     const [isAddModalOpen, setIsAddModalOpen]       = useState(false);
     const [isWizardOpen, setIsWizardOpen]           = useState(false);
 
+    // ── Non-members (registered but not in team) ───────────────────────────────
+    const [nonMembers, setNonMembers]     = useState<{ id: string; full_name: string; email: string }[]>([]);
+    const [addingUserId, setAddingUserId] = useState<string | null>(null);
+
     // ── Data fetching ──────────────────────────────────────────────────────────
 
     const loadTeams = useCallback(async () => {
@@ -89,12 +93,14 @@ export default function TeamPage() {
     const loadMembers = useCallback(async (team: any) => {
         setMembersLoading(true);
         try {
-            const [membersData, workloadData] = await Promise.all([
+            const [membersData, workloadData, nonMembersData] = await Promise.all([
                 teamsApi.getMembers(team.id),
                 profilesApi.workload(team.id).catch(() => ({ members: [] })),
+                teamsApi.getNonMembers(team.id).catch(() => []),
             ]);
             setMembers(membersData || []);
             setWorkload((workloadData as any)?.members || []);
+            setNonMembers(nonMembersData || []);
         } finally {
             setMembersLoading(false);
         }
@@ -120,6 +126,20 @@ export default function TeamPage() {
         await teamsApi.addMember(selectedTeam.id, { email, role });
         await loadMembers(selectedTeam);
         await loadTeams();
+    };
+
+    const handleQuickAdd = async (user: { id: string; full_name: string; email: string }) => {
+        if (!selectedTeam) return;
+        setAddingUserId(user.id);
+        try {
+            await teamsApi.addMember(selectedTeam.id, { email: user.email, role: 'member' });
+            await loadMembers(selectedTeam);
+            await loadTeams();
+        } catch {
+            // ignore
+        } finally {
+            setAddingUserId(null);
+        }
     };
 
     // ── Derived data ───────────────────────────────────────────────────────────
@@ -294,6 +314,47 @@ export default function TeamPage() {
                     )}
                 </div>
             </div>
+
+            {/* Registered but not yet in team */}
+            {nonMembers.length > 0 && (
+                <div className="mt-6 bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                        <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                        <p className="text-[13px] font-semibold text-amber-800">
+                            {nonMembers.length} kişi sisteme kayıtlı ama bu takımda değil
+                        </p>
+                    </div>
+                    <div className="space-y-2">
+                        {nonMembers.map(u => {
+                            const { initials, color } = getInitials(u.full_name);
+                            return (
+                                <div key={u.id} className="flex items-center justify-between bg-white border border-amber-100 rounded-xl px-3 py-2.5">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className={`w-8 h-8 rounded-full ${color} flex items-center justify-center text-white text-[11px] font-bold shrink-0`}>
+                                            {initials}
+                                        </div>
+                                        <div>
+                                            <p className="text-[13px] font-semibold text-slate-900">{u.full_name}</p>
+                                            <p className="text-[11px] text-slate-400">{u.email}</p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={() => handleQuickAdd(u)}
+                                        disabled={addingUserId === u.id}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-[12px] font-semibold rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+                                    >
+                                        {addingUserId === u.id
+                                            ? <Loader2 size={12} className="animate-spin" />
+                                            : <UserPlus size={12} />
+                                        }
+                                        Takıma Ekle
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
 
             <NewMemberModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onAdd={handleAddMember} />
         </div>

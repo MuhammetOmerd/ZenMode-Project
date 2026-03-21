@@ -182,7 +182,7 @@ export default function HealthMatrixPage() {
           const IconComp = (iconMap as any)[stat.icon] || Heart;
           return (
             <motion.div
-              key={stat.key}
+              key={`health-stat-${idx}`}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, delay: idx * 0.08 }}
