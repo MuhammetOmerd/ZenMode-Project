@@ -79,6 +79,7 @@ export const tasksApi = {
     },
     create: async (data: {
         title: string
+        description?: string
         column_id?: string
         points?: number
         priority?: string
@@ -90,6 +91,7 @@ export const tasksApi = {
     },
     update: async (taskId: string, data: {
         title?: string
+        description?: string
         column_id?: string
         points?: number
         tags?: string[]
@@ -143,6 +145,48 @@ export const columnsApi = {
     },
 }
 
+// ── Dashboard Interfaces ─────────────────────────────────────────────
+export interface MyDayTask {
+  id: string
+  title: string
+  priority: string | null
+  column_title: string
+}
+
+export interface MyDayData {
+  tasks: {
+    mine: MyDayTask[]
+    total: number
+    completed: number
+  }
+  mood: {
+    today: number | null
+    today_emoji: string | null
+    week: (number | null)[]
+  }
+  time: {
+    today_minutes: number
+    active_entry: {
+      task_id: string
+      task_title: string
+      start_time: string
+    } | null
+  }
+  xp: {
+    total_points: number
+    level: number
+    today_points: number
+    next_level_points: number
+    badges_count: number
+  }
+  sprint: {
+    name: string
+    total_items: number
+    completed_items: number
+    days_left: number
+  } | null
+}
+
 // ── Dashboard API ───────────────────────────────────────────────────
 export const dashboardApi = {
     summary: async (teamId: string) => {
@@ -152,6 +196,10 @@ export const dashboardApi = {
     statsUpsert: async (teamId: string, key: string, value: any) => {
         const response = await api.post(`/dashboard/stats/upsert?team_id=${teamId}`, { key, value })
         return response.data
+    },
+    myDay: async (teamId: string): Promise<MyDayData> => {
+        const response = await api.get(`/dashboard/my-day?team_id=${teamId}`)
+        return response.data as MyDayData
     },
 }
 
@@ -443,6 +491,10 @@ export const teamsApi = {
     addMember: async (teamId: string, data: { email: string; role: string }) => {
         const response = await api.post(`/teams/${teamId}/members`, data)
         return response.data
+    },
+    getNonMembers: async (teamId: string) => {
+        const response = await api.get(`/teams/${teamId}/non-members`)
+        return response.data as { id: string; full_name: string; email: string }[]
     },
     removeMember: async (teamId: string, userId: string) => {
         await api.delete(`/teams/${teamId}/members/${userId}`)
