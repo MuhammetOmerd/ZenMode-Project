@@ -681,22 +681,8 @@ export default function WorkflowPage() {
         );
       })()}
 
-      {/* Legend */}
-      <div className="absolute bottom-6 right-6 bg-slate-50 border border-slate-200 p-4 rounded-xl shadow-lg z-20">
-        <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Harita Lejantı</h5>
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500/100" /> Tamamlandı</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-blue-500/100" /> Devam Ediyor</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-red-500/100" /> Engellendi / Kritik Yol</div>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-4 h-px bg-slate-500" /> Bağımlılık Bağlantısı</div>
-        </div>
-        <div className="mt-3 pt-3 border-t border-slate-200">
-          <p className="text-[10px] text-slate-500 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
-        </div>
-      </div>
-
       {/* Zoom Controls */}
-      <div className="absolute bottom-6 right-[220px] flex items-center gap-1 z-20 bg-slate-50 border border-slate-200 rounded-xl shadow-lg p-1">
+      <div className="absolute bottom-6 right-6 flex items-center gap-1 z-20 bg-slate-50 border border-slate-200 rounded-xl shadow-lg p-1">
         <button onClick={canvas.zoomOut} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
           <ZoomOut size={16} />
         </button>
@@ -1060,112 +1046,156 @@ export default function WorkflowPage() {
           </div>
         </div>
 
-        {/* Right Area — yatay tab bar + tam genişleyen içerik */}
-        <div className="flex-1 flex flex-col min-h-0">
+        {/* Content + Right Panel */}
+        <div className="flex-1 flex min-h-0 gap-3">
 
-          {/* Yatay tab bar — her zaman görünür */}
-          <div className="flex items-center gap-1.5 mb-3 shrink-0 flex-wrap">
-            {/* Header gizliyse geri getir butonu */}
-            {!headerVisible && (
-              <button
-                onClick={() => setHeaderVisible(true)}
-                title="Başlığı Göster"
-                className="w-8 h-8 bg-white border border-slate-200 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:border-slate-300 transition-all shadow-sm"
-              >
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                  <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </button>
-            )}
-            {TABS.map((tab) => {
-              const isActive = activeTab === tab.id;
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(isActive ? null : tab.id)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-semibold border transition-all ${
-                    isActive
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20'
-                      : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800 hover:border-slate-300 hover:bg-slate-50'
-                  }`}
+          {/* Main content area */}
+          <div className="flex-1 flex flex-col min-h-0">
+            <AnimatePresence mode="wait">
+              {activeTab ? (
+                <motion.div
+                  key={activeTab}
+                  initial={{ opacity: 0, y: 20, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                  transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                  className="flex-1 flex flex-col min-h-0 bg-slate-50 border border-slate-200 rounded-2xl shadow-lg shadow-black/10 overflow-hidden"
                 >
-                  <Icon size={13} />
-                  {tab.label}
-                  {tab.badge && (
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${isActive ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-500'}`}>
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  {activeTab === 'dependency-map' && renderDependencyMap()}
+                  {activeTab === 'gantt' && renderGantt()}
+                  {activeTab === 'bottleneck-list' && renderBottleneckList()}
+                  {activeTab === 'ai-insights' && renderAiInsights()}
 
-          {/* İçerik — seçilen tab genişler, yoksa boş durum */}
-          <AnimatePresence mode="wait">
-            {activeTab ? (
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 20, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -12, scale: 0.98 }}
-                transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-                className="flex-1 flex flex-col min-h-0 bg-slate-50 border border-slate-200 rounded-2xl shadow-lg shadow-black/10 overflow-hidden"
-              >
-                {activeTab === 'dependency-map' && renderDependencyMap()}
-                {activeTab === 'gantt' && renderGantt()}
-                {activeTab === 'bottleneck-list' && renderBottleneckList()}
-                {activeTab === 'ai-insights' && renderAiInsights()}
-
-                {/* Alt istatistikler */}
-                {(activeTab === 'dependency-map' || activeTab === 'gantt') && (
-                  <div className="border-t border-slate-200 bg-slate-50 shrink-0">
-                    <button
-                      onClick={() => setStatsCollapsed(c => !c)}
-                      className="w-full flex items-center justify-between px-6 py-1.5 hover:bg-black/5 transition-colors group"
-                    >
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Proje İstatistikleri</span>
-                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"
-                        className="text-slate-400 group-hover:text-slate-600 transition-transform duration-300"
-                        style={{ transform: statsCollapsed ? 'rotate(0deg)' : 'rotate(180deg)' }}
+                  {/* Alt istatistikler */}
+                  {(activeTab === 'dependency-map' || activeTab === 'gantt') && (
+                    <div className="border-t border-slate-200 bg-slate-50 shrink-0">
+                      <button
+                        onClick={() => setStatsCollapsed(c => !c)}
+                        className="w-full flex items-center justify-between px-6 py-1.5 hover:bg-black/5 transition-colors group"
                       >
-                        <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                      </svg>
-                    </button>
-                    <div
-                      className="overflow-hidden transition-all duration-300 ease-in-out"
-                      style={{ maxHeight: statsCollapsed ? '0px' : '120px', opacity: statsCollapsed ? 0 : 1 }}
-                    >
-                      <div className="grid grid-cols-4 gap-4 px-6 pb-5 pt-2">
-                        {stats.map(stat => (
-                          <div key={stat.key}>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{stat.label}</p>
-                            <div className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-0.5">{stat.value}</div>
-                            <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-500'}`}>{stat.sub_text}</p>
-                          </div>
-                        ))}
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Proje İstatistikleri</span>
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"
+                          className="text-slate-400 group-hover:text-slate-600 transition-transform duration-300"
+                          style={{ transform: statsCollapsed ? 'rotate(0deg)' : 'rotate(180deg)' }}
+                        >
+                          <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      </button>
+                      <div
+                        className="overflow-hidden transition-all duration-300 ease-in-out"
+                        style={{ maxHeight: statsCollapsed ? '0px' : '120px', opacity: statsCollapsed ? 0 : 1 }}
+                      >
+                        <div className="grid grid-cols-4 gap-4 px-6 pb-5 pt-2">
+                          {stats.map(stat => (
+                            <div key={stat.key}>
+                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{stat.label}</p>
+                              <div className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-0.5">{stat.value}</div>
+                              <p className={`text-[11px] font-medium ${stat.sub_color || 'text-slate-500'}`}>{stat.sub_text}</p>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
+                  )}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex-1 flex items-center justify-center"
+                >
+                  <div className="text-center text-slate-400 dark:text-slate-500">
+                    <Map size={36} className="mx-auto mb-3 opacity-30" />
+                    <p className="text-sm font-medium">Bir görünüm seçin</p>
+                    <p className="text-xs mt-1 opacity-70">Sağdaki sekmelerden birini tıklayın</p>
                   </div>
-                )}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="empty"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="flex-1 flex items-center justify-center"
-              >
-                <div className="text-center text-slate-400 dark:text-slate-500">
-                  <Map size={36} className="mx-auto mb-3 opacity-30" />
-                  <p className="text-sm font-medium">Bir görünüm seçin</p>
-                  <p className="text-xs mt-1 opacity-70">Yukarıdaki sekmelerden birini tıklayın</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Right Panel — dikey tab seçici */}
+          <div
+            className="flex flex-col shrink-0 relative transition-all duration-300 ease-in-out"
+            style={{ width: rightCollapsed ? '40px' : '156px' }}
+          >
+            {/* Collapse toggle */}
+            <button
+              onClick={() => setRightCollapsed(c => !c)}
+              className="absolute -left-3 top-4 z-10 w-6 h-6 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:border-slate-300 transition-all shadow-sm"
+              title={rightCollapsed ? 'Paneli Aç' : 'Paneli Kapat'}
+            >
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <path d={rightCollapsed ? 'M7 2L3 5l4 3' : 'M3 2l4 3-4 3'} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+
+            {/* Panel content */}
+            <div className="flex flex-col h-full pt-10 overflow-hidden">
+              {/* Header restore button */}
+              {!headerVisible && (
+                <button
+                  onClick={() => setHeaderVisible(true)}
+                  title="Başlığı Göster"
+                  className="mb-2 mx-auto w-8 h-8 bg-white border border-slate-200 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:border-slate-300 transition-all shadow-sm"
+                >
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                    <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+              )}
+
+              {/* Vertical tabs */}
+              <div className="flex flex-col gap-1.5">
+                {TABS.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(isActive ? null : tab.id)}
+                      title={rightCollapsed ? tab.label : undefined}
+                      className={`flex items-center gap-2 px-2.5 py-2.5 rounded-xl text-[12px] font-semibold border transition-all ${
+                        isActive
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20'
+                          : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800 hover:border-slate-300 hover:bg-slate-50'
+                      } ${rightCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <Icon size={14} className="shrink-0" />
+                      {!rightCollapsed && (
+                        <span className="truncate leading-tight text-left">{tab.label}</span>
+                      )}
+                      {!rightCollapsed && tab.badge && (
+                        <span className={`text-[9px] font-bold px-1 py-0.5 rounded shrink-0 ${isActive ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-500'}`}>
+                          {tab.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Harita Lejantı — bottom */}
+              {!rightCollapsed && (
+                <div className="mt-auto pt-4">
+                  <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
+                    <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Harita Lejantı</h5>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600"><span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" /> Tamamlandı</div>
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600"><span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" /> Devam Ediyor</div>
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600"><span className="w-2 h-2 rounded-full bg-red-500 shrink-0" /> Engellendi</div>
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600"><span className="w-4 h-px bg-slate-500 shrink-0" /> Bağımlılık</div>
+                    </div>
+                    <div className="mt-2 pt-2 border-t border-slate-200">
+                      <p className="text-[10px] text-slate-400 leading-relaxed">Çift tık: Düzenle<br />Sağ tık: Sil</p>
+                    </div>
+                  </div>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

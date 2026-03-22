@@ -87,6 +87,7 @@ export default function TasksPage() {
 
     const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
     const [defaultColumnId, setDefaultColumnId] = useState<string | undefined>(undefined);
+    const [filterPriority, setFilterPriority] = useState<string | null>(null);
     const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
     // ── Add Column State ────────────────────────────────────────────
@@ -169,9 +170,25 @@ export default function TasksPage() {
     // columnRefs: keyed by col.id, used for precise getBoundingClientRect hit-testing
     const columnRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-    const displayedTasks = tasks.map(t =>
-        t.id in pendingMoves ? { ...t, column_id: pendingMoves[t.id] } : t
-    );
+    const PRIORITY_OPTIONS = [
+        { id: 'urgent', label: 'Acil', color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-300', dot: 'bg-red-500' },
+        { id: 'high',   label: 'Yüksek', color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-300', dot: 'bg-orange-400' },
+        { id: 'medium', label: 'Orta', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-300', dot: 'bg-amber-400' },
+        { id: 'low',    label: 'Düşük', color: 'text-slate-500', bg: 'bg-slate-50', border: 'border-slate-300', dot: 'bg-slate-400' },
+    ];
+
+    const priorityBorderClass = (priority: string) => {
+        switch (priority) {
+            case 'urgent': return 'border-l-red-500';
+            case 'high':   return 'border-l-orange-400';
+            case 'medium': return 'border-l-amber-400';
+            default:       return 'border-l-transparent';
+        }
+    };
+
+    const displayedTasks = tasks
+        .map(t => t.id in pendingMoves ? { ...t, column_id: pendingMoves[t.id] } : t)
+        .filter(t => !filterPriority || t.priority === filterPriority);
 
     const openNewTask = (columnId?: string) => {
         setDefaultColumnId(columnId);
@@ -332,7 +349,7 @@ export default function TasksPage() {
             {/* Top Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5 shrink-0">
                 {/* Health Matrix */}
-                <div onClick={() => router.push(`${wsPrefix}/health-matrix`)} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-emerald-300 hover:bg-emerald-50/30">
+                <div onClick={() => router.push(`${wsPrefix}/health-matrix`)} className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between group transition-colors cursor-pointer hover:border-emerald-300 hover:bg-emerald-50/30">
                     <div className="flex items-center gap-4">
                         <div className="bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 text-emerald-600">
                             <Activity size={20} strokeWidth={2} />
@@ -348,7 +365,7 @@ export default function TasksPage() {
                 </div>
 
                 {/* Workflow */}
-                <div onClick={() => router.push(`${wsPrefix}/workflow`)} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-blue-300 hover:bg-blue-50/30">
+                <div onClick={() => router.push(`${wsPrefix}/workflow`)} className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between group transition-colors cursor-pointer hover:border-blue-300 hover:bg-blue-50/30">
                     <div className="flex items-center gap-4">
                         <div className="bg-blue-50 p-2.5 rounded-xl border border-blue-200 text-blue-600">
                             <Network size={20} strokeWidth={2} />
@@ -364,7 +381,7 @@ export default function TasksPage() {
                 </div>
 
                 {/* Risk */}
-                <div onClick={() => router.push(`${wsPrefix}/risks`)} className="bg-secondary/50 p-4 rounded-2xl border border-border flex items-center justify-between group transition-colors cursor-pointer hover:border-amber-300 hover:bg-amber-50/30">
+                <div onClick={() => router.push(`${wsPrefix}/risks`)} className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between group transition-colors cursor-pointer hover:border-amber-300 hover:bg-amber-50/30">
                     <div className="flex items-center gap-4">
                         <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200 text-amber-600">
                             <ShieldAlert size={20} strokeWidth={2} />
@@ -405,18 +422,46 @@ export default function TasksPage() {
                 </div>
             </div>
 
+            {/* Priority Filter Bar */}
+            <div className="flex items-center gap-2 mb-4 shrink-0 px-1 flex-wrap">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">Öncelik:</span>
+                <button
+                    onClick={() => setFilterPriority(null)}
+                    className={`px-3 py-1 rounded-full text-[12px] font-semibold border transition-all ${!filterPriority ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700'}`}
+                >
+                    Tümü
+                </button>
+                {PRIORITY_OPTIONS.map(p => (
+                    <button
+                        key={p.id}
+                        onClick={() => setFilterPriority(filterPriority === p.id ? null : p.id)}
+                        className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold border transition-all ${filterPriority === p.id ? `${p.bg} ${p.color} ${p.border}` : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700'}`}
+                    >
+                        <span className={`w-1.5 h-1.5 rounded-full ${p.dot}`} />
+                        {p.label}
+                    </button>
+                ))}
+                {filterPriority && (
+                    <span className="text-[11px] text-slate-400 ml-1">
+                        — filtre aktif
+                    </span>
+                )}
+            </div>
+
             {/* Kanban Board */}
-            <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4">
-                <div className="flex gap-4 h-full min-w-max px-1">
+            <div className="overflow-x-auto pb-4">
+                <div className="flex gap-4 min-w-max px-1 items-start">
                     {columns.map(col => {
                         const colTasks = displayedTasks.filter(t => t.column_id === col.id);
+                        const urgentCount = colTasks.filter(t => t.priority === 'urgent').length;
+                        const highCount = colTasks.filter(t => t.priority === 'high').length;
                         const isOver = dragOverColId === col.id;
 
                         return (
                             <div
                                 key={col.id}
                                 ref={(el) => { columnRefs.current[col.id] = el; }}
-                                className={`w-[320px] shrink-0 flex flex-col rounded-2xl border p-3 transition-all duration-150
+                                className={`w-[285px] shrink-0 flex flex-col rounded-2xl border p-3 transition-all duration-150 max-h-[calc(100vh-360px)] min-h-[200px]
                                     ${isOver
                                         ? 'bg-blue-50 border-blue-400 ring-2 ring-blue-300 ring-offset-1 scale-[1.01]'
                                         : 'bg-slate-50 border-slate-200'
@@ -439,9 +484,23 @@ export default function TasksPage() {
                                         ) : (
                                             <>
                                                 <h3 className="text-[13px] font-semibold text-slate-900 truncate">{col.title}</h3>
-                                                <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 shrink-0">
-                                                    {colTasks.length}
-                                                </span>
+                                                <div className="flex items-center gap-1 shrink-0">
+                                                    <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                                                        {colTasks.length}
+                                                    </span>
+                                                    {urgentCount > 0 && (
+                                                        <span className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" />
+                                                            {urgentCount}
+                                                        </span>
+                                                    )}
+                                                    {highCount > 0 && (
+                                                        <span className="text-[10px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-orange-400 inline-block" />
+                                                            {highCount}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </>
                                         )}
                                     </div>
@@ -498,7 +557,7 @@ export default function TasksPage() {
                                             <div
                                                 key={task.id}
                                                 onPointerDown={(e) => handleCardPointerDown(e, task)}
-                                                className={`bg-secondary/80 border border-border rounded-xl p-3.5 hover:border-slate-300 hover:bg-secondary transition-all group select-none
+                                                className={`bg-white border border-slate-200 border-l-4 ${priorityBorderClass(task.priority)} rounded-xl p-3.5 hover:border-slate-300 transition-all group select-none
                                                     ${isDragging
                                                         ? 'opacity-40 scale-95 cursor-grabbing shadow-lg ring-2 ring-blue-300'
                                                         : 'cursor-grab hover:shadow-md hover:-translate-y-0.5'
@@ -511,11 +570,16 @@ export default function TasksPage() {
                                                                 {tag}
                                                             </span>
                                                         ))}
-                                                        {(task.priority === 'high' || task.priority === 'urgent') && (
-                                                            <span className="text-[10px] font-semibold uppercase tracking-wider bg-red-50 text-red-600 px-1.5 py-0.5 rounded border border-red-200 flex items-center gap-1">
-                                                                <AlertTriangle size={10} /> {task.priority === 'urgent' ? 'Acil' : 'Yüksek'}
-                                                            </span>
-                                                        )}
+                                                        {task.priority && task.priority !== 'low' && (() => {
+                                                            const p = PRIORITY_OPTIONS.find(o => o.id === task.priority);
+                                                            if (!p) return null;
+                                                            return (
+                                                                <span className={`text-[10px] font-semibold uppercase tracking-wider ${p.bg} ${p.color} px-1.5 py-0.5 rounded border ${p.border} flex items-center gap-1`}>
+                                                                    {task.priority === 'urgent' && <AlertTriangle size={9} />}
+                                                                    {p.label}
+                                                                </span>
+                                                            );
+                                                        })()}
                                                     </div>
                                                     {/* Drag handle + 3-dot menu */}
                                                     <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -692,10 +756,10 @@ export default function TasksPage() {
                         className="fixed z-[9999] pointer-events-none rotate-1 drop-shadow-2xl"
                         style={{ left: dragPos.x, top: dragPos.y, width: 300, transition: 'none' }}
                     >
-                        <div className="bg-white border-2 border-blue-400 rounded-xl p-3.5 opacity-95">
-                            {t.priority === 'high' && (
+                        <div className={`bg-white border-2 border-blue-400 border-l-4 ${priorityBorderClass(t.priority)} rounded-xl p-3.5 opacity-95`}>
+                            {(t.priority === 'high' || t.priority === 'urgent') && (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider bg-red-50 text-red-600 px-1.5 py-0.5 rounded border border-red-200 mb-2">
-                                    <AlertTriangle size={10} /> Yüksek
+                                    <AlertTriangle size={10} /> {t.priority === 'urgent' ? 'Acil' : 'Yüksek'}
                                 </span>
                             )}
                             <h4 className="font-semibold text-[13px] text-slate-900 leading-snug">{t.title}</h4>

@@ -1,34 +1,41 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { sprintsApi } from '@/lib/api'
+import { useWorkspaceStore } from '@/stores/workspace-store'
+import { useToast } from '@/components/shared/Toast'
+import { usePagePresence } from '@/hooks/useWebSocket'
 import {
-    GitBranch, Plus, Calendar, Target, TrendingUp, Zap,
-    ChevronRight, Trash2, GripVertical, X, Brain,
+    GitBranch, Plus, Calendar, Target, TrendingUp,
+    Trash2, X, Brain, Play, CheckCircle,
+    Loader2, AlertTriangle, BarChart2, Clock,
+    Pencil, Check, ArrowRight,
 } from 'lucide-react'
 
+// ── Types ────────────────────────────────────────────────────────
+
 interface Sprint {
-    id: number
+    id: string
     name: string
     goal: string
     start_date: string
     end_date: string
-    status: string
+    status: 'planning' | 'active' | 'completed'
     team_id?: string
-    items?: BacklogItem[]
     total_points?: number
     completed_points?: number
     items_count?: number
     progress?: number
+    items?: BacklogItem[]
 }
 
 interface BacklogItem {
-    id: number
+    id: string
     title: string
     description: string
     story_points: number | null
-    priority: string
-    sprint_id: number | null
+    priority: 'urgent' | 'high' | 'medium' | 'low'
+    sprint_id: string | null
     assignee_id: string | null
     labels: string[]
     column: string
@@ -41,455 +48,805 @@ interface Estimation {
     alternatives: number[]
 }
 
-const COLUMNS = [
-    { id: 'backlog', label: 'Backlog', color: 'bg-slate-500' },
-    { id: 'todo', label: 'Yapılacak', color: 'bg-blue-500' },
-    { id: 'in_progress', label: 'Devam Eden', color: 'bg-amber-500' },
-    { id: 'in_review', label: 'İnceleme', color: 'bg-purple-500' },
-    { id: 'done', label: 'Tamamlandı', color: 'bg-green-500' },
-]
-
-const STORY_POINT_OPTIONS = [1, 2, 3, 5, 8, 13, 21]
-
-const PRIORITY_COLORS: Record<string, string> = {
-    urgent: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
-    high: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300',
-    medium: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300',
-    low: 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300',
+interface VelocityData {
+    average_velocity: number
+    sprints: { sprint_name: string; completed_points: number; sprint_id: string }[]
+    trend: string
 }
 
+// ── Constants ─────────────────────────────────────────────────────
+
+const COLUMNS = [
+    { id: 'backlog',     label: 'Backlog',      color: 'bg-slate-400'   },
+    { id: 'todo',        label: 'Yapılacak',    color: 'bg-blue-500'    },
+    { id: 'in_progress', label: 'Devam Eden',   color: 'bg-amber-500'   },
+    { id: 'in_review',   label: 'İnceleme',     color: 'bg-purple-500'  },
+    { id: 'done',        label: 'Tamamlandı',   color: 'bg-emerald-500' },
+]
+
+const SP_OPTIONS = [1, 2, 3, 5, 8, 13, 21]
+
+const PRIORITY_CFG = {
+    urgent: { label: 'Acil',    bg: 'bg-red-50',    text: 'text-red-700',    borderL: 'border-l-red-500'    },
+    high:   { label: 'Yüksek',  bg: 'bg-orange-50', text: 'text-orange-700', borderL: 'border-l-orange-400' },
+    medium: { label: 'Orta',    bg: 'bg-blue-50',   text: 'text-blue-700',   borderL: 'border-l-blue-400'   },
+    low:    { label: 'Düşük',   bg: 'bg-slate-50',  text: 'text-slate-500',  borderL: 'border-l-slate-200'  },
+} as const
+
+// ── Helpers ───────────────────────────────────────────────────────
+
+const fmt = (d: string) => {
+    if (!d) return ''
+    return new Date(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
+}
+
+const daysLeft = (end: string) =>
+    Math.ceil((new Date(end).getTime() - Date.now()) / 86_400_000)
+
+// ── Component ─────────────────────────────────────────────────────
+
 export default function SprintsPage() {
-    const [sprints, setSprints] = useState<Sprint[]>([])
-    const [selectedSprint, setSelectedSprint] = useState<Sprint | null>(null)
-    const [backlogItems, setBacklogItems] = useState<BacklogItem[]>([])
-    const [loading, setLoading] = useState(true)
-    const [showNewSprint, setShowNewSprint] = useState(false)
-    const [showNewItem, setShowNewItem] = useState(false)
-    const [activeView, setActiveView] = useState<'kanban' | 'list'>('kanban')
-    const [estimation, setEstimation] = useState<Estimation | null>(null)
+    const { showToast } = useToast()
+    const { activeWorkspace } = useWorkspaceStore()
+    const teamId = activeWorkspace?.id || ''
 
-    const [newSprint, setNewSprint] = useState({
-        name: '', goal: '', start_date: '', end_date: ''
-    })
-    const [newItem, setNewItem] = useState({
-        title: '', description: '', story_points: 3, priority: 'medium', column: 'backlog'
-    })
+    usePagePresence('/sprints')
 
-    useEffect(() => {
-        loadSprints()
-    }, [])
+    // ── Data ──────────────────────────────────────────────────────
+    const [sprints,  setSprints]  = useState<Sprint[]>([])
+    const [selected, setSelected] = useState<Sprint | null>(null)
+    const [items,    setItems]    = useState<BacklogItem[]>([])
+    const [velocity, setVelocity] = useState<VelocityData | null>(null)
+    const [loading,  setLoading]  = useState(true)
+    const [itemLoading, setItemLoading] = useState(false)
 
-    // ESC key closes open modals
+    // ── UI ────────────────────────────────────────────────────────
+    const [showNewSprint,  setShowNewSprint]  = useState(false)
+    const [showNewItem,    setShowNewItem]    = useState(false)
+    const [estimation,     setEstimation]     = useState<Estimation | null>(null)
+    const [estimating,     setEstimating]     = useState(false)
+    const [statusLoading,  setStatusLoading]  = useState(false)
+    const [editingItemId,  setEditingItemId]  = useState<string | null>(null)
+    const [confirmDelSprint, setConfirmDelSprint] = useState(false)
+    const [confirmDelItem,   setConfirmDelItem]   = useState<string | null>(null)
+    const [pendingMoves,   setPendingMoves]   = useState<Record<string, string>>({})
+
+    // ── Forms ─────────────────────────────────────────────────────
+    const [newSprint, setNewSprint] = useState({ name: '', goal: '', start_date: '', end_date: '' })
+    const [newItem,   setNewItem]   = useState({ title: '', description: '', story_points: 3, priority: 'medium', column: 'todo' })
+    const [editForm,  setEditForm]  = useState({ title: '', story_points: 3, priority: 'medium' })
+
+    // ── Drag ──────────────────────────────────────────────────────
+    const [draggingId,  setDraggingId]  = useState<string | null>(null)
+    const [dragOverCol, setDragOverCol] = useState<string | null>(null)
+    const [dragPos,     setDragPos]     = useState({ x: 0, y: 0 })
+    const dragRef   = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number; live: boolean } | null>(null)
+    const colRefs   = useRef<Record<string, HTMLDivElement | null>>({})
+
+    // ── Effects ───────────────────────────────────────────────────
+    useEffect(() => { load() }, [teamId])
+
     useEffect(() => {
         const handler = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                if (showNewItem) { setShowNewItem(false); setEstimation(null) }
-                else if (showNewSprint) setShowNewSprint(false)
-            }
+            if (e.key !== 'Escape') return
+            if (showNewItem) { setShowNewItem(false); setEstimation(null) }
+            else if (showNewSprint) setShowNewSprint(false)
         }
-        document.addEventListener('keydown', handler)
-        return () => document.removeEventListener('keydown', handler)
+        window.addEventListener('keydown', handler)
+        return () => window.removeEventListener('keydown', handler)
     }, [showNewItem, showNewSprint])
 
-    const loadSprints = async () => {
+    // auto-cancel delete confirm
+    useEffect(() => {
+        if (!confirmDelSprint) return
+        const t = setTimeout(() => setConfirmDelSprint(false), 3000)
+        return () => clearTimeout(t)
+    }, [confirmDelSprint])
+
+    useEffect(() => {
+        if (!confirmDelItem) return
+        const t = setTimeout(() => setConfirmDelItem(null), 3000)
+        return () => clearTimeout(t)
+    }, [confirmDelItem])
+
+    // ── Data Loaders ──────────────────────────────────────────────
+    const load = async () => {
         setLoading(true)
         try {
-            const data = await sprintsApi.list()
-            setSprints(data)
-            if (data.length > 0) {
-                await loadSprintDetails(data[0])
-            }
-        } catch (err) {
-            console.error(err)
+            const [list, vel] = await Promise.all([
+                sprintsApi.list(teamId || undefined),
+                sprintsApi.velocity(teamId || undefined),
+            ])
+            setSprints(list)
+            setVelocity(vel)
+            const pick = list.find((s: Sprint) => s.status === 'active') || list[0]
+            if (pick) await loadDetail(pick)
+        } catch {
+            showToast('Veriler yüklenemedi', 'error')
         } finally {
             setLoading(false)
         }
     }
 
-    const loadSprintDetails = async (sprint: Sprint) => {
+    const loadDetail = async (sprint: Sprint) => {
+        setItemLoading(true)
         try {
-            const detail = await sprintsApi.getById(String(sprint.id))
-            setSelectedSprint(detail)
-            setBacklogItems(detail.items || [])
-        } catch (err) {
-            console.error(err)
+            const detail = await sprintsApi.getById(sprint.id)
+            setSelected(detail)
+            setItems(detail.items || [])
+        } catch {
+            showToast('Sprint yüklenemedi', 'error')
+        } finally {
+            setItemLoading(false)
         }
     }
 
+    // ── Handlers ──────────────────────────────────────────────────
     const handleCreateSprint = async () => {
-        if (!newSprint.name || !newSprint.start_date || !newSprint.end_date) return
+        if (!newSprint.name.trim() || !newSprint.start_date || !newSprint.end_date) {
+            showToast('Ad ve tarihler zorunlu', 'error'); return
+        }
         try {
-            const created = await sprintsApi.create(newSprint)
+            const created = await sprintsApi.create({ ...newSprint, team_id: teamId || undefined })
             setShowNewSprint(false)
             setNewSprint({ name: '', goal: '', start_date: '', end_date: '' })
-            await loadSprints()
-            await loadSprintDetails(created)
-        } catch (err: any) {
-            alert(err.response?.data?.detail || 'Hata')
+            showToast(`"${created.name}" oluşturuldu`, 'success')
+            const updated = await sprintsApi.list(teamId || undefined)
+            setSprints(updated)
+            await loadDetail(created)
+        } catch {
+            showToast('Sprint oluşturulamadı', 'error')
         }
     }
 
     const handleCreateItem = async () => {
-        if (!newItem.title) return
+        if (!newItem.title.trim() || !selected) return
         try {
             await sprintsApi.createBacklogItem({
                 ...newItem,
-                sprint_id: selectedSprint?.id,
-            })
+                sprint_id: selected.id as any,
+                team_id: teamId || undefined,
+            } as any)
             setShowNewItem(false)
-            setNewItem({ title: '', description: '', story_points: 3, priority: 'medium', column: 'backlog' })
-            if (selectedSprint) await loadSprintDetails(selectedSprint)
-        } catch (err: any) {
-            alert(err.response?.data?.detail || 'Hata')
+            setEstimation(null)
+            setNewItem({ title: '', description: '', story_points: 3, priority: 'medium', column: 'todo' })
+            showToast('Görev eklendi', 'success')
+            await loadDetail(selected)
+        } catch {
+            showToast('Görev eklenemedi', 'error')
         }
     }
 
-    const handleMoveItem = async (itemId: number, newColumn: string) => {
+    const handleMoveItem = async (itemId: string, column: string) => {
+        const item = displayedItems.find(i => i.id === itemId)
+        if (!item || item.column === column) return
+        setPendingMoves(p => ({ ...p, [itemId]: column }))
         try {
-            await sprintsApi.moveBacklogItem(String(itemId), newColumn)
-            if (selectedSprint) await loadSprintDetails(selectedSprint)
-        } catch (err) {
-            console.error(err)
+            await sprintsApi.moveBacklogItem(itemId, column)
+            setItems(prev => {
+                const next = prev.map(i => i.id === itemId ? { ...i, column } : i)
+                if (selected) {
+                    const total = next.reduce((s, i) => s + (i.story_points || 0), 0)
+                    const done  = next.filter(i => i.column === 'done').reduce((s, i) => s + (i.story_points || 0), 0)
+                    setSelected(s => s ? { ...s, completed_points: done, total_points: total, progress: total ? Math.round(done / total * 100) : 0 } : s)
+                }
+                return next
+            })
+            setPendingMoves(p => { const m = { ...p }; delete m[itemId]; return m })
+        } catch {
+            setPendingMoves(p => { const m = { ...p }; delete m[itemId]; return m })
+            showToast('Taşıma başarısız', 'error')
         }
     }
 
-    const handleDeleteItem = async (itemId: number) => {
+    const handleDeleteItem = async (itemId: string) => {
+        if (confirmDelItem !== itemId) { setConfirmDelItem(itemId); return }
         try {
-            await sprintsApi.deleteBacklogItem(String(itemId))
-            if (selectedSprint) await loadSprintDetails(selectedSprint)
-        } catch (err) {
-            console.error(err)
+            await sprintsApi.deleteBacklogItem(itemId)
+            setItems(prev => prev.filter(i => i.id !== itemId))
+            setConfirmDelItem(null)
+            showToast('Görev silindi', 'success')
+            if (selected) await loadDetail(selected)
+        } catch {
+            showToast('Silme başarısız', 'error')
         }
     }
 
-    const handleDeleteSprint = async (sprintId: number) => {
+    const handleSaveEdit = async (itemId: string) => {
         try {
-            await sprintsApi.delete(String(sprintId))
-            setSelectedSprint(null)
-            loadSprints()
-        } catch (err) {
-            console.error(err)
+            await sprintsApi.updateBacklogItem(itemId, editForm)
+            setItems(prev => prev.map(i => i.id === itemId ? { ...i, ...editForm } : i))
+            setEditingItemId(null)
+            showToast('Kaydedildi', 'success')
+        } catch {
+            showToast('Güncelleme başarısız', 'error')
+        }
+    }
+
+    const handleStatus = async (status: string) => {
+        if (!selected) return
+        setStatusLoading(true)
+        try {
+            await sprintsApi.update(selected.id, { status })
+            setSelected(s => s ? { ...s, status: status as any } : s)
+            setSprints(prev => prev.map(s => s.id === selected.id ? { ...s, status: status as any } : s))
+            showToast(status === 'active' ? 'Sprint başlatıldı! 🚀' : 'Sprint tamamlandı! 🎉', 'success')
+            if (status === 'completed') {
+                const vel = await sprintsApi.velocity(teamId || undefined)
+                setVelocity(vel)
+            }
+        } catch {
+            showToast('Durum güncellenemedi', 'error')
+        } finally {
+            setStatusLoading(false)
+        }
+    }
+
+    const handleDeleteSprint = async () => {
+        if (!selected) return
+        if (!confirmDelSprint) { setConfirmDelSprint(true); return }
+        try {
+            await sprintsApi.delete(selected.id)
+            setSelected(null)
+            setItems([])
+            setConfirmDelSprint(false)
+            showToast('Sprint silindi', 'success')
+            const updated = await sprintsApi.list(teamId || undefined)
+            setSprints(updated)
+            if (updated.length > 0) await loadDetail(updated[0])
+        } catch {
+            showToast('Sprint silinemedi', 'error')
         }
     }
 
     const handleEstimate = async () => {
-        if (!newItem.title) return
+        if (!newItem.title.trim()) return
+        setEstimating(true)
         try {
             const est = await sprintsApi.estimate(newItem.title, newItem.description)
             setEstimation(est)
-            // Find closest valid story point option to the AI estimate
-            const estimated = est.estimated_points
-            const closest = STORY_POINT_OPTIONS.reduce((prev, curr) =>
-                Math.abs(curr - estimated) < Math.abs(prev - estimated) ? curr : prev
+            const closest = SP_OPTIONS.reduce((a, b) =>
+                Math.abs(b - est.estimated_points) < Math.abs(a - est.estimated_points) ? b : a
             )
-            setNewItem({ ...newItem, story_points: closest })
-        } catch (err) {
-            console.error(err)
+            setNewItem(p => ({ ...p, story_points: closest }))
+        } catch {
+            showToast('AI tahmini başarısız', 'error')
+        } finally {
+            setEstimating(false)
         }
     }
 
-    const handleUpdateSprintStatus = async (status: string) => {
-        if (!selectedSprint) return
-        try {
-            await sprintsApi.update(String(selectedSprint.id), { status })
-            loadSprints()
-            if (selectedSprint) await loadSprintDetails(selectedSprint)
-        } catch (err) {
-            console.error(err)
+    // ── Drag & drop ───────────────────────────────────────────────
+    const getColAt = (x: number, y: number) => {
+        for (const [id, el] of Object.entries(colRefs.current)) {
+            if (!el) continue
+            const r = el.getBoundingClientRect()
+            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return id
         }
+        return null
     }
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+    const onPointerDown = (e: React.PointerEvent, item: BacklogItem) => {
+        if (e.button !== 0 || editingItemId === item.id) return
+        e.preventDefault()
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+        dragRef.current = { id: item.id, sx: e.clientX, sy: e.clientY, ox: e.clientX - rect.left, oy: e.clientY - rect.top, live: false }
+
+        const onMove = (ev: PointerEvent) => {
+            const st = dragRef.current
+            if (!st) return
+            if (!st.live) {
+                if (Math.hypot(ev.clientX - st.sx, ev.clientY - st.sy) < 5) return
+                st.live = true; setDraggingId(st.id)
+            }
+            setDragPos({ x: ev.clientX - st.ox, y: ev.clientY - st.oy })
+            setDragOverCol(getColAt(ev.clientX, ev.clientY))
+        }
+        const onUp = (ev: PointerEvent) => {
+            document.removeEventListener('pointermove', onMove)
+            document.removeEventListener('pointerup', onUp)
+            const st = dragRef.current; dragRef.current = null
+            if (!st) return
+            if (st.live) { const c = getColAt(ev.clientX, ev.clientY); if (c) handleMoveItem(st.id, c) }
+            setDraggingId(null); setDragOverCol(null)
+        }
+        document.addEventListener('pointermove', onMove)
+        document.addEventListener('pointerup', onUp)
+    }
+
+    const displayedItems = items.map(i => i.id in pendingMoves ? { ...i, column: pendingMoves[i.id] } : i)
+    const maxVel = velocity ? Math.max(...velocity.sprints.map(s => s.completed_points), 1) : 1
+    const days = selected ? daysLeft(selected.end_date) : 0
+
+    // ── Loading ───────────────────────────────────────────────────
+    if (loading) return (
+        <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+                <Loader2 size={32} className="animate-spin text-violet-500 mx-auto mb-3" />
+                <p className="text-[13px] text-slate-400">Sprintler yükleniyor...</p>
             </div>
-        )
-    }
+        </div>
+    )
 
+    // ── Render ────────────────────────────────────────────────────
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <GitBranch className="text-violet-500" size={28} />
-                        Sprint Planlama
-                    </h1>
-                    <p className="text-slate-500 dark:text-slate-400 mt-1">Agile sprint yönetimi ve Kanban board</p>
-                </div>
-                <button
-                    onClick={() => setShowNewSprint(true)}
-                    className="px-4 py-2 bg-violet-600 text-white rounded-xl hover:bg-violet-700 transition flex items-center gap-2"
-                >
-                    <Plus size={16} />
-                    Yeni Sprint
-                </button>
-            </div>
+        <div className="h-full flex gap-5 min-h-0">
 
-            {/* Sprint Selector */}
-            <div className="flex gap-3 overflow-x-auto pb-2">
-                {sprints.map(sprint => (
+            {/* ── Left sidebar ──────────────────────────────────── */}
+            <div className="w-60 shrink-0 flex flex-col gap-3 overflow-y-auto">
+
+                <div className="flex items-center justify-between">
+                    <h2 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Sprintler</h2>
                     <button
-                        key={sprint.id}
-                        onClick={() => loadSprintDetails(sprint)}
-                        className={`px-4 py-3 rounded-xl border text-left whitespace-nowrap transition min-w-[200px] ${
-                            selectedSprint?.id === sprint.id
-                                ? 'bg-violet-50 dark:bg-violet-900/20 border-violet-300 dark:border-violet-700'
-                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-violet-200 dark:hover:border-violet-600'
-                        }`}
+                        onClick={() => setShowNewSprint(true)}
+                        className="w-7 h-7 rounded-lg bg-violet-100 text-violet-600 hover:bg-violet-200 flex items-center justify-center transition-colors"
+                        title="Yeni Sprint"
                     >
-                        <div className="flex items-center justify-between mb-1">
-                            <span className="font-medium text-sm text-slate-900 dark:text-white">{sprint.name}</span>
-                            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${
-                                sprint.status === 'active' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                : sprint.status === 'completed' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
-                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                            }`}>
-                                {sprint.status === 'active' ? 'Aktif' : sprint.status === 'completed' ? 'Bitti' : 'Planlama'}
+                        <Plus size={14} />
+                    </button>
+                </div>
+
+                {/* Sprint list */}
+                <div className="space-y-1.5">
+                    {sprints.length === 0 && (
+                        <div className="text-center py-10">
+                            <GitBranch size={28} className="mx-auto text-slate-300 mb-2" />
+                            <p className="text-[12px] text-slate-400 mb-3">Henüz sprint yok</p>
+                            <button onClick={() => setShowNewSprint(true)} className="text-[12px] text-violet-600 hover:underline">+ Oluştur</button>
+                        </div>
+                    )}
+                    {sprints.map(sprint => {
+                        const isActive = selected?.id === sprint.id
+                        const sc = sprint.status === 'active'     ? { bg: 'bg-emerald-100', text: 'text-emerald-700', label: 'Aktif' }
+                                 : sprint.status === 'completed'  ? { bg: 'bg-blue-100',    text: 'text-blue-700',    label: 'Bitti' }
+                                 :                                  { bg: 'bg-slate-100',    text: 'text-slate-500',   label: 'Planlama' }
+                        return (
+                            <button
+                                key={sprint.id}
+                                onClick={() => loadDetail(sprint)}
+                                className={`w-full text-left p-3 rounded-xl border transition-all ${isActive ? 'bg-violet-50 border-violet-200 shadow-sm' : 'bg-white border-slate-200 hover:border-violet-200 hover:bg-violet-50/40'}`}
+                            >
+                                <div className="flex items-center justify-between mb-1 gap-1">
+                                    <span className={`font-semibold text-[12px] truncate ${isActive ? 'text-violet-900' : 'text-slate-800'}`}>{sprint.name}</span>
+                                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${sc.bg} ${sc.text}`}>{sc.label}</span>
+                                </div>
+                                <p className="text-[10px] text-slate-400">{fmt(sprint.start_date)} → {fmt(sprint.end_date)}</p>
+                            </button>
+                        )
+                    })}
+                </div>
+
+                {/* Velocity chart */}
+                {velocity && velocity.sprints.length > 0 && (
+                    <div>
+                        <div className="h-px bg-slate-200 mb-4 mt-1" />
+                        <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                            <BarChart2 size={11} /> Velocity
+                        </h3>
+                        <div className="flex items-end gap-1.5 h-14">
+                            {[...velocity.sprints].reverse().map((v, i) => (
+                                <div key={i} className="flex-1 flex flex-col items-center gap-0.5" title={`${v.sprint_name}: ${v.completed_points} SP`}>
+                                    <span className="text-[9px] text-slate-400 font-semibold">{v.completed_points}</span>
+                                    <div
+                                        className="w-full bg-violet-400 rounded-t opacity-80 hover:opacity-100 transition-opacity"
+                                        style={{ height: `${Math.max((v.completed_points / maxVel) * 40, 3)}px` }}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex items-center justify-between mt-2 text-[10px] text-slate-400">
+                            <span>Ort. <span className="font-bold text-slate-600">{velocity.average_velocity}</span> SP</span>
+                            <span className={velocity.trend === 'up' ? 'text-emerald-600 font-semibold' : ''}>
+                                {velocity.trend === 'up' ? '↑ Artıyor' : '→ Stabil'}
                             </span>
                         </div>
-                        <p className="text-xs text-slate-400">{sprint.start_date} → {sprint.end_date}</p>
-                    </button>
-                ))}
-                {sprints.length === 0 && (
-                    <p className="text-slate-400 text-sm">Henüz sprint oluşturulmamış</p>
+                    </div>
                 )}
             </div>
 
-            {/* Sprint Details */}
-            {selectedSprint && (
-                <>
-                    {/* Sprint Stats */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                        <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700">
-                            <div className="flex items-center gap-3 mb-2">
-                                <div className="p-2 bg-violet-50 dark:bg-violet-900/30 rounded-lg">
-                                    <Target className="text-violet-600 dark:text-violet-400" size={20} />
-                                </div>
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Toplam SP</span>
-                            </div>
-                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{selectedSprint.total_points ?? 0}</p>
-                        </div>
-                        <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700">
-                            <div className="flex items-center gap-3 mb-2">
-                                <div className="p-2 bg-green-50 dark:bg-green-900/30 rounded-lg">
-                                    <TrendingUp className="text-green-600 dark:text-green-400" size={20} />
-                                </div>
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Tamamlanan</span>
-                            </div>
-                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{selectedSprint.completed_points ?? 0} SP</p>
-                        </div>
-                        <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700">
-                            <div className="flex items-center gap-3 mb-2">
-                                <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
-                                    <Zap className="text-blue-600 dark:text-blue-400" size={20} />
-                                </div>
-                                <span className="text-sm text-slate-500 dark:text-slate-400">İlerleme</span>
-                            </div>
-                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{selectedSprint.progress ?? 0}%</p>
-                        </div>
-                        <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700">
-                            <div className="flex items-center gap-3 mb-2">
-                                <div className="p-2 bg-amber-50 dark:bg-amber-900/30 rounded-lg">
-                                    <Calendar className="text-amber-600 dark:text-amber-400" size={20} />
-                                </div>
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Öğe Sayısı</span>
-                            </div>
-                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{selectedSprint.items_count ?? 0}</p>
+            {/* ── Main content ──────────────────────────────────── */}
+            <div className="flex-1 flex flex-col min-h-0 gap-4">
+
+                {!selected ? (
+                    <div className="flex-1 flex items-center justify-center">
+                        <div className="text-center">
+                            <GitBranch size={44} className="mx-auto text-slate-200 mb-4" />
+                            <h3 className="text-base font-semibold text-slate-400 mb-1">Sprint seçin veya oluşturun</h3>
+                            <p className="text-[13px] text-slate-400 mb-4">Sol panelden bir sprint seçin</p>
+                            <button
+                                onClick={() => setShowNewSprint(true)}
+                                className="px-4 py-2 bg-violet-600 text-white rounded-xl text-[13px] font-semibold hover:bg-violet-700 transition"
+                            >
+                                <Plus size={13} className="inline mr-1.5" />İlk Sprinti Oluştur
+                            </button>
                         </div>
                     </div>
-
-                    {/* Sprint Actions */}
-                    <div className="flex items-center gap-3">
-                        <button
-                            onClick={() => setShowNewItem(true)}
-                            className="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition flex items-center gap-2 text-sm"
-                        >
-                            <Plus size={14} />
-                            Yeni Öğe
-                        </button>
-                        {selectedSprint.status === 'planning' && (
-                            <button
-                                onClick={() => handleUpdateSprintStatus('active')}
-                                className="px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 transition text-sm"
-                            >
-                                Sprint Başlat
-                            </button>
-                        )}
-                        {selectedSprint.status === 'active' && (
-                            <button
-                                onClick={() => handleUpdateSprintStatus('completed')}
-                                className="px-4 py-2 bg-amber-600 text-white rounded-xl hover:bg-amber-700 transition text-sm"
-                            >
-                                Sprint Tamamla
-                            </button>
-                        )}
-                        <button
-                            onClick={() => handleDeleteSprint(selectedSprint.id)}
-                            className="px-4 py-2 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition text-sm ml-auto"
-                        >
-                            <Trash2 size={14} />
-                        </button>
-                    </div>
-
-                    {/* Kanban Board */}
-                    <div className="grid grid-cols-5 gap-4 min-h-[400px]">
-                        {COLUMNS.map(col => {
-                            const items = backlogItems.filter(b => b.column === col.id)
-                            return (
-                                <div key={col.id} className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-3">
-                                    <div className="flex items-center gap-2 mb-3 px-1">
-                                        <div className={`w-2 h-2 rounded-full ${col.color}`} />
-                                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{col.label}</span>
-                                        <span className="ml-auto text-xs text-slate-400 bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded-full">
-                                            {items.length}
+                ) : (
+                    <>
+                        {/* Sprint header card */}
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shrink-0 shadow-sm">
+                            <div className="flex items-start justify-between gap-4">
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                                        <h1 className="text-lg font-bold text-slate-900 truncate">{selected.name}</h1>
+                                        {selected.status === 'active' && (
+                                            <span className="flex items-center gap-1 text-[9px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full shrink-0">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> AKTİF
+                                            </span>
+                                        )}
+                                        {selected.status === 'completed' && (
+                                            <span className="text-[9px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full shrink-0">✓ TAMAMLANDI</span>
+                                        )}
+                                        {selected.status === 'planning' && (
+                                            <span className="text-[9px] font-bold bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full shrink-0">PLANLAMA</span>
+                                        )}
+                                    </div>
+                                    {selected.goal && (
+                                        <p className="text-[12px] text-slate-500 flex items-center gap-1.5 mb-1">
+                                            <Target size={11} className="text-violet-500 shrink-0" />{selected.goal}
+                                        </p>
+                                    )}
+                                    <div className="flex items-center gap-4 flex-wrap">
+                                        <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                                            <Calendar size={10} /> {fmt(selected.start_date)} – {fmt(selected.end_date)}
                                         </span>
-                                    </div>
-                                    <div className="space-y-2">
-                                        {items.map(item => (
-                                            <div key={item.id} className="bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700 hover:shadow-md transition group">
-                                                <div className="flex items-start justify-between mb-2">
-                                                    <p className="text-sm font-medium text-slate-900 dark:text-white leading-tight">{item.title}</p>
-                                                    <button
-                                                        onClick={() => handleDeleteItem(item.id)}
-                                                        className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-500 transition"
-                                                    >
-                                                        <X size={12} />
-                                                    </button>
-                                                </div>
-                                                <div className="flex items-center gap-2 flex-wrap">
-                                                    {item.story_points && (
-                                                        <span className="px-1.5 py-0.5 bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 text-[10px] font-bold rounded">
-                                                            {item.story_points} SP
-                                                        </span>
-                                                    )}
-                                                    <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${PRIORITY_COLORS[item.priority] || PRIORITY_COLORS.medium}`}>
-                                                        {item.priority}
-                                                    </span>
-                                                </div>
-                                                {/* Move buttons */}
-                                                <div className="flex gap-1 mt-2 opacity-0 group-hover:opacity-100 transition">
-                                                    {COLUMNS.filter(c => c.id !== col.id).map(c => (
-                                                        <button
-                                                            key={c.id}
-                                                            onClick={() => handleMoveItem(item.id, c.id)}
-                                                            className="text-[9px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 rounded hover:bg-blue-100 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition"
-                                                        >
-                                                            {c.label}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        ))}
+                                        {selected.status === 'active' && (
+                                            <span className={`text-[11px] font-semibold flex items-center gap-1 ${days < 3 ? 'text-red-600' : days < 7 ? 'text-amber-600' : 'text-slate-500'}`}>
+                                                <Clock size={10} />
+                                                {days > 0 ? `${days} gün kaldı` : days === 0 ? 'Son gün!' : 'Süre doldu'}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
-                            )
-                        })}
-                    </div>
-                </>
-            )}
 
-            {/* New Sprint Modal */}
+                                {/* Action buttons */}
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                        onClick={() => setShowNewItem(true)}
+                                        className="flex items-center gap-1.5 px-3 py-2 bg-violet-600 text-white rounded-xl text-[12px] font-semibold hover:bg-violet-700 transition shadow-sm"
+                                    >
+                                        <Plus size={13} /> Görev Ekle
+                                    </button>
+                                    {selected.status === 'planning' && (
+                                        <button onClick={() => handleStatus('active')} disabled={statusLoading}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-emerald-600 text-white rounded-xl text-[12px] font-semibold hover:bg-emerald-700 transition disabled:opacity-60">
+                                            {statusLoading ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} Başlat
+                                        </button>
+                                    )}
+                                    {selected.status === 'active' && (
+                                        <button onClick={() => handleStatus('completed')} disabled={statusLoading}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-[12px] font-semibold hover:bg-blue-700 transition disabled:opacity-60">
+                                            {statusLoading ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />} Tamamla
+                                        </button>
+                                    )}
+                                    <button
+                                        onClick={handleDeleteSprint}
+                                        title={confirmDelSprint ? 'Silmek için tekrar tıkla' : 'Sprinti Sil'}
+                                        className={`p-2 rounded-xl border text-[12px] transition ${confirmDelSprint ? 'bg-red-600 text-white border-red-600' : 'border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 hover:bg-red-50'}`}
+                                    >
+                                        <Trash2 size={13} />
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Progress */}
+                            <div className="mt-3 pt-3 border-t border-slate-100">
+                                <div className="flex items-center justify-between text-[11px] mb-1.5">
+                                    <span className="text-slate-500 flex gap-3">
+                                        <span><span className="font-bold text-slate-700">{selected.completed_points ?? 0}</span> / {selected.total_points ?? 0} SP tamamlandı</span>
+                                        <span>{selected.items_count ?? 0} görev</span>
+                                    </span>
+                                    <span className="font-bold text-slate-700">{selected.progress ?? 0}%</span>
+                                </div>
+                                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                                    <div
+                                        className="h-full bg-gradient-to-r from-violet-500 to-violet-400 rounded-full transition-all duration-500"
+                                        style={{ width: `${selected.progress ?? 0}%` }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Kanban */}
+                        {itemLoading ? (
+                            <div className="flex-1 flex items-center justify-center">
+                                <Loader2 size={22} className="animate-spin text-violet-400" />
+                            </div>
+                        ) : (
+                            <div className="flex-1 overflow-y-hidden min-h-0">
+                                <div className="flex gap-3 h-full pb-2">
+                                    {COLUMNS.map(col => {
+                                        const colItems = displayedItems.filter(i => i.column === col.id)
+                                        const isOver   = dragOverCol === col.id
+                                        const colSP    = colItems.reduce((s, i) => s + (i.story_points || 0), 0)
+                                        return (
+                                            <div
+                                                key={col.id}
+                                                ref={el => { colRefs.current[col.id] = el }}
+                                                className={`flex-1 min-w-0 flex flex-col rounded-2xl border p-3 transition-all duration-150 max-h-full ${isOver ? 'bg-violet-50 border-violet-300 ring-2 ring-violet-200 ring-offset-1' : 'bg-slate-50 border-slate-200'}`}
+                                            >
+                                                {/* Column header */}
+                                                <div className="flex items-center gap-2 mb-3 px-0.5 shrink-0">
+                                                    <div className={`w-2 h-2 rounded-full shrink-0 ${col.color}`} />
+                                                    <span className="text-[12px] font-bold text-slate-700 flex-1 truncate">{col.label}</span>
+                                                    <span className="text-[10px] text-slate-400 bg-white border border-slate-200 px-1.5 py-0.5 rounded-full font-semibold">{colItems.length}</span>
+                                                    {colSP > 0 && (
+                                                        <span className="text-[10px] text-violet-600 bg-violet-100 px-1.5 py-0.5 rounded-full font-bold">{colSP}sp</span>
+                                                    )}
+                                                </div>
+
+                                                {/* Drop hint */}
+                                                {isOver && colItems.length === 0 && (
+                                                    <div className="flex items-center justify-center border-2 border-dashed border-violet-300 rounded-xl mb-2 min-h-[56px]">
+                                                        <p className="text-[11px] text-violet-400 font-medium">Buraya bırak</p>
+                                                    </div>
+                                                )}
+
+                                                {/* Items */}
+                                                <div className="flex-1 overflow-y-auto space-y-2 pr-0.5">
+                                                    {colItems.map(item => {
+                                                        const isDragging = draggingId === item.id
+                                                        const pc = PRIORITY_CFG[item.priority] || PRIORITY_CFG.medium
+                                                        const isEditing = editingItemId === item.id
+                                                        return (
+                                                            <div
+                                                                key={item.id}
+                                                                onPointerDown={e => onPointerDown(e, item)}
+                                                                className={`bg-white border border-slate-200 border-l-4 ${pc.borderL} rounded-xl p-2.5 transition-all group select-none ${isDragging ? 'opacity-30 scale-[0.97] cursor-grabbing' : 'cursor-grab hover:shadow-md hover:-translate-y-px'}`}
+                                                            >
+                                                                {isEditing ? (
+                                                                    <div onPointerDown={e => e.stopPropagation()} className="space-y-2">
+                                                                        <input
+                                                                            autoFocus
+                                                                            value={editForm.title}
+                                                                            onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))}
+                                                                            onKeyDown={e => { if (e.key === 'Enter') handleSaveEdit(item.id); if (e.key === 'Escape') setEditingItemId(null) }}
+                                                                            className="w-full text-[12px] font-medium border border-blue-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-300/30"
+                                                                        />
+                                                                        <div className="flex gap-1.5">
+                                                                            <select value={editForm.story_points} onChange={e => setEditForm(p => ({ ...p, story_points: +e.target.value }))}
+                                                                                className="flex-1 text-[11px] border border-slate-200 rounded-lg px-1.5 py-1 focus:outline-none">
+                                                                                {SP_OPTIONS.map(p => <option key={p} value={p}>{p} SP</option>)}
+                                                                            </select>
+                                                                            <select value={editForm.priority} onChange={e => setEditForm(p => ({ ...p, priority: e.target.value }))}
+                                                                                className="flex-1 text-[11px] border border-slate-200 rounded-lg px-1.5 py-1 focus:outline-none">
+                                                                                <option value="urgent">Acil</option>
+                                                                                <option value="high">Yüksek</option>
+                                                                                <option value="medium">Orta</option>
+                                                                                <option value="low">Düşük</option>
+                                                                            </select>
+                                                                        </div>
+                                                                        <div className="flex gap-1.5">
+                                                                            <button onClick={() => handleSaveEdit(item.id)}
+                                                                                className="flex-1 py-1 bg-blue-600 text-white text-[11px] font-bold rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-1">
+                                                                                <Check size={11} /> Kaydet
+                                                                            </button>
+                                                                            <button onClick={() => setEditingItemId(null)}
+                                                                                className="px-2 py-1 border border-slate-200 text-slate-500 text-[11px] rounded-lg hover:bg-slate-50 transition">
+                                                                                İptal
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+                                                                ) : (
+                                                                    <>
+                                                                        <div className="flex items-start gap-1 mb-1.5">
+                                                                            <p className="text-[12px] font-semibold text-slate-800 leading-snug flex-1">{item.title}</p>
+                                                                            <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0" onPointerDown={e => e.stopPropagation()}>
+                                                                                <button
+                                                                                    onClick={() => { setEditingItemId(item.id); setEditForm({ title: item.title, story_points: item.story_points || 3, priority: item.priority }) }}
+                                                                                    className="p-0.5 rounded text-slate-300 hover:text-blue-600 hover:bg-blue-50 transition"
+                                                                                >
+                                                                                    <Pencil size={11} />
+                                                                                </button>
+                                                                                <button
+                                                                                    onClick={() => handleDeleteItem(item.id)}
+                                                                                    className={`p-0.5 rounded transition ${confirmDelItem === item.id ? 'text-white bg-red-500' : 'text-slate-300 hover:text-red-500 hover:bg-red-50'}`}
+                                                                                >
+                                                                                    <Trash2 size={11} />
+                                                                                </button>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                                                            {item.story_points != null && (
+                                                                                <span className="text-[10px] font-bold bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">
+                                                                                    {item.story_points} SP
+                                                                                </span>
+                                                                            )}
+                                                                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${pc.bg} ${pc.text}`}>
+                                                                                {pc.label}
+                                                                            </span>
+                                                                            {item.labels?.map(l => (
+                                                                                <span key={l} className="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">{l}</span>
+                                                                            ))}
+                                                                        </div>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        )
+                                                    })}
+                                                    {colItems.length === 0 && !isOver && (
+                                                        <p className="text-center text-[11px] text-slate-300 py-4">Görev yok</p>
+                                                    )}
+                                                </div>
+
+                                                {/* Quick add */}
+                                                <button
+                                                    onClick={() => { setNewItem(p => ({ ...p, column: col.id })); setShowNewItem(true) }}
+                                                    className="mt-2 shrink-0 flex items-center justify-center gap-1 py-1.5 text-[11px] text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-xl transition border border-transparent hover:border-violet-200"
+                                                >
+                                                    <Plus size={11} /> Ekle
+                                                </button>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+
+            {/* ── Drag preview ──────────────────────────────────── */}
+            {draggingId && (() => {
+                const item = items.find(i => i.id === draggingId)
+                if (!item) return null
+                const pc = PRIORITY_CFG[item.priority] || PRIORITY_CFG.medium
+                return (
+                    <div className="fixed z-[9999] pointer-events-none rotate-2 drop-shadow-2xl" style={{ left: dragPos.x, top: dragPos.y, width: 210 }}>
+                        <div className={`bg-white border-2 border-violet-400 border-l-4 ${pc.borderL} rounded-xl p-2.5`}>
+                            <p className="text-[12px] font-semibold text-slate-800 mb-1.5 leading-snug">{item.title}</p>
+                            <div className="flex gap-1.5">
+                                {item.story_points != null && <span className="text-[10px] font-bold bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">{item.story_points} SP</span>}
+                                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${pc.bg} ${pc.text}`}>{pc.label}</span>
+                            </div>
+                        </div>
+                    </div>
+                )
+            })()}
+
+            {/* ── New Sprint modal ──────────────────────────────── */}
             {showNewSprint && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowNewSprint(false)}>
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Yeni Sprint Oluştur</h2>
-                        <div className="space-y-4">
+                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowNewSprint(false)}>
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-5">
+                            <h2 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">
+                                <GitBranch size={17} className="text-violet-500" /> Yeni Sprint
+                            </h2>
+                            <button onClick={() => setShowNewSprint(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 transition"><X size={15} /></button>
+                        </div>
+                        <div className="space-y-3">
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Sprint Adı</label>
-                                <input type="text" value={newSprint.name} onChange={e => setNewSprint({ ...newSprint, name: e.target.value })}
-                                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-violet-500"
-                                    placeholder="Sprint 1" />
+                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Sprint Adı *</label>
+                                <input
+                                    autoFocus type="text"
+                                    value={newSprint.name}
+                                    onChange={e => setNewSprint(p => ({ ...p, name: e.target.value }))}
+                                    onKeyDown={e => e.key === 'Enter' && handleCreateSprint()}
+                                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400"
+                                    placeholder="Sprint 1, Q1 Çeyreği..."
+                                />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Hedef</label>
-                                <input type="text" value={newSprint.goal} onChange={e => setNewSprint({ ...newSprint, goal: e.target.value })}
-                                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-violet-500"
-                                    placeholder="Bu sprintin hedefi..." />
+                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Sprint Hedefi</label>
+                                <input
+                                    type="text"
+                                    value={newSprint.goal}
+                                    onChange={e => setNewSprint(p => ({ ...p, goal: e.target.value }))}
+                                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400"
+                                    placeholder="Bu sprintte neyi başarmak istiyoruz?"
+                                />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Başlangıç</label>
-                                    <input type="date" value={newSprint.start_date} onChange={e => setNewSprint({ ...newSprint, start_date: e.target.value })}
-                                        className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-violet-500" />
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Başlangıç *</label>
+                                    <input type="date" value={newSprint.start_date} onChange={e => setNewSprint(p => ({ ...p, start_date: e.target.value }))}
+                                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Bitiş</label>
-                                    <input type="date" value={newSprint.end_date} onChange={e => setNewSprint({ ...newSprint, end_date: e.target.value })}
-                                        className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-violet-500" />
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Bitiş *</label>
+                                    <input type="date" value={newSprint.end_date} onChange={e => setNewSprint(p => ({ ...p, end_date: e.target.value }))}
+                                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400" />
                                 </div>
                             </div>
                         </div>
-                        <div className="flex gap-3 mt-6">
-                            <button onClick={() => setShowNewSprint(false)} className="flex-1 py-2 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition">İptal</button>
-                            <button onClick={handleCreateSprint} className="flex-1 py-2 bg-violet-600 text-white rounded-xl hover:bg-violet-700 transition">Oluştur</button>
+                        <div className="flex gap-2.5 mt-5">
+                            <button onClick={() => setShowNewSprint(false)} className="flex-1 py-2.5 border border-slate-200 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">İptal</button>
+                            <button onClick={handleCreateSprint} className="flex-1 py-2.5 bg-violet-600 text-white rounded-xl text-[13px] font-semibold hover:bg-violet-700 transition">Oluştur</button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* New Backlog Item Modal */}
+            {/* ── New Item modal ────────────────────────────────── */}
             {showNewItem && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => { setShowNewItem(false); setEstimation(null) }}>
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Yeni Backlog Öğesi</h2>
-                        <div className="space-y-4">
+                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => { setShowNewItem(false); setEstimation(null) }}>
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-5">
+                            <h2 className="text-[15px] font-bold text-slate-900">Görev Ekle</h2>
+                            <button onClick={() => { setShowNewItem(false); setEstimation(null) }} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 transition"><X size={15} /></button>
+                        </div>
+                        <div className="space-y-3">
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Başlık</label>
-                                <input type="text" value={newItem.title} onChange={e => setNewItem({ ...newItem, title: e.target.value })}
-                                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
-                                    placeholder="Kullanıcı giriş sayfası refactor..." />
+                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Başlık *</label>
+                                <input
+                                    autoFocus type="text"
+                                    value={newItem.title}
+                                    onChange={e => setNewItem(p => ({ ...p, title: e.target.value }))}
+                                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400"
+                                    placeholder="Kullanıcı giriş ekranı refactor..."
+                                />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Açıklama</label>
-                                <textarea value={newItem.description} onChange={e => setNewItem({ ...newItem, description: e.target.value })}
-                                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 h-20 resize-none"
-                                    placeholder="Detaylı açıklama..." />
+                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Açıklama</label>
+                                <textarea
+                                    value={newItem.description}
+                                    onChange={e => setNewItem(p => ({ ...p, description: e.target.value }))}
+                                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400 h-16 resize-none"
+                                    placeholder="Detaylar..."
+                                />
                             </div>
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-3 gap-2">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Story Points</label>
-                                    <div className="flex items-center gap-2">
-                                        <select value={newItem.story_points} onChange={e => setNewItem({ ...newItem, story_points: parseInt(e.target.value) })}
-                                            className="flex-1 px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
-                                            {STORY_POINT_OPTIONS.map(p => (
-                                                <option key={p} value={p}>{p}</option>
-                                            ))}
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Sütun</label>
+                                    <select value={newItem.column} onChange={e => setNewItem(p => ({ ...p, column: e.target.value }))}
+                                        className="w-full px-2 py-2.5 border border-slate-200 rounded-xl text-[11px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30">
+                                        {COLUMNS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Öncelik</label>
+                                    <select value={newItem.priority} onChange={e => setNewItem(p => ({ ...p, priority: e.target.value }))}
+                                        className="w-full px-2 py-2.5 border border-slate-200 rounded-xl text-[11px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30">
+                                        <option value="urgent">Acil</option>
+                                        <option value="high">Yüksek</option>
+                                        <option value="medium">Orta</option>
+                                        <option value="low">Düşük</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Story Points</label>
+                                    <div className="flex gap-1">
+                                        <select value={newItem.story_points} onChange={e => setNewItem(p => ({ ...p, story_points: +e.target.value }))}
+                                            className="flex-1 px-1.5 py-2.5 border border-slate-200 rounded-xl text-[11px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400/30">
+                                            {SP_OPTIONS.map(p => <option key={p} value={p}>{p}</option>)}
                                         </select>
                                         <button
                                             onClick={handleEstimate}
-                                            className="p-2 bg-purple-50 dark:bg-purple-900/30 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/50 transition"
-                                            title="AI Tahmin"
+                                            disabled={estimating || !newItem.title.trim()}
+                                            title="AI ile tahmin et"
+                                            className="p-2 bg-violet-50 rounded-xl hover:bg-violet-100 transition disabled:opacity-50"
                                         >
-                                            <Brain size={18} className="text-purple-600 dark:text-purple-400" />
+                                            {estimating ? <Loader2 size={14} className="animate-spin text-violet-600" /> : <Brain size={14} className="text-violet-600" />}
                                         </button>
                                     </div>
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Öncelik</label>
-                                    <select value={newItem.priority} onChange={e => setNewItem({ ...newItem, priority: e.target.value })}
-                                        className="w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
-                                        <option value="low">Düşük</option>
-                                        <option value="medium">Orta</option>
-                                        <option value="high">Yüksek</option>
-                                        <option value="urgent">Acil</option>
-                                    </select>
-                                </div>
                             </div>
+
+                            {/* AI estimation result */}
                             {estimation && (
-                                <div className="p-3 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-xl">
-                                    <p className="text-sm font-medium text-purple-800 dark:text-purple-300 flex items-center gap-1">
-                                        <Brain size={14} />
-                                        AI Tahmini: {estimation.estimated_points} SP (Güven: %{Math.round(estimation.confidence * 100)})
-                                    </p>
-                                    <p className="text-xs text-purple-600 dark:text-purple-400 mt-1">{estimation.reasoning}</p>
+                                <div className="p-3 bg-violet-50 border border-violet-200 rounded-xl">
+                                    <div className="flex items-center justify-between mb-1">
+                                        <p className="text-[12px] font-semibold text-violet-800 flex items-center gap-1.5">
+                                            <Brain size={12} /> AI Tahmini: <span className="text-violet-600">{estimation.estimated_points} SP</span>
+                                        </p>
+                                        <span className="text-[10px] text-violet-500 font-medium">%{Math.round(estimation.confidence * 100)} güven</span>
+                                    </div>
+                                    <p className="text-[11px] text-violet-600 mb-2">{estimation.reasoning}</p>
+                                    <div className="flex gap-1 flex-wrap">
+                                        <span className="text-[10px] text-violet-400 mr-1">Alternatifler:</span>
+                                        {estimation.alternatives.map(a => (
+                                            <button key={a} onClick={() => setNewItem(p => ({ ...p, story_points: a }))}
+                                                className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${newItem.story_points === a ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-600 hover:bg-violet-200'}`}>
+                                                {a}
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
                         </div>
-                        <div className="flex gap-3 mt-6">
-                            <button onClick={() => { setShowNewItem(false); setEstimation(null) }} className="flex-1 py-2 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition">İptal</button>
-                            <button onClick={handleCreateItem} className="flex-1 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition">Ekle</button>
+                        <div className="flex gap-2.5 mt-5">
+                            <button onClick={() => { setShowNewItem(false); setEstimation(null) }} className="flex-1 py-2.5 border border-slate-200 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">İptal</button>
+                            <button onClick={handleCreateItem} disabled={!newItem.title.trim()} className="flex-1 py-2.5 bg-violet-600 text-white rounded-xl text-[13px] font-semibold hover:bg-violet-700 transition disabled:opacity-50">Ekle</button>
                         </div>
                     </div>
                 </div>
