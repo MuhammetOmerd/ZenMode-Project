@@ -3,7 +3,6 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { Sidebar } from '@/components/layout/sidebar'
-import { ToastProvider } from '@/components/shared/Toast'
 import NotificationBell from '@/components/layout/NotificationBell'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { useAuthStore } from '@/stores/auth-store'
@@ -37,12 +36,15 @@ function RealtimeProvider({ children }: { children: React.ReactNode }) {
 }
 
 // ── Workspace context guard ──────────────────────────────────────
+// Only clears the active workspace when the user explicitly navigates to the
+// workspace picker (/workspaces). Navigating to /dashboard, /tasks, etc.
+// keeps the workspace (and WebSocket) alive.
 function WorkspaceContextGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { clearActiveWorkspace, activeWorkspace } = useWorkspaceStore()
 
   useEffect(() => {
-    if (!pathname.startsWith('/w/') && activeWorkspace) {
+    if (pathname === '/workspaces' && activeWorkspace) {
       clearActiveWorkspace()
     }
   }, [pathname, activeWorkspace, clearActiveWorkspace])
@@ -57,24 +59,24 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   return (
-    <ToastProvider>
-      <WorkspaceContextGuard>
-        <RealtimeProvider>
-          <div className="flex h-screen bg-[#f4f5f7]">
-            <Sidebar />
-            <div className="flex-1 flex flex-col overflow-hidden">
-              {/* Top bar */}
-              <header className="h-12 shrink-0 bg-white border-b border-slate-200 flex items-center justify-between px-6 gap-2">
-                <PresenceBar />
+    <WorkspaceContextGuard>
+      <RealtimeProvider>
+        <div className="flex h-screen bg-[#f4f5f7]">
+          <Sidebar />
+          <div className="flex-1 flex flex-col overflow-hidden">
+            {/* Top bar */}
+            <header className="h-12 shrink-0 bg-white border-b border-slate-200 flex items-center px-6 gap-2">
+              <PresenceBar />
+              <div className="ml-auto">
                 <NotificationBell />
-              </header>
-              <main className="flex-1 overflow-y-auto p-8 bg-[#f4f5f7]">
-                {children}
-              </main>
-            </div>
+              </div>
+            </header>
+            <main className="flex-1 overflow-y-auto p-8 bg-[#f4f5f7]">
+              {children}
+            </main>
           </div>
-        </RealtimeProvider>
-      </WorkspaceContextGuard>
-    </ToastProvider>
+        </div>
+      </RealtimeProvider>
+    </WorkspaceContextGuard>
   )
 }

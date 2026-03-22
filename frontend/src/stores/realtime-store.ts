@@ -12,6 +12,7 @@ import { ZenSocket } from '@/lib/websocket'
 export interface OnlineUser {
   user_id: string
   name: string
+  page?: string
 }
 
 interface RealtimeState {

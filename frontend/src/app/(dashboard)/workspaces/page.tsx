@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import {
     Folder, Plus, Users, RefreshCw, Loader2, Crown, ShieldCheck,
     AlertTriangle, X, ArrowRight, Calendar, Briefcase, User,
+    Settings, UserPlus, Trash2, Save, ChevronRight,
 } from 'lucide-react'
 import { teamsApi } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
@@ -39,6 +40,332 @@ function getUserRole(team: any, userId: string | undefined): string {
     if (team.owner_id === userId) return 'owner'
     const member = team.members?.find((m: any) => m.user_id === userId)
     return member?.role || 'member'
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Workspace Settings Panel — shown before entering a workspace
+// ─────────────────────────────────────────────────────────────────────────────
+
+type SettingsTab = 'overview' | 'members' | 'settings'
+
+function WorkspaceSettingsPanel({
+    team,
+    userId,
+    onClose,
+    onEnter,
+    onUpdated,
+}: {
+    team: any
+    userId: string | undefined
+    onClose: () => void
+    onEnter: () => void
+    onUpdated: (updated: any) => void
+}) {
+    const role = getUserRole(team, userId)
+    const isAdmin = role === 'owner' || role === 'admin'
+    const color = workspaceColor(team.name)
+    const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.member
+
+    const [tab, setTab] = useState<SettingsTab>('overview')
+    const [members, setMembers] = useState<any[]>(team.members || [])
+    const [membersLoading, setMembersLoading] = useState(false)
+    const [inviteEmail, setInviteEmail] = useState('')
+    const [inviting, setInviting] = useState(false)
+    const [inviteError, setInviteError] = useState('')
+
+    // Settings form
+    const [settingsForm, setSettingsForm] = useState({
+        name: team.name || '',
+        description: team.description || '',
+        industry: team.industry || '',
+    })
+    const [saving, setSaving] = useState(false)
+    const [saveMsg, setSaveMsg] = useState('')
+
+    const loadMembers = useCallback(async () => {
+        setMembersLoading(true)
+        try {
+            const data = await teamsApi.getMembers(team.id)
+            setMembers(data || [])
+        } catch { }
+        finally { setMembersLoading(false) }
+    }, [team.id])
+
+    useEffect(() => {
+        if (tab === 'members') loadMembers()
+    }, [tab, loadMembers])
+
+    const handleInvite = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setInviteError('')
+        setInviting(true)
+        try {
+            await teamsApi.addMember(team.id, { email: inviteEmail, role: 'member' })
+            setInviteEmail('')
+            await loadMembers()
+        } catch (err: any) {
+            setInviteError(err?.response?.data?.detail || 'Davet gönderilemedi.')
+        } finally {
+            setInviting(false)
+        }
+    }
+
+    const handleRemoveMember = async (memberId: string) => {
+        if (!confirm('Bu üyeyi çıkarmak istediğine emin misin?')) return
+        try {
+            await teamsApi.removeMember(team.id, memberId)
+            setMembers(prev => prev.filter((m: any) => m.user_id !== memberId))
+        } catch { }
+    }
+
+    const handleSaveSettings = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setSaving(true)
+        setSaveMsg('')
+        try {
+            const updated = await teamsApi.update(team.id, settingsForm)
+            onUpdated(updated)
+            setSaveMsg('Kaydedildi!')
+            setTimeout(() => setSaveMsg(''), 2000)
+        } catch {
+            setSaveMsg('Kayıt başarısız.')
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
+        { id: 'overview', label: 'Genel', icon: <Briefcase size={14} /> },
+        { id: 'members', label: 'Üyeler', icon: <Users size={14} /> },
+        ...(isAdmin ? [{ id: 'settings' as SettingsTab, label: 'Ayarlar', icon: <Settings size={14} /> }] : []),
+    ]
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={onClose}>
+            <div
+                className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-2xl flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200"
+                onClick={e => e.stopPropagation()}
+            >
+                {/* Header */}
+                <div className={`${color} rounded-t-2xl p-6 text-white relative`}>
+                    <button
+                        onClick={onClose}
+                        className="absolute top-4 right-4 p-1.5 rounded-lg bg-white/20 hover:bg-white/30 transition-colors"
+                    >
+                        <X size={16} />
+                    </button>
+                    <div className="flex items-center gap-4">
+                        <div className="w-14 h-14 rounded-xl bg-white/20 flex items-center justify-center text-white font-bold text-2xl shadow-inner">
+                            {team.name.substring(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                            <h2 className="text-xl font-bold leading-tight">{team.name}</h2>
+                            {team.description && (
+                                <p className="text-sm text-white/75 mt-0.5 line-clamp-1">{team.description}</p>
+                            )}
+                            <span className={`inline-flex items-center gap-1 mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/25`}>
+                                {roleInfo.icon} {roleInfo.label}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Tabs */}
+                <div className="flex border-b border-slate-200 dark:border-slate-700 px-6 bg-slate-50 dark:bg-slate-800/50">
+                    {tabs.map(t => (
+                        <button
+                            key={t.id}
+                            onClick={() => setTab(t.id)}
+                            className={`flex items-center gap-1.5 px-4 py-3 text-sm font-medium border-b-2 transition-colors -mb-px ${
+                                tab === t.id
+                                    ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                                    : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
+                            }`}
+                        >
+                            {t.icon} {t.label}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Tab content */}
+                <div className="flex-1 overflow-y-auto p-6">
+                    {/* Overview tab */}
+                    {tab === 'overview' && (
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="col-span-2 bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
+                                <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-1">Açıklama</p>
+                                <p className="text-sm text-slate-700 dark:text-slate-300">{team.description || 'Açıklama yok'}</p>
+                            </div>
+                            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
+                                <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500 mb-1">
+                                    <Users size={13} />
+                                    <span className="text-xs font-semibold uppercase tracking-wide">Üye Sayısı</span>
+                                </div>
+                                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">{team.member_count}</p>
+                            </div>
+                            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
+                                <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500 mb-1">
+                                    <Briefcase size={13} />
+                                    <span className="text-xs font-semibold uppercase tracking-wide">Sektör</span>
+                                </div>
+                                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{team.industry || 'Belirtilmedi'}</p>
+                            </div>
+                            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
+                                <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500 mb-1">
+                                    <Calendar size={13} />
+                                    <span className="text-xs font-semibold uppercase tracking-wide">Oluşturulma</span>
+                                </div>
+                                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{timeAgo(team.created_at)}</p>
+                            </div>
+                            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
+                                <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500 mb-1">
+                                    <User size={13} />
+                                    <span className="text-xs font-semibold uppercase tracking-wide">Rolünüz</span>
+                                </div>
+                                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{roleInfo.label}</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Members tab */}
+                    {tab === 'members' && (
+                        <div className="space-y-4">
+                            {isAdmin && (
+                                <form onSubmit={handleInvite} className="flex gap-2">
+                                    <input
+                                        type="email"
+                                        value={inviteEmail}
+                                        onChange={e => setInviteEmail(e.target.value)}
+                                        placeholder="E-posta ile davet et..."
+                                        required
+                                        className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                    <button
+                                        type="submit"
+                                        disabled={inviting}
+                                        className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-60 transition-colors"
+                                    >
+                                        {inviting ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
+                                        Davet Et
+                                    </button>
+                                </form>
+                            )}
+                            {inviteError && <p className="text-xs text-red-500">{inviteError}</p>}
+
+                            {membersLoading ? (
+                                <div className="flex justify-center py-8">
+                                    <Loader2 size={20} className="animate-spin text-blue-400" />
+                                </div>
+                            ) : (
+                                <div className="space-y-2">
+                                    {members.map((m: any) => {
+                                        const mRole = m.role || 'member'
+                                        const mRoleInfo = ROLE_LABELS[mRole] || ROLE_LABELS.member
+                                        const isMe = m.user_id === userId
+                                        const isOwner = mRole === 'owner'
+                                        return (
+                                            <div key={m.user_id} className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700">
+                                                <div className={`w-9 h-9 rounded-full ${color} flex items-center justify-center text-white text-xs font-bold shrink-0`}>
+                                                    {(m.full_name || m.email || m.user_id).substring(0, 2).toUpperCase()}
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                                        {m.full_name || m.email || m.user_id}
+                                                        {isMe && <span className="ml-1.5 text-[10px] text-slate-400">(Sen)</span>}
+                                                    </p>
+                                                    {m.email && m.full_name && (
+                                                        <p className="text-xs text-slate-400 truncate">{m.email}</p>
+                                                    )}
+                                                </div>
+                                                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${mRoleInfo.color}`}>
+                                                    {mRoleInfo.icon} {mRoleInfo.label}
+                                                </span>
+                                                {isAdmin && !isMe && !isOwner && (
+                                                    <button
+                                                        onClick={() => handleRemoveMember(m.user_id)}
+                                                        className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                                        title="Üyeyi çıkar"
+                                                    >
+                                                        <Trash2 size={13} />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Settings tab */}
+                    {tab === 'settings' && isAdmin && (
+                        <form onSubmit={handleSaveSettings} className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+                                    Workspace Adı
+                                </label>
+                                <input
+                                    type="text"
+                                    value={settingsForm.name}
+                                    onChange={e => setSettingsForm(f => ({ ...f, name: e.target.value }))}
+                                    required
+                                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+                                    Açıklama
+                                </label>
+                                <textarea
+                                    value={settingsForm.description}
+                                    onChange={e => setSettingsForm(f => ({ ...f, description: e.target.value }))}
+                                    rows={3}
+                                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+                                    Sektör
+                                </label>
+                                <input
+                                    type="text"
+                                    value={settingsForm.industry}
+                                    onChange={e => setSettingsForm(f => ({ ...f, industry: e.target.value }))}
+                                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                            </div>
+                            <div className="flex items-center gap-3 pt-2">
+                                <button
+                                    type="submit"
+                                    disabled={saving}
+                                    className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-60 transition-colors"
+                                >
+                                    {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                                    Kaydet
+                                </button>
+                                {saveMsg && (
+                                    <span className={`text-sm font-medium ${saveMsg === 'Kaydedildi!' ? 'text-emerald-500' : 'text-red-500'}`}>
+                                        {saveMsg}
+                                    </span>
+                                )}
+                            </div>
+                        </form>
+                    )}
+                </div>
+
+                {/* Footer: Enter button */}
+                <div className="p-6 pt-0 border-t border-slate-100 dark:border-slate-700">
+                    <button
+                        onClick={onEnter}
+                        className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm group"
+                    >
+                        Workspace'e Gir
+                        <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
+                    </button>
+                </div>
+            </div>
+        </div>
+    )
 }
 
 export default function WorkspacesPage() {
@@ -238,83 +565,18 @@ export default function WorkspacesPage() {
                 )
             })()}
 
-            {/* Workspace Detail Popup */}
+            {/* Workspace Settings Panel */}
             {selectedTeam && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setSelectedTeam(null)}>
-                    <div
-                        className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-lg mx-4 animate-in fade-in zoom-in-95 duration-200"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Popup header */}
-                        <div className="p-6 pb-0">
-                            <div className="flex items-start justify-between">
-                                <div className="flex items-center gap-4">
-                                    <div className={`w-16 h-16 rounded-xl ${workspaceColor(selectedTeam.name)} flex items-center justify-center text-white shadow-sm`}>
-                                        <span className="text-2xl font-bold">{selectedTeam.name.substring(0, 2).toUpperCase()}</span>
-                                    </div>
-                                    <div>
-                                        <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{selectedTeam.name}</h2>
-                                        {selectedTeam.description && (
-                                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{selectedTeam.description}</p>
-                                        )}
-                                    </div>
-                                </div>
-                                <button onClick={() => setSelectedTeam(null)} className="p-2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
-                                    <X size={18} />
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Popup body */}
-                        <div className="p-6 space-y-4">
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
-                                    <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500 mb-1">
-                                        <Users size={14} />
-                                        <span className="text-xs font-medium">Üye Sayısı</span>
-                                    </div>
-                                    <p className="text-lg font-bold text-slate-900 dark:text-slate-100">{selectedTeam.member_count}</p>
-                                </div>
-                                <div className="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
-                                    <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500 mb-1">
-                                        <Briefcase size={14} />
-                                        <span className="text-xs font-medium">Sektör</span>
-                                    </div>
-                                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{selectedTeam.industry || 'Belirtilmedi'}</p>
-                                </div>
-                                <div className="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
-                                    <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500 mb-1">
-                                        <Calendar size={14} />
-                                        <span className="text-xs font-medium">Oluşturulma</span>
-                                    </div>
-                                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{timeAgo(selectedTeam.created_at)}</p>
-                                </div>
-                                <div className="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
-                                    <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500 mb-1">
-                                        {(() => {
-                                            const role = getUserRole(selectedTeam, user?.id)
-                                            const ri = ROLE_LABELS[role] || ROLE_LABELS.member
-                                            return <>{ri.icon}<span className="text-xs font-medium">Rolünüz</span></>
-                                        })()}
-                                    </div>
-                                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                                        {(ROLE_LABELS[getUserRole(selectedTeam, user?.id)] || ROLE_LABELS.member).label}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Popup footer */}
-                        <div className="px-6 pb-6">
-                            <button
-                                onClick={() => handleEnterWorkspace(selectedTeam)}
-                                className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm"
-                            >
-                                Workspace'e Gir <ArrowRight size={16} />
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <WorkspaceSettingsPanel
+                    team={selectedTeam}
+                    userId={user?.id}
+                    onClose={() => setSelectedTeam(null)}
+                    onEnter={() => handleEnterWorkspace(selectedTeam)}
+                    onUpdated={(updated) => {
+                        setTeams(prev => prev.map(t => t.id === updated.id ? { ...t, ...updated } : t))
+                        setSelectedTeam((prev: any) => ({ ...prev, ...updated }))
+                    }}
+                />
             )}
 
             {isWizardOpen && (

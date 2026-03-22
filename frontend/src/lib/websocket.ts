@@ -1,5 +1,5 @@
 /**
- * ZenSocket — lightweight WebSocket client with auto-reconnect.
+ * ZenSocket — lightweight WebSocket client with auto-reconnect and heartbeat.
  *
  * Usage:
  *   const socket = new ZenSocket(teamId, token)
@@ -28,12 +28,17 @@ const WS_BASE = BACKEND_URL.replace(/^http/, 'ws')
 
 const INITIAL_RETRY_MS = 1_000
 const MAX_RETRY_MS = 30_000
+const HEARTBEAT_INTERVAL_MS = 25_000
+const PAGE_CHANGE_DEBOUNCE_MS = 300
 
 export class ZenSocket {
   private ws: WebSocket | null = null
   private handlers = new Map<string, Set<EventHandler>>()
   private retryMs = INITIAL_RETRY_MS
   private retryTimer: ReturnType<typeof setTimeout> | null = null
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null
+  private pageDebounceTimer: ReturnType<typeof setTimeout> | null = null
+  private _lastPage = ''
   private closed = false
 
   constructor(
@@ -54,12 +59,19 @@ export class ZenSocket {
 
     this.ws.onopen = () => {
       this.retryMs = INITIAL_RETRY_MS
+      this._startHeartbeat()
+      // Re-announce our page after reconnect so teammates see it immediately
+      if (this._lastPage) {
+        setTimeout(() => this._sendRaw({ type: 'user.page_changed', page: this._lastPage }), 150)
+      }
       this.onConnected?.()
     }
 
     this.ws.onmessage = (event) => {
       try {
         const msg: WsMessage = JSON.parse(event.data)
+        // pong is handled silently (heartbeat ACK)
+        if ((msg as unknown as { type: string }).type === 'pong') return
         const handlers = this.handlers.get(msg.type)
         if (handlers) {
           handlers.forEach((h) => h(msg.payload, msg.user_id))
@@ -75,6 +87,7 @@ export class ZenSocket {
     }
 
     this.ws.onclose = () => {
+      this._stopHeartbeat()
       this.onDisconnected?.()
       if (!this.closed) {
         this._scheduleReconnect()
@@ -93,6 +106,26 @@ export class ZenSocket {
     }, this.retryMs)
   }
 
+  private _startHeartbeat() {
+    this._stopHeartbeat()
+    this.heartbeatTimer = setInterval(() => {
+      this._sendRaw({ type: 'ping' })
+    }, HEARTBEAT_INTERVAL_MS)
+  }
+
+  private _stopHeartbeat() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer)
+      this.heartbeatTimer = null
+    }
+  }
+
+  private _sendRaw(data: object) {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(data))
+    }
+  }
+
   // ── Public API ──────────────────────────────────────────────────
 
   /**
@@ -107,17 +140,21 @@ export class ZenSocket {
     return () => this.handlers.get(eventType)?.delete(handler)
   }
 
-  /** Notify teammates which page you're viewing. */
+  /** Notify teammates which page you're viewing. Debounced 300ms. */
   sendPageChange(page: string) {
-    if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({ type: 'user.page_changed', page }))
-    }
+    this._lastPage = page
+    if (this.pageDebounceTimer) clearTimeout(this.pageDebounceTimer)
+    this.pageDebounceTimer = setTimeout(() => {
+      this._sendRaw({ type: 'user.page_changed', page })
+    }, PAGE_CHANGE_DEBOUNCE_MS)
   }
 
   /** Permanently close the socket (no reconnect). */
   close() {
     this.closed = true
+    this._stopHeartbeat()
     if (this.retryTimer) clearTimeout(this.retryTimer)
+    if (this.pageDebounceTimer) clearTimeout(this.pageDebounceTimer)
     this.ws?.close()
   }
 

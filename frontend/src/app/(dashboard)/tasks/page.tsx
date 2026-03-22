@@ -6,6 +6,7 @@ import { MoreHorizontal, MessageSquare, Paperclip, BrainCircuit, CheckCircle2, Z
 import { useMultiApi } from '@/hooks/useTasksApi';
 import { tasksApi, dashboardApi, type Task, type Column } from '@/lib/tasks-api';
 import NewTaskModal from '@/components/tasks/NewTaskModal';
+import { KanbanColumnSkeleton } from '@/components/ui/skeleton';
 import TaskDetailModal from '@/components/tasks/TaskDetailModal';
 import { useToast } from '@/components/shared/Toast';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -304,8 +305,8 @@ export default function TasksPage() {
 
     if (loading) {
         return (
-            <div className="h-full flex items-center justify-center">
-                <Loader2 className="animate-spin text-slate-500" size={32} />
+            <div className="flex gap-4 overflow-x-auto pb-4">
+                {Array.from({ length: 4 }).map((_, i) => <KanbanColumnSkeleton key={i} />)}
             </div>
         );
     }

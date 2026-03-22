@@ -84,29 +84,24 @@ export function Sidebar() {
             `}
         >
             {/* Logo + collapse toggle */}
-            <div className="px-3 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
-                    <span className="text-white font-bold text-sm">Z</span>
-                </div>
+            <div className={`border-b border-slate-200 dark:border-slate-800 flex items-center ${collapsed ? 'justify-center py-4 px-2' : 'gap-3 px-3 py-5'}`}>
                 {!collapsed && (
-                    <span className="font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight flex-1 truncate">
-                        ZenTeam
-                    </span>
+                    <>
+                        <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
+                            <span className="text-white font-bold text-sm">Z</span>
+                        </div>
+                        <span className="font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight flex-1 truncate">
+                            ZenTeam
+                        </span>
+                    </>
                 )}
                 <button
                     onClick={toggleCollapsed}
                     title={collapsed ? 'Sidebar\'ı aç' : 'Sidebar\'ı kapat'}
-                    className={`
-                        shrink-0 w-6 h-6 flex items-center justify-center rounded-lg
-                        text-slate-400 dark:text-slate-500
-                        hover:bg-slate-100 dark:hover:bg-slate-800
-                        hover:text-slate-700 dark:hover:text-slate-300
-                        transition-colors
-                        ${collapsed ? 'mx-auto' : 'ml-auto'}
-                    `}
+                    className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
                 >
                     <ChevronLeft
-                        size={15}
+                        size={16}
                         className={`transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
                     />
                 </button>

@@ -42,6 +42,8 @@ class ConnectionManager:
         self._rooms: Dict[str, Dict[str, list]] = {}
         # {team_id: {user_id: display_name}}
         self._names: Dict[str, Dict[str, str]] = {}
+        # {team_id: {user_id: current_page}}
+        self._pages: Dict[str, Dict[str, str]] = {}
 
     # -- Connection lifecycle ------------------------------------------------
 
@@ -55,6 +57,7 @@ class ConnectionManager:
         await ws.accept()
         self._rooms.setdefault(team_id, {}).setdefault(user_id, []).append(ws)
         self._names.setdefault(team_id, {})[user_id] = user_name
+        self._pages.setdefault(team_id, {}).setdefault(user_id, "")
 
     def disconnect(self, ws: WebSocket, team_id: str, user_id: str) -> None:
         try:
@@ -63,8 +66,12 @@ class ConnectionManager:
             if not sockets:
                 del self._rooms[team_id][user_id]
                 self._names.get(team_id, {}).pop(user_id, None)
+                self._pages.get(team_id, {}).pop(user_id, None)
         except (KeyError, ValueError):
             pass
+
+    def set_page(self, team_id: str, user_id: str, page: str) -> None:
+        self._pages.setdefault(team_id, {})[user_id] = page
 
     # -- Queries -------------------------------------------------------------
 
@@ -72,8 +79,9 @@ class ConnectionManager:
         return not bool(self._rooms.get(team_id))
 
     def online_users(self, team_id: str) -> list:
+        pages = self._pages.get(team_id, {})
         return [
-            {"user_id": uid, "name": name}
+            {"user_id": uid, "name": name, "page": pages.get(uid, "")}
             for uid, name in self._names.get(team_id, {}).items()
         ]
 
@@ -210,22 +218,19 @@ async def ws_endpoint(
             except json.JSONDecodeError:
                 continue
 
-            # Client can send page-change events for presence awareness
-            if msg.get("type") == "user.page_changed":
-                out = json.dumps(
-                    {
-                        "type": "user.page_changed",
-                        "payload": {
-                            "user_id": user.id,
-                            "name": user.full_name,
-                            "page": msg.get("page", ""),
-                        },
-                        "user_id": user.id,
-                        "team_id": team_id,
-                        "timestamp": datetime.now(timezone.utc).isoformat(),
-                    }
-                )
-                await manager.broadcast(team_id, out, exclude_user_id=user.id)
+            msg_type = msg.get("type")
+
+            # Heartbeat — reply directly to sender, no broadcast
+            if msg_type == "ping":
+                with contextlib.suppress(Exception):
+                    await websocket.send_text(json.dumps({"type": "pong"}))
+
+            # Client announces which page they're on
+            elif msg_type == "user.page_changed":
+                page = msg.get("page", "")
+                manager.set_page(team_id, user.id, page)
+                # Broadcast updated presence (includes new page) to everyone
+                await manager.broadcast(team_id, _make_presence_msg(team_id, user.id))
 
     except WebSocketDisconnect:
         manager.disconnect(websocket, team_id, user.id)

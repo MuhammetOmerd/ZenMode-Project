@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { useToastStore } from '@/stores/toast-store'
 
 // Next.js rewrites proxy kullanıyoruz (/api/* -> backend:8000/api/*)
 // Bu sayede CORS sorunu olmaz ve Docker içinden de çalışır
@@ -18,14 +19,26 @@ api.interceptors.request.use((config) => {
     return config
 })
 
-// Handle auth errors
+// Handle API errors globally
 api.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
+        const { showToast } = useToastStore.getState()
+        const status = error.response?.status
+
+        if (status === 401) {
             localStorage.removeItem('token')
             // Redirect is handled by AuthProvider
+        } else if (status === 403) {
+            showToast('Bu işlem için yetkiniz yok.', 'error')
+        } else if (status === 404) {
+            // 404s are usually handled per-page, skip global toast
+        } else if (status >= 500) {
+            showToast('Sunucu hatası oluştu. Lütfen tekrar dene.', 'error')
+        } else if (!error.response) {
+            showToast('Bağlantı hatası. Backend çalışıyor mu?', 'error')
         }
+
         return Promise.reject(error)
     }
 )
@@ -501,6 +514,10 @@ export const teamsApi = {
     },
     changeMemberRole: async (teamId: string, userId: string, role: string) => {
         const response = await api.patch(`/teams/${teamId}/members/${userId}/role`, { role })
+        return response.data
+    },
+    update: async (teamId: string, data: { name?: string; description?: string; industry?: string }) => {
+        const response = await api.patch(`/teams/${teamId}`, data)
         return response.data
     },
 }

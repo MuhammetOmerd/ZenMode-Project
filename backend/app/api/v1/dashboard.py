@@ -1,5 +1,6 @@
 # backend/app/api/v1/dashboard.py
 """Dashboard API — summary stats scoped to a team."""
+import json
 from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -10,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from datetime import datetime, timezone, timedelta
 
 from app.core.database import get_db
+from app.core.redis import get_redis
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.task import Task
@@ -41,8 +43,14 @@ async def get_summary(
     team_id: str,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ):
     """Returns computed summary from real task data + stored custom stats."""
+    cache_key = f"dashboard:summary:{team_id}"
+    cached = await redis.get(cache_key)
+    if cached:
+        return json.loads(cached)
+
     tasks_r = await db.execute(select(Task).where(Task.team_id == team_id))
     tasks = tasks_r.scalars().all()
 
@@ -56,11 +64,10 @@ async def get_summary(
     done_tasks = sum(1 for t in tasks if t.column_id == done_col.id) if done_col else 0
     completion_rate = round((done_tasks / total_tasks * 100) if total_tasks else 0)
 
-    # Fetch custom stored stats
     stats_r = await db.execute(select(DashboardStat).where(DashboardStat.team_id == team_id))
     custom_stats = {s.key: s.value for s in stats_r.scalars().all()}
 
-    return {
+    result = {
         "global": {
             "totalTasks": total_tasks,
             "doneTasks": done_tasks,
@@ -73,6 +80,9 @@ async def get_summary(
             for c in columns
         ],
     }
+
+    await redis.setex(cache_key, 60, json.dumps(result))
+    return result
 
 
 @router.post("/stats/upsert")
@@ -99,8 +109,13 @@ async def get_my_day(
     team_id: str,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ):
     """Returns all personal 'My Day' data for the current user in one request."""
+    cache_key = f"dashboard:my_day:{current_user.id}:{team_id}"
+    cached = await redis.get(cache_key)
+    if cached:
+        return json.loads(cached)
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     today_date = datetime.now(timezone.utc).date()
     # TaskPriority is str+Enum so dict keys match either way
@@ -216,7 +231,7 @@ async def get_my_day(
             "days_left": days_left,
         }
 
-    return {
+    result = {
         "tasks": {
             "mine": task_list,
             "total": len(active_rows),
@@ -245,3 +260,6 @@ async def get_my_day(
         },
         "sprint": sprint_data,
     }
+
+    await redis.setex(cache_key, 30, json.dumps(result))
+    return result

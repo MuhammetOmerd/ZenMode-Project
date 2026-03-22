@@ -1,33 +1,22 @@
 'use client'
 
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, XCircle, AlertCircle, Info, X } from 'lucide-react';
+import { useToastStore } from '@/stores/toast-store';
 
-const ToastContext = createContext(null);
-
+// Hook for components to trigger toasts
 export function useToast() {
-    const context = useContext(ToastContext);
-    if (!context) {
-        throw new Error('useToast must be used within a ToastProvider');
-    }
-    return context;
+    const { showToast, removeToast } = useToastStore()
+    return { showToast, removeToast }
 }
 
+// Provider is now just a renderer — state lives in Zustand
 export function ToastProvider({ children }) {
-    const [toasts, setToasts] = useState([]);
-
-    const showToast = useCallback((message, type = 'info', duration = 3500) => {
-        const id = Date.now().toString();
-        setToasts((prev) => [...prev, { id, message, type, duration }]);
-    }, []);
-
-    const removeToast = useCallback((id) => {
-        setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, []);
+    const { toasts, removeToast } = useToastStore()
 
     return (
-        <ToastContext.Provider value={{ showToast, removeToast }}>
+        <>
             {children}
             <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-3">
                 <AnimatePresence>
@@ -36,7 +25,7 @@ export function ToastProvider({ children }) {
                     ))}
                 </AnimatePresence>
             </div>
-        </ToastContext.Provider>
+        </>
     );
 }
 
@@ -44,6 +33,10 @@ function ToastItem({ toast, onRemove }) {
     const [progress, setProgress] = useState(100);
     const timerRef = useRef(null);
     const startRef = useRef(Date.now());
+    // Use a ref so the timer effect never re-runs due to onRemove changing
+    // (onRemove is a new arrow fn every render, but its identity doesn't matter)
+    const onRemoveRef = useRef(onRemove);
+    onRemoveRef.current = onRemove;
     const duration = toast.duration || 3500;
 
     useEffect(() => {
@@ -53,7 +46,7 @@ function ToastItem({ toast, onRemove }) {
             const remaining = Math.max(0, 100 - (elapsed / duration) * 100);
             setProgress(remaining);
             if (remaining <= 0) {
-                onRemove();
+                onRemoveRef.current();
                 return;
             }
             timerRef.current = requestAnimationFrame(tick);
@@ -62,7 +55,7 @@ function ToastItem({ toast, onRemove }) {
         return () => {
             if (timerRef.current) cancelAnimationFrame(timerRef.current);
         };
-    }, [duration, onRemove]);
+    }, [duration]); // duration-only: timer never resets when other toasts appear
 
     const icons = {
         success: <CheckCircle2 className="text-emerald-500" size={20} />,
@@ -98,7 +91,6 @@ function ToastItem({ toast, onRemove }) {
             <button onClick={onRemove} className="text-slate-400 hover:text-white transition-colors">
                 <X size={16} />
             </button>
-            {/* Progress bar */}
             <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-slate-800/50">
                 <div
                     className={`h-full ${progressColors[toast.type] || progressColors.info} transition-none`}

@@ -52,8 +52,9 @@ export default function LoginPage() {
             // Save to store (also persists to localStorage)
             setAuth(tokenResponse.access_token, user)
 
-            // Redirect to dashboard (replace so back button doesn't return to login)
-            router.replace('/workspaces')
+            // Redirect: if onboarding not done, send there first
+            const onboardingDone = user.preferences?.onboarding_completed
+            router.replace(onboardingDone ? '/workspaces' : '/onboarding')
         } catch (err: any) {
             if (err.response?.status === 401) {
                 setError('Email veya şifre hatalı')

@@ -13,7 +13,13 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { tasksApi, dashboardApi, activityApi, notificationsApi, teamsApi, api, MyDayData } from '@/lib/api'
-import { MyDaySection } from '@/components/dashboard/MyDaySection'
+import dynamic from 'next/dynamic'
+import { DashboardSkeleton } from '@/components/ui/skeleton'
+
+const MyDaySection = dynamic(
+    () => import('@/components/dashboard/MyDaySection').then(m => ({ default: m.MyDaySection })),
+    { loading: () => <DashboardSkeleton />, ssr: false }
+)
 
 const WS_COLORS = [
     'bg-blue-500', 'bg-violet-500', 'bg-emerald-500',
@@ -154,11 +160,7 @@ export default function DashboardPage() {
     })
 
     if (loading) {
-        return (
-            <div className="h-full flex items-center justify-center">
-                <Loader2 className="animate-spin text-slate-500 dark:text-slate-400" size={32} />
-            </div>
-        )
+        return <DashboardSkeleton />
     }
 
     if (error) {

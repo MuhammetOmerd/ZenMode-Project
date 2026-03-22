@@ -122,6 +122,20 @@ export default function WorkflowPage() {
     return () => document.removeEventListener('fullscreenchange', handler);
   }, []);
 
+  // Escape parent p-8 padding so the workflow canvas uses full space
+  useEffect(() => {
+    const main = document.querySelector('main') as HTMLElement | null;
+    if (!main) return;
+    const prevPadding = main.style.padding;
+    const prevOverflow = main.style.overflow;
+    main.style.padding = '0';
+    main.style.overflow = 'hidden';
+    return () => {
+      main.style.padding = prevPadding;
+      main.style.overflow = prevOverflow;
+    };
+  }, []);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(console.error);
@@ -133,7 +147,7 @@ export default function WorkflowPage() {
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center">
-        <Loader2 className="animate-spin text-slate-9000" size={32} />
+        <Loader2 className="animate-spin text-slate-500" size={32} />
       </div>
     );
   }
@@ -144,7 +158,7 @@ export default function WorkflowPage() {
         <div className="text-center">
           <AlertTriangle size={32} className="text-red-400 mx-auto mb-2" />
           <p className="text-slate-500 text-sm">Veriler yüklenirken hata oluştu</p>
-          <p className="text-slate-9000 text-xs mt-1">{error}</p>
+          <p className="text-slate-500 text-xs mt-1">{error}</p>
         </div>
       </div>
     );
@@ -326,7 +340,7 @@ export default function WorkflowPage() {
       case 'completed': return 'text-emerald-600';
       case 'in-progress': return 'text-blue-600';
       case 'blocked': return 'text-red-600';
-      default: return 'text-slate-9000';
+      default: return 'text-slate-500';
     }
   };
 
@@ -402,7 +416,7 @@ export default function WorkflowPage() {
       <div data-canvas-bg="true" className="absolute inset-0" style={{ zIndex: 0 }} />
 
       {/* Toolbar */}
-      <div className="absolute top-4 left-4 flex items-center gap-1 z-20 bg-secondary/50 border border-border rounded-xl shadow-lg p-1">
+      <div className="absolute top-4 left-4 flex items-center gap-1 z-20 bg-slate-50 border border-slate-200 rounded-xl shadow-lg p-1">
         <button
           onClick={() => { setArrowMode(false); setArrowSource(null); }}
           className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${!arrowMode ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
@@ -500,7 +514,7 @@ export default function WorkflowPage() {
               onPointerDown={(e) => handleNodePointerDown(e, node.id)}
               onDoubleClick={(e) => { e.stopPropagation(); startEditing(node); }}
               onContextMenu={(e) => handleNodeContextMenu(e, node.id)}
-              className={`absolute w-[200px] bg-secondary/50 border-2 ${getNodeBorderColor(node.status)} p-4 rounded-xl shadow-sm pointer-events-auto
+              className={`absolute w-[200px] bg-slate-50 border-2 ${getNodeBorderColor(node.status)} p-4 rounded-xl shadow-sm pointer-events-auto
                 ${isBlocked ? 'ring-4 ring-red-500/10' : ''}
                 ${isInProgress ? 'ring-4 ring-blue-500/10' : ''}
                 ${isPending ? 'opacity-70' : ''}
@@ -512,7 +526,7 @@ export default function WorkflowPage() {
             >
               {/* Drag handle indicator */}
               <div className="absolute -top-1 left-1/2 -translate-x-1/2 opacity-0 hover:opacity-50 transition-opacity">
-                <GripVertical size={12} className="text-slate-9000" />
+                <GripVertical size={12} className="text-slate-500" />
               </div>
 
               {isEditing ? (
@@ -540,11 +554,11 @@ export default function WorkflowPage() {
                 <>
                   <div className="flex justify-between items-start mb-2">
                     <span className={`text-[10px] font-bold ${getPhaseTextColor(node.status)} uppercase tracking-wider`}>{node.phase_label}</span>
-                    <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-slate-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-slate-9000" /></button>
+                    <button onClick={(e) => { e.stopPropagation(); startEditing(node); }} className="p-1 rounded hover:bg-slate-100 transition-colors opacity-0 group-hover:opacity-100"><Edit3 size={12} className="text-slate-500" /></button>
                   </div>
                   <h4 className="text-[14px] font-semibold text-slate-900 mb-1">{node.name}</h4>
                   <p className="text-[11px] text-slate-500 mb-3">{node.department_name} &bull; {node.progress}%</p>
-                  <div className="h-1.5 w-full bg-slate-50 border border-border rounded-full overflow-hidden">
+                  <div className="h-1.5 w-full bg-slate-50 border border-slate-200 rounded-full overflow-hidden">
                     <div className={`h-full ${getNodeBarColor(node.status)} rounded-full transition-all`} style={{ width: `${node.progress}%` }} />
                   </div>
                   {(node).note && (
@@ -583,7 +597,7 @@ export default function WorkflowPage() {
       {showNewNodeDialog && (
         <>
           <div className="absolute inset-0 bg-zinc-900/20 z-30" onClick={() => setShowNewNodeDialog(false)} />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 bg-secondary/50 border border-slate-700 rounded-2xl shadow-2xl p-5 w-[280px]">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 bg-slate-50 border border-slate-700 rounded-2xl shadow-2xl p-5 w-[280px]">
             <h3 className="text-[14px] font-semibold text-slate-900 mb-3 flex items-center gap-2"><Plus size={14} className="text-blue-500" /> Yeni Node Oluştur</h3>
             <div className="space-y-2">
               <input value={newNodeForm.name} onChange={e => setNewNodeForm(p => ({ ...p, name: e.target.value }))} className="w-full text-[12px] border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Node adı" autoFocus />
@@ -607,16 +621,16 @@ export default function WorkflowPage() {
         return (
           <>
             <div className="absolute inset-0 bg-zinc-900/20 backdrop-blur-[2px] z-30 transition-opacity" onClick={() => setSelectedNode(null)} />
-            <div className="absolute top-0 right-0 bottom-0 w-[400px] bg-secondary/50 border-l border-border shadow-2xl z-40 animate-in slide-in-from-right-8 duration-300 flex flex-col">
-              <div className="flex justify-between items-center p-5 border-b border-border">
+            <div className="absolute top-0 right-0 bottom-0 w-[400px] bg-slate-50 border-l border-slate-200 shadow-2xl z-40 animate-in slide-in-from-right-8 duration-300 flex flex-col">
+              <div className="flex justify-between items-center p-5 border-b border-slate-200">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="bg-red-500/10 text-red-600 border border-red-500/20 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">Kritik Darboğaz</span>
-                    <span className="text-[10px] font-bold text-slate-9000 uppercase tracking-wider">{node.phase_label}</span>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{node.phase_label}</span>
                   </div>
                   <h3 className="text-lg font-semibold text-slate-900">{node.name}</h3>
                 </div>
-                <button onClick={() => setSelectedNode(null)} className="p-2 text-slate-9000 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
+                <button onClick={() => setSelectedNode(null)} className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
                   <X size={18} />
                 </button>
               </div>
@@ -626,7 +640,7 @@ export default function WorkflowPage() {
                     <Users size={14} className="text-blue-500" /> Atanan Ekipler
                   </h4>
                   <div className="flex gap-2 flex-wrap">
-                    <span className="px-2.5 py-1.5 bg-slate-100 border border-border rounded-lg text-[12px] font-medium text-slate-600">{node.department_name}</span>
+                    <span className="px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-[12px] font-medium text-slate-600">{node.department_name}</span>
                   </div>
                 </div>
                 <div>
@@ -635,7 +649,7 @@ export default function WorkflowPage() {
                   </h4>
                   <div className="space-y-2">
                     {allTasks.filter((t) => t.priority === 'high' && t.column_id !== 'done').map((task) => (
-                      <div key={task.id} className="p-3 bg-secondary/50 border border-border rounded-xl shadow-sm">
+                      <div key={task.id} className="p-3 bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
                         <p className="text-[13px] font-medium text-slate-900 mb-1">{task.title}</p>
                         <p className="text-[11px] text-red-500 font-medium flex items-center gap-1"><AlertTriangle size={10} /> Yüksek öncelik</p>
                       </div>
@@ -653,7 +667,7 @@ export default function WorkflowPage() {
                           <strong className={`font-semibold ${i === 0 ? 'text-emerald-400' : 'text-blue-400'}`}>{sug.title}:</strong> {sug.description}
                         </p>
                         {sug.recommendation && (
-                          <button className={`w-full py-2 bg-secondary/50 border ${i === 0 ? 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/100/10' : 'border-blue-500/30 text-blue-400 hover:bg-blue-500/100/10'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}>
+                          <button className={`w-full py-2 bg-slate-50 border ${i === 0 ? 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/100/10' : 'border-blue-500/30 text-blue-400 hover:bg-blue-500/100/10'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}>
                             {sug.recommendation.startsWith('Tahmini') ? `Uygula (${sug.recommendation})` : sug.recommendation}
                           </button>
                         )}
@@ -668,21 +682,21 @@ export default function WorkflowPage() {
       })()}
 
       {/* Legend */}
-      <div className="absolute bottom-6 right-6 bg-secondary/50 border border-border p-4 rounded-xl shadow-lg z-20">
-        <h5 className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-3">Harita Lejantı</h5>
+      <div className="absolute bottom-6 right-6 bg-slate-50 border border-slate-200 p-4 rounded-xl shadow-lg z-20">
+        <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Harita Lejantı</h5>
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500/100" /> Tamamlandı</div>
           <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-blue-500/100" /> Devam Ediyor</div>
           <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-2.5 h-2.5 rounded-full bg-red-500/100" /> Engellendi / Kritik Yol</div>
           <div className="flex items-center gap-2 text-[12px] font-medium text-slate-600"><span className="w-4 h-px bg-slate-500" /> Bağımlılık Bağlantısı</div>
         </div>
-        <div className="mt-3 pt-3 border-t border-border">
-          <p className="text-[10px] text-slate-9000 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
+        <div className="mt-3 pt-3 border-t border-slate-200">
+          <p className="text-[10px] text-slate-500 leading-relaxed">Çift tıkla: Düzenle / Yeni Node<br />Sağ tık: Sil<br />Ok Çiz: Toolbar'dan aktifle</p>
         </div>
       </div>
 
       {/* Zoom Controls */}
-      <div className="absolute bottom-6 right-[220px] flex items-center gap-1 z-20 bg-secondary/50 border border-border rounded-xl shadow-lg p-1">
+      <div className="absolute bottom-6 right-[220px] flex items-center gap-1 z-20 bg-slate-50 border border-slate-200 rounded-xl shadow-lg p-1">
         <button onClick={canvas.zoomOut} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
           <ZoomOut size={16} />
         </button>
@@ -714,7 +728,7 @@ export default function WorkflowPage() {
           <div className="w-[220px] shrink-0"></div>
           <div className="flex-1 flex">
             {phaseLabels.map((label, i) => (
-              <div key={i} className="flex-1 text-center text-[10px] font-bold text-slate-9000 uppercase tracking-widest border-b border-slate-700 pb-2">
+              <div key={i} className="flex-1 text-center text-[10px] font-bold text-slate-500 uppercase tracking-widest border-b border-slate-700 pb-2">
                 {label}
               </div>
             ))}
@@ -765,16 +779,16 @@ export default function WorkflowPage() {
 
         {/* Summary */}
         <div className="mt-8 flex gap-4">
-          <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">Toplam İlerleme</p>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Toplam İlerleme</p>
             <p className="text-xl font-bold text-slate-900">{Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length)}%</p>
           </div>
-          <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">Tamamlanan</p>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Tamamlanan</p>
             <p className="text-xl font-bold text-emerald-600">{nodes.filter(n => n.status === 'completed').length} / {nodes.length}</p>
           </div>
-          <div className="bg-secondary/50 border border-border rounded-xl p-4 flex-1">
-            <p className="text-[10px] font-bold text-slate-9000 uppercase tracking-widest mb-1">Engellenen</p>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex-1">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Engellenen</p>
             <p className="text-xl font-bold text-red-600">{nodes.filter(n => n.status === 'blocked').length}</p>
           </div>
         </div>
@@ -792,7 +806,7 @@ export default function WorkflowPage() {
           </div>
         ) : (
           bottlenecks.map(bn => (
-            <div key={bn.id} className={`bg-secondary/50 border-2 ${bn.severity === 'critical' ? 'border-red-500/30' : 'border-amber-500/30'} rounded-2xl p-6 shadow-sm`}>
+            <div key={bn.id} className={`bg-slate-50 border-2 ${bn.severity === 'critical' ? 'border-red-500/30' : 'border-amber-500/30'} rounded-2xl p-6 shadow-sm`}>
               <div className="flex justify-between items-start mb-3">
                 <div className="flex items-center gap-3">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${bn.severity === 'critical' ? 'bg-red-500/10' : 'bg-amber-500/10'}`}>
@@ -812,7 +826,7 @@ export default function WorkflowPage() {
 
               {/* Affected tasks */}
               <div className="mb-4">
-                <p className="text-[11px] font-bold text-slate-9000 uppercase tracking-widest mb-2">Etkilenen Görevler</p>
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">Etkilenen Görevler</p>
                 <div className="flex gap-2 flex-wrap">
                   {allTasks.filter((t) => t.priority === 'high' && t.column_id !== 'done').slice(0, 3).map((task) => (
                     <span key={task.id} className="px-2.5 py-1 bg-slate-100 border border-slate-700 rounded-lg text-[11px] font-medium text-slate-600">
@@ -823,10 +837,10 @@ export default function WorkflowPage() {
               </div>
 
               <div className="flex gap-3">
-                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
+                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-slate-50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
                   {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
                 </button>
-                <button className="px-4 py-2.5 bg-secondary/50 border border-slate-700 rounded-xl text-[12px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors shadow-sm">
+                <button className="px-4 py-2.5 bg-slate-50 border border-slate-700 rounded-xl text-[12px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors shadow-sm">
                   Detaylar
                 </button>
               </div>
@@ -848,8 +862,8 @@ export default function WorkflowPage() {
           <div className="space-y-3">
             {aiInsights.length === 0 ? (
               <div className="text-center py-8">
-                <Sparkles size={32} className="text-slate-9000 mx-auto mb-2" />
-                <p className="text-slate-9000 text-[13px]">Henüz YZ içgörüsü yok</p>
+                <Sparkles size={32} className="text-slate-500 mx-auto mb-2" />
+                <p className="text-slate-500 text-[13px]">Henüz YZ içgörüsü yok</p>
               </div>
             ) : (
               aiInsights.map(insight => (
@@ -877,8 +891,8 @@ export default function WorkflowPage() {
           <div className="space-y-3">
             {aiSuggestions.length === 0 ? (
               <div className="text-center py-8">
-                <Lightbulb size={32} className="text-slate-9000 mx-auto mb-2" />
-                <p className="text-slate-9000 text-[13px]">Henüz öneri yok</p>
+                <Lightbulb size={32} className="text-slate-500 mx-auto mb-2" />
+                <p className="text-slate-500 text-[13px]">Henüz öneri yok</p>
               </div>
             ) : (
               aiSuggestions.map((sug, i) => (
@@ -893,7 +907,7 @@ export default function WorkflowPage() {
                   </div>
                   <p className={`text-[12px] ${i % 2 === 0 ? 'text-emerald-400' : 'text-blue-400'} leading-relaxed mb-3`}>{sug.description}</p>
                   {sug.recommendation && (
-                    <button className={`w-full py-2.5 bg-secondary/50 border ${i % 2 === 0 ? 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/100/10' : 'border-blue-500/30 text-blue-400 hover:bg-blue-500/100/10'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm flex items-center justify-center gap-2`}>
+                    <button className={`w-full py-2.5 bg-slate-50 border ${i % 2 === 0 ? 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/100/10' : 'border-blue-500/30 text-blue-400 hover:bg-blue-500/100/10'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm flex items-center justify-center gap-2`}>
                       <Zap size={12} /> {sug.recommendation}
                     </button>
                   )}
@@ -907,7 +921,7 @@ export default function WorkflowPage() {
   );
 
   return (
-    <div className="h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500 p-6">
       {/* Header — activeTab seçilince yukarı kaybolur */}
       <AnimatePresence initial={false}>
         {headerVisible && (
@@ -932,13 +946,13 @@ export default function WorkflowPage() {
                 </div>
               </div>
               <div className="h-10 w-px bg-slate-200 dark:bg-slate-700 mx-2"></div>
-              <button className="flex items-center gap-2 px-4 py-2 bg-secondary/50 border border-border rounded-lg text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-all shadow-sm">
+              <button className="flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-all shadow-sm">
                 <Download size={14} strokeWidth={2} /> Raporu Dışa Aktar
               </button>
               {/* ^ butonu — header'ı yukarı kapatır */}
               <button
                 onClick={() => setHeaderVisible(false)}
-                className="w-8 h-8 bg-secondary/50 border border-border rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-500 transition-all shadow-sm"
+                className="w-8 h-8 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-500 transition-all shadow-sm"
                 title="Başlığı Gizle"
               >
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
@@ -975,7 +989,7 @@ export default function WorkflowPage() {
             style={{ opacity: sidebarCollapsed ? 0 : 1, pointerEvents: sidebarCollapsed ? 'none' : 'auto', width: '260px' }}
           >
           <div>
-            <h2 className="text-[11px] font-bold text-slate-9000 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
+            <h2 className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-4">Akıllı Risk Değerlendirmesi</h2>
 
             {mainInsight && (
               <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-2xl mb-6">
@@ -994,7 +1008,7 @@ export default function WorkflowPage() {
 
             <div className="space-y-3 mb-6">
               {bottlenecks.map(bn => (
-                <div key={bn.id} className={`bg-secondary/50 border ${bn.severity === 'critical' ? 'border-red-500/30' : 'border-border'} p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.02)]`}>
+                <div key={bn.id} className={`bg-slate-50 border ${bn.severity === 'critical' ? 'border-red-500/30' : 'border-slate-200'} p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.02)]`}>
                   <div className="flex justify-between items-start mb-1">
                     <h4 className="text-[13px] font-semibold text-slate-900">{bn.name}</h4>
                     <span className={`${bn.severity === 'critical' ? 'bg-red-500/10 text-red-600 border-red-500/20' : 'bg-amber-500/10 text-amber-600 border-amber-500/20'} border text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider`}>
@@ -1004,7 +1018,7 @@ export default function WorkflowPage() {
                   <p className="text-[11px] text-slate-500 mb-4">{bn.assigned_to}'a Atandı</p>
                   <button
                     onClick={() => setActiveTab('bottleneck-list')}
-                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-secondary/50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
+                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-slate-50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
                   >
                     {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
                   </button>
@@ -1019,7 +1033,7 @@ export default function WorkflowPage() {
               {velocity.map((v, i) => (
                 <div key={i} className="flex-1 flex flex-col items-center gap-1">
                   <div className="w-full bg-blue-500/100 rounded-t-sm opacity-80 hover:opacity-100 transition-opacity" style={{ height: `${v.value}%` }}></div>
-                  <span className="text-[9px] font-medium text-slate-9000">{v.period}</span>
+                  <span className="text-[9px] font-medium text-slate-500">{v.period}</span>
                 </div>
               ))}
             </div>
@@ -1051,6 +1065,18 @@ export default function WorkflowPage() {
 
           {/* Yatay tab bar — her zaman görünür */}
           <div className="flex items-center gap-1.5 mb-3 shrink-0 flex-wrap">
+            {/* Header gizliyse geri getir butonu */}
+            {!headerVisible && (
+              <button
+                onClick={() => setHeaderVisible(true)}
+                title="Başlığı Göster"
+                className="w-8 h-8 bg-white border border-slate-200 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:border-slate-300 transition-all shadow-sm"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            )}
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id;
               const Icon = tab.icon;
@@ -1061,7 +1087,7 @@ export default function WorkflowPage() {
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-semibold border transition-all ${
                     isActive
                       ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20'
-                      : 'bg-secondary/50 text-slate-500 dark:text-slate-400 border-border hover:text-slate-800 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800'
+                      : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800 hover:border-slate-300 hover:bg-slate-50'
                   }`}
                 >
                   <Icon size={13} />
@@ -1085,7 +1111,7 @@ export default function WorkflowPage() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -12, scale: 0.98 }}
                 transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-                className="flex-1 flex flex-col min-h-0 bg-secondary/50 border border-border rounded-2xl shadow-lg shadow-black/10 overflow-hidden"
+                className="flex-1 flex flex-col min-h-0 bg-slate-50 border border-slate-200 rounded-2xl shadow-lg shadow-black/10 overflow-hidden"
               >
                 {activeTab === 'dependency-map' && renderDependencyMap()}
                 {activeTab === 'gantt' && renderGantt()}
@@ -1094,7 +1120,7 @@ export default function WorkflowPage() {
 
                 {/* Alt istatistikler */}
                 {(activeTab === 'dependency-map' || activeTab === 'gantt') && (
-                  <div className="border-t border-border bg-secondary/50 shrink-0">
+                  <div className="border-t border-slate-200 bg-slate-50 shrink-0">
                     <button
                       onClick={() => setStatsCollapsed(c => !c)}
                       className="w-full flex items-center justify-between px-6 py-1.5 hover:bg-black/5 transition-colors group"

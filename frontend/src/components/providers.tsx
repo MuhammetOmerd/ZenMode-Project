@@ -3,7 +3,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AuthProvider } from './auth-provider'
-import { ToastProvider } from './ui/toast'
+import { ToastProvider } from './shared/Toast'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 
 export function Providers({ children }: { children: React.ReactNode }) {
     const [queryClient] = useState(() => new QueryClient({
@@ -16,12 +17,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }))
 
     return (
-        <QueryClientProvider client={queryClient}>
-            <ToastProvider>
-                <AuthProvider>
-                    {children}
-                </AuthProvider>
-            </ToastProvider>
-        </QueryClientProvider>
+        <ErrorBoundary>
+            <QueryClientProvider client={queryClient}>
+                <ToastProvider>
+                    <AuthProvider>
+                        {children}
+                    </AuthProvider>
+                </ToastProvider>
+            </QueryClientProvider>
+        </ErrorBoundary>
     )
 }
