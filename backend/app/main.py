@@ -6,6 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.api.router import api_router
+from app.core.middleware import HumanReadableLogMiddleware
+from app.core.logging import setup_activity_logging
+
+# Aktivite logger'ı başlat
+setup_activity_logging()
 
 
 def create_app() -> FastAPI:
@@ -18,6 +23,9 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if settings.DEBUG else None,
         redirect_slashes=False,
     )
+
+    # İnsan dostu aktivite logları
+    app.add_middleware(HumanReadableLogMiddleware)
 
     # CORS middleware
     app.add_middleware(

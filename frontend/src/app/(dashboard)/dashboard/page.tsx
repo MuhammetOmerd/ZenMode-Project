@@ -192,11 +192,33 @@ export default function DashboardPage() {
         { href: `${wsPrefix}/rewards`, icon: Trophy, label: 'Ödüller', desc: 'Rozetler & puanlar', iconColor: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-50 dark:bg-amber-900/30' },
     ]
 
-    const activityIconMap: Record<string, any> = {
-        task: CheckSquare,
-        workflow: Network,
-        user: Users,
-        notification: Bell,
+    const activityCategoryStyle: Record<string, { bg: string; border: string; text: string }> = {
+        task:    { bg: 'bg-blue-50 dark:bg-blue-900/20',    border: 'border-blue-200 dark:border-blue-700',    text: 'text-blue-600 dark:text-blue-400' },
+        sprint:  { bg: 'bg-violet-50 dark:bg-violet-900/20',border: 'border-violet-200 dark:border-violet-700', text: 'text-violet-600 dark:text-violet-400' },
+        column:  { bg: 'bg-cyan-50 dark:bg-cyan-900/20',    border: 'border-cyan-200 dark:border-cyan-700',    text: 'text-cyan-600 dark:text-cyan-400' },
+        team:    { bg: 'bg-emerald-50 dark:bg-emerald-900/20',border:'border-emerald-200 dark:border-emerald-700',text:'text-emerald-600 dark:text-emerald-400' },
+        user:    { bg: 'bg-indigo-50 dark:bg-indigo-900/20',border: 'border-indigo-200 dark:border-indigo-700', text: 'text-indigo-600 dark:text-indigo-400' },
+        log:     { bg: 'bg-slate-50 dark:bg-slate-900/40',  border: 'border-slate-200 dark:border-slate-700',  text: 'text-slate-500 dark:text-slate-400' },
+        mood:    { bg: 'bg-amber-50 dark:bg-amber-900/20',  border: 'border-amber-200 dark:border-amber-700',  text: 'text-amber-600 dark:text-amber-400' },
+        ai:      { bg: 'bg-fuchsia-50 dark:bg-fuchsia-900/20',border:'border-fuchsia-200 dark:border-fuchsia-700',text:'text-fuchsia-600 dark:text-fuchsia-400'},
+        risk:    { bg: 'bg-rose-50 dark:bg-rose-900/20',    border: 'border-rose-200 dark:border-rose-700',    text: 'text-rose-600 dark:text-rose-400' },
+        reward:  { bg: 'bg-yellow-50 dark:bg-yellow-900/20',border: 'border-yellow-200 dark:border-yellow-700', text: 'text-yellow-600 dark:text-yellow-400' },
+        time:    { bg: 'bg-teal-50 dark:bg-teal-900/20',    border: 'border-teal-200 dark:border-teal-700',    text: 'text-teal-600 dark:text-teal-400' },
+        other:   { bg: 'bg-slate-50 dark:bg-slate-900/40',  border: 'border-slate-200 dark:border-slate-700',  text: 'text-slate-500 dark:text-slate-400' },
+    }
+
+    const formatActivityTime = (iso: string) => {
+        const d = new Date(iso)
+        const now = new Date()
+        const diffMin = Math.floor((now.getTime() - d.getTime()) / 60000)
+        if (diffMin < 1)  return 'Az önce'
+        if (diffMin < 60) return `${diffMin}dk önce`
+        const diffH = Math.floor(diffMin / 60)
+        if (diffH < 24)   return `${diffH}sa önce`
+        const diffD = Math.floor(diffH / 24)
+        if (diffD === 1)  return 'Dün'
+        if (diffD < 7)    return `${diffD}g önce`
+        return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
     }
 
     return (
@@ -344,23 +366,42 @@ export default function DashboardPage() {
                         </Link>
                     </div>
                     {activities.length > 0 ? (
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                             {activities.map((act: any, i: number) => {
-                                const Icon = activityIconMap[act.type] ?? Zap
+                                const style = activityCategoryStyle[act.category ?? act.entity_type ?? 'other']
+                                    ?? activityCategoryStyle.other
+                                const emoji  = act.emoji  ?? '📌'
+                                const label  = act.label  ?? act.action ?? '—'
+                                const user   = act.user_name ?? null
+                                const ts     = act.created_at ?? act.timestamp
                                 return (
-                                    <div key={act.id ?? i} className="flex items-start gap-3">
-                                        <div className="p-1.5 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg mt-0.5 shrink-0">
-                                            <Icon size={11} className="text-slate-500 dark:text-slate-400" />
+                                    <div key={act.id ?? i} className="flex items-start gap-3 py-1.5">
+                                        {/* Emoji badge */}
+                                        <div className={`w-7 h-7 rounded-lg border ${style.bg} ${style.border} flex items-center justify-center shrink-0 mt-0.5 text-[13px]`}>
+                                            {emoji}
                                         </div>
+                                        {/* İçerik */}
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-snug">{act.action}</p>
-                                            {act.entity_name && (
-                                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{act.entity_name}</p>
+                                            <div className="flex items-baseline gap-1.5 flex-wrap">
+                                                {user && (
+                                                    <span className="text-[12px] font-semibold text-slate-800 dark:text-slate-200 shrink-0">
+                                                        {user}
+                                                    </span>
+                                                )}
+                                                <span className="text-[12px] text-slate-600 dark:text-slate-300 leading-snug">
+                                                    {label}
+                                                </span>
+                                            </div>
+                                            {act.metadata?.title && (
+                                                <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 truncate">
+                                                    "{act.metadata.title}"
+                                                </p>
                                             )}
                                         </div>
-                                        {act.timestamp && (
-                                            <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0 mt-0.5">
-                                                {new Date(act.timestamp).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+                                        {/* Zaman */}
+                                        {ts && (
+                                            <span className="text-[10px] text-slate-400 dark:text-slate-500 shrink-0 mt-1 whitespace-nowrap">
+                                                {formatActivityTime(ts)}
                                             </span>
                                         )}
                                     </div>

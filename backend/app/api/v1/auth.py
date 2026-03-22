@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import verify_password, get_password_hash, create_access_token, decode_access_token
+from app.core.middleware import register_user_name
 from app.config import settings
 from app.models.user import User
 from app.schemas.user import UserCreate, UserResponse, Token, UserUpdate, UserPasswordUpdate
@@ -44,7 +45,10 @@ async def get_current_user(
     
     if user is None:
         raise credentials_exception
-    
+
+    # Kullanıcı adını log middleware cache'ine kaydet
+    register_user_name(str(user.id), user.full_name or user.email)
+
     return user
 
 
@@ -92,12 +96,15 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     
+    # Kullanıcı adını hemen cache'e al
+    register_user_name(str(user.id), user.full_name or user.email)
+
     # Create token
     access_token = create_access_token(
         data={"sub": user.id},
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    
+
     return Token(access_token=access_token)
 
 
