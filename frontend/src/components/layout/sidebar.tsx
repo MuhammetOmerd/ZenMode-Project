@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
-    Folder, Sparkles, Clock, GitBranch, Smile, ChevronLeft,
+    Folder, Sparkles, Clock, GitBranch, Smile, ChevronLeft, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -34,7 +34,12 @@ const workspaceNavItems = [
     { path: 'settings', icon: Settings, label: 'Ayarlar' },
 ]
 
-export function Sidebar() {
+interface SidebarProps {
+    mobileOpen?: boolean
+    onCloseMobile?: () => void
+}
+
+export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
     const pathname = usePathname()
     const router = useRouter()
     const { user, logout } = useAuthStore()
@@ -44,6 +49,31 @@ export function Sidebar() {
         if (typeof window === 'undefined') return false
         return localStorage.getItem('zenteam-sidebar-collapsed') === 'true'
     })
+
+    // Sayfa değişince mobil menüyü kapat
+    useEffect(() => {
+        onCloseMobile?.()
+    }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    // ESC tuşuyla kapat
+    useEffect(() => {
+        if (!mobileOpen) return
+        const handler = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onCloseMobile?.()
+        }
+        document.addEventListener('keydown', handler)
+        return () => document.removeEventListener('keydown', handler)
+    }, [mobileOpen, onCloseMobile])
+
+    // Mobil açıkken body scroll'u kapat
+    useEffect(() => {
+        if (mobileOpen) {
+            document.body.style.overflow = 'hidden'
+        } else {
+            document.body.style.overflow = ''
+        }
+        return () => { document.body.style.overflow = '' }
+    }, [mobileOpen])
 
     const toggleCollapsed = () => {
         setCollapsed(prev => {
@@ -72,20 +102,13 @@ export function Sidebar() {
         router.push('/')
     }
 
-    return (
-        <aside
-            className={`
-                ${collapsed ? 'w-16' : 'w-64'}
-                bg-white dark:bg-[#0f1629]
-                border-r border-slate-200 dark:border-slate-800
-                flex flex-col shadow-sm shrink-0
-                transition-[width] duration-200 ease-in-out
-                overflow-hidden
-            `}
-        >
-            {/* Logo + collapse toggle */}
-            <div className={`border-b border-slate-200 dark:border-slate-800 flex items-center ${collapsed ? 'justify-center py-4 px-2' : 'gap-3 px-3 py-5'}`}>
-                {!collapsed && (
+    const sidebarContent = (isMobile = false) => (
+        <>
+            {/* Logo + collapse/close toggle */}
+            <div className={`border-b border-slate-200 dark:border-slate-800 flex items-center ${
+                (collapsed && !isMobile) ? 'justify-center py-4 px-2' : 'gap-3 px-3 py-5'
+            }`}>
+                {(!collapsed || isMobile) && (
                     <>
                         <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
                             <span className="text-white font-bold text-sm">Z</span>
@@ -95,38 +118,47 @@ export function Sidebar() {
                         </span>
                     </>
                 )}
-                <button
-                    onClick={toggleCollapsed}
-                    title={collapsed ? 'Sidebar\'ı aç' : 'Sidebar\'ı kapat'}
-                    className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
-                >
-                    <ChevronLeft
-                        size={16}
-                        className={`transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
-                    />
-                </button>
+                {isMobile ? (
+                    <button
+                        onClick={onCloseMobile}
+                        className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+                        aria-label="Menüyü kapat"
+                    >
+                        <X size={18} />
+                    </button>
+                ) : (
+                    <button
+                        onClick={toggleCollapsed}
+                        title={collapsed ? 'Sidebar\'ı aç' : 'Sidebar\'ı kapat'}
+                        className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+                    >
+                        <ChevronLeft
+                            size={16}
+                            className={`transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
+                        />
+                    </button>
+                )}
             </div>
 
             {/* Nav */}
-            <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overflow-x-hidden">
-                {/* Global nav items */}
+            <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overflow-x-hidden custom-scrollbar">
                 {globalNavItems.map((item) => {
                     const isActive = pathname === item.href
                     return (
                         <Link
                             key={item.href}
                             href={item.href}
-                            title={collapsed ? item.label : undefined}
+                            title={(collapsed && !isMobile) ? item.label : undefined}
                             className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
-                                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
-                                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
-                                }`}
+                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
+                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
+                            }`}
                         >
                             <item.icon
                                 size={18}
                                 className={`shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
                             />
-                            {!collapsed && (
+                            {(!collapsed || isMobile) && (
                                 <>
                                     <span className="flex-1 truncate">{item.label}</span>
                                     {item.href === '/inbox' && unreadCount > 0 && (
@@ -136,19 +168,18 @@ export function Sidebar() {
                                     )}
                                 </>
                             )}
-                            {collapsed && item.href === '/inbox' && unreadCount > 0 && (
+                            {(collapsed && !isMobile) && item.href === '/inbox' && unreadCount > 0 && (
                                 <span className="absolute top-1 right-1 w-2 h-2 bg-blue-600 rounded-full" />
                             )}
                         </Link>
                     )
                 })}
 
-                {/* Workspace nav */}
                 {activeWorkspace && (
                     <>
-                        <div className={`pt-4 pb-2 ${collapsed ? 'px-0' : 'px-1'}`}>
+                        <div className={`pt-4 pb-2 ${(collapsed && !isMobile) ? 'px-0' : 'px-1'}`}>
                             <div className="h-px bg-slate-200 dark:bg-slate-700" />
-                            {!collapsed && (
+                            {(!collapsed || isMobile) && (
                                 <div className="flex items-center gap-2 mt-3 mb-1">
                                     <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
                                         <span className="text-white font-bold text-[10px]">
@@ -160,7 +191,7 @@ export function Sidebar() {
                                     </span>
                                 </div>
                             )}
-                            {collapsed && (
+                            {(collapsed && !isMobile) && (
                                 <div className="flex justify-center mt-3 mb-1">
                                     <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center">
                                         <span className="text-white font-bold text-[10px]">
@@ -177,7 +208,7 @@ export function Sidebar() {
                                 <Link
                                     key={item.path}
                                     href={href}
-                                    title={collapsed ? item.label : undefined}
+                                    title={(collapsed && !isMobile) ? item.label : undefined}
                                     className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
                                         ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
                                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
@@ -187,7 +218,7 @@ export function Sidebar() {
                                         size={18}
                                         className={`shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
                                     />
-                                    {!collapsed && <span className="truncate">{item.label}</span>}
+                                    {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
                                 </Link>
                             )
                         })}
@@ -197,7 +228,7 @@ export function Sidebar() {
 
             {/* Footer */}
             <div className="px-2 py-4 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
-                {user && !collapsed && (
+                {user && (!collapsed || isMobile) && (
                     <div className="px-2.5 py-2 mb-1">
                         <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{user.full_name}</p>
                         <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{user.email}</p>
@@ -205,13 +236,54 @@ export function Sidebar() {
                 )}
                 <button
                     onClick={handleLogout}
-                    title={collapsed ? 'Çıkış Yap' : undefined}
+                    title={(collapsed && !isMobile) ? 'Çıkış Yap' : undefined}
                     className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 >
                     <LogOut size={18} className="shrink-0" />
-                    {!collapsed && <span>Çıkış Yap</span>}
+                    {(!collapsed || isMobile) && <span>Çıkış Yap</span>}
                 </button>
             </div>
-        </aside>
+        </>
+    )
+
+    return (
+        <>
+            {/* ── Masaüstü sidebar ──────────────────────────────── */}
+            <aside
+                className={`
+                    hidden md:flex flex-col
+                    ${collapsed ? 'w-16' : 'w-64'}
+                    bg-white dark:bg-[#0f1629]
+                    border-r border-slate-200 dark:border-slate-800
+                    shadow-sm shrink-0
+                    transition-[width] duration-200 ease-in-out
+                    overflow-hidden
+                `}
+            >
+                {sidebarContent(false)}
+            </aside>
+
+            {/* ── Mobil overlay + çekmece ────────────────────────── */}
+            {mobileOpen && (
+                <div
+                    className="md:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+                    onClick={onCloseMobile}
+                    aria-hidden="true"
+                />
+            )}
+            <aside
+                className={`
+                    md:hidden fixed inset-y-0 left-0 z-50 w-72
+                    bg-white dark:bg-[#0f1629]
+                    border-r border-slate-200 dark:border-slate-800
+                    flex flex-col shadow-xl
+                    transition-transform duration-300 ease-in-out
+                    ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}
+                `}
+                aria-label="Mobil navigasyon"
+            >
+                {sidebarContent(true)}
+            </aside>
+        </>
     )
 }

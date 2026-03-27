@@ -114,7 +114,7 @@ export default function SprintsPage() {
     // ── Forms ─────────────────────────────────────────────────────
     const [newSprint, setNewSprint] = useState({ name: '', goal: '', start_date: '', end_date: '' })
     const [newItem,   setNewItem]   = useState({ title: '', description: '', story_points: 3, priority: 'medium', column: 'todo' })
-    const [editForm,  setEditForm]  = useState({ title: '', story_points: 3, priority: 'medium' })
+    const [editForm,  setEditForm]  = useState<{ title: string; story_points: number; priority: BacklogItem['priority'] }>({ title: '', story_points: 3, priority: 'medium' })
 
     // ── Drag ──────────────────────────────────────────────────────
     const [draggingId,  setDraggingId]  = useState<string | null>(null)
@@ -608,7 +608,7 @@ export default function SprintsPage() {
                                                                                 className="flex-1 text-[11px] border border-slate-200 rounded-lg px-1.5 py-1 focus:outline-none">
                                                                                 {SP_OPTIONS.map(p => <option key={p} value={p}>{p} SP</option>)}
                                                                             </select>
-                                                                            <select value={editForm.priority} onChange={e => setEditForm(p => ({ ...p, priority: e.target.value }))}
+                                                                            <select value={editForm.priority} onChange={e => setEditForm(p => ({ ...p, priority: e.target.value as BacklogItem['priority'] }))}
                                                                                 className="flex-1 text-[11px] border border-slate-200 rounded-lg px-1.5 py-1 focus:outline-none">
                                                                                 <option value="urgent">Acil</option>
                                                                                 <option value="high">Yüksek</option>

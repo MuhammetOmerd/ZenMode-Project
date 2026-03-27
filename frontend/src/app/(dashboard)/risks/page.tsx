@@ -41,7 +41,7 @@ function SimulationResultModal({ result, onClose }) {
             onClick={onClose}
             className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
           >
-            <X size={18} className="text-slate-9000" />
+            <X size={18} className="text-slate-500" />
           </button>
         </div>
 
@@ -57,17 +57,17 @@ function SimulationResultModal({ result, onClose }) {
           {/* Stat Changes */}
           <div>
             <h3 className="text-[13px] font-semibold text-slate-900 mb-3 flex items-center gap-2">
-              <BarChart3 size={14} className="text-slate-9000" /> Metrik Değişimleri
+              <BarChart3 size={14} className="text-slate-500" /> Metrik Değişimleri
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
               {(result.statChanges ?? []).map((change) => {
                 const isChanged = change.oldValue !== change.newValue;
                 return (
                   <div key={change.key} className="bg-slate-100 rounded-xl p-3 border border-border">
-                    <div className="text-[11px] font-medium text-slate-9000 mb-1.5">{change.title}</div>
+                    <div className="text-[11px] font-medium text-slate-500 mb-1.5">{change.title}</div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[13px] text-slate-9000 line-through">{change.oldValue}</span>
-                      <ArrowRight size={12} className="text-slate-9000" />
+                      <span className="text-[13px] text-slate-500 line-through">{change.oldValue}</span>
+                      <ArrowRight size={12} className="text-slate-500" />
                       <span className={`text-[14px] font-bold ${isChanged ? 'text-slate-900' : 'text-slate-500'}`}>{change.newValue}</span>
                     </div>
                   </div>
@@ -79,7 +79,7 @@ function SimulationResultModal({ result, onClose }) {
           {/* Scenario Changes */}
           <div>
             <h3 className="text-[13px] font-semibold text-slate-900 mb-3 flex items-center gap-2">
-              <AlertTriangle size={14} className="text-slate-9000" /> Senaryo Güven Değişimleri
+              <AlertTriangle size={14} className="text-slate-500" /> Senaryo Güven Değişimleri
             </h3>
             <div className="space-y-2">
               {(result.scenarioChanges ?? []).map((sc) => {
@@ -92,8 +92,8 @@ function SimulationResultModal({ result, onClose }) {
                       <span className="text-[13px] font-medium text-slate-900">{sc.name}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[12px] text-slate-9000">{sc.oldConfidence}%</span>
-                      <ArrowRight size={10} className="text-slate-9000" />
+                      <span className="text-[12px] text-slate-500">{sc.oldConfidence}%</span>
+                      <ArrowRight size={10} className="text-slate-500" />
                       <span className="text-[13px] font-bold text-slate-900">{sc.newConfidence}%</span>
                       <span className={`flex items-center text-[11px] font-medium ${isUp ? 'text-emerald-600' : 'text-red-500'}`}>
                         {isUp ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
@@ -109,14 +109,14 @@ function SimulationResultModal({ result, onClose }) {
           {/* Timeline Changes */}
           <div>
             <h3 className="text-[13px] font-semibold text-slate-900 mb-3 flex items-center gap-2">
-              <TrendingUp size={14} className="text-slate-9000" /> Zaman Çizelgesi Değişimleri
+              <TrendingUp size={14} className="text-slate-500" /> Zaman Çizelgesi Değişimleri
             </h3>
             <div className="flex gap-2">
               {(result.timelineChanges ?? []).map((tc) => {
                 const diff = tc.newValue - tc.oldValue;
                 return (
                   <div key={tc.label} className="flex-1 bg-slate-100 rounded-xl p-3 border border-border text-center">
-                    <div className="text-[10px] font-medium text-slate-9000 uppercase tracking-wider mb-1">{tc.label}</div>
+                    <div className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">{tc.label}</div>
                     <div className="text-[15px] font-bold text-slate-900">{tc.newValue}%</div>
                     <div className={`text-[10px] font-medium ${diff >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
                       {diff >= 0 ? '+' : ''}{diff}
@@ -131,9 +131,9 @@ function SimulationResultModal({ result, onClose }) {
           <div className="bg-blue-600 text-white rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <CheckCircle2 size={14} className="text-emerald-400" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-9000">Özet</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">Özet</span>
             </div>
-            <p className="text-[13px] text-slate-9000 leading-relaxed">{result.summary}</p>
+            <p className="text-[13px] text-blue-50 leading-relaxed">{result.summary}</p>
             <div className="text-[10px] text-slate-500 mt-2">
               {new Date(result.timestamp).toLocaleString('tr-TR')}
             </div>
@@ -255,7 +255,7 @@ export default function RisksPage() {
         <div className="text-center">
           <AlertTriangle size={32} className="text-red-400 mx-auto mb-2" />
           <p className="text-slate-500 text-sm">Veriler yüklenirken hata oluştu</p>
-          <p className="text-slate-9000 text-xs mt-1">{error}</p>
+          <p className="text-slate-500 text-xs mt-1">{error}</p>
         </div>
       </div>
     );
@@ -317,7 +317,7 @@ export default function RisksPage() {
               </div>
               <div className="flex items-baseline gap-1 mb-2">
                 <div className="text-2xl font-semibold tracking-tight text-slate-900">{stat.value}</div>
-                {stat.unit && <div className="text-sm font-medium text-slate-9000">{stat.unit}</div>}
+                {stat.unit && <div className="text-sm font-medium text-slate-500">{stat.unit}</div>}
               </div>
               {stat.has_bar === 1 && (
                 <div className="h-1 w-full bg-slate-50 border border-border rounded-full overflow-hidden mb-2.5">
@@ -338,7 +338,7 @@ export default function RisksPage() {
         <div className="lg:col-span-2 bg-secondary/50 p-6 rounded-2xl border border-border shadow-lg shadow-black/20">
           <div className="flex justify-between items-center mb-8">
             <h3 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2">
-              <BarChart3 size={16} className="text-slate-9000" /> Tahmini Zaman Çizelgesi
+              <BarChart3 size={16} className="text-slate-500" /> Tahmini Zaman Çizelgesi
             </h3>
             <div className="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
               <button
@@ -366,7 +366,7 @@ export default function RisksPage() {
               </div>
             ))}
           </div>
-          <div className="flex justify-between mt-4 text-[11px] font-medium text-slate-9000 uppercase tracking-wider">
+          <div className="flex justify-between mt-4 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
             {timeline.map(item => (
               <span key={item.id}>{timelineFilter === 'daily' ? item.label : `Hafta ${item.label.replace(/[^0-9]/g, '')}`}</span>
             ))}
@@ -375,7 +375,7 @@ export default function RisksPage() {
 
         <div className="bg-secondary/50 p-6 rounded-2xl border border-border shadow-lg shadow-black/20 flex flex-col">
           <h3 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2 mb-6">
-            <AlertTriangle size={16} className="text-slate-9000" /> Risk Isı Haritası
+            <AlertTriangle size={16} className="text-slate-500" /> Risk Isı Haritası
           </h3>
           <div className="grid grid-cols-4 gap-1.5 mb-4 flex-1">
             {heatmap.map((cell) => (
@@ -394,7 +394,7 @@ export default function RisksPage() {
               </div>
             ))}
           </div>
-          <div className="flex justify-between text-[10px] text-slate-9000 font-medium uppercase tracking-wider mb-4">
+          <div className="flex justify-between text-[10px] text-slate-500 font-medium uppercase tracking-wider mb-4">
             <span>Olasılık</span>
             <span>Etki</span>
           </div>
@@ -408,12 +408,12 @@ export default function RisksPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-secondary/50 p-6 rounded-2xl border border-border shadow-lg shadow-black/20">
           <h3 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2 mb-6">
-            <ArrowRight size={16} className="text-slate-9000" /> Senaryo Karşılaştırması
+            <ArrowRight size={16} className="text-slate-500" /> Senaryo Karşılaştırması
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="text-[11px] font-medium text-slate-9000 uppercase tracking-wider border-b border-border">
+                <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-border">
                   <th className="pb-4 font-medium">Senaryo Türü</th>
                   <th className="pb-4 font-medium">Tahmini Bitiş</th>
                   <th className="pb-4 font-medium">Maliyet Farkı</th>
@@ -432,7 +432,7 @@ export default function RisksPage() {
                         <span className={`w-1.5 h-1.5 rounded-full ${sc.dot_color} ring-4 ${sc.dot_color}/20`}></span> {sc.name}
                       </td>
                       <td className="py-4 text-slate-500">{sc.estimated_end}</td>
-                      <td className={`py-4 font-medium ${sc.type === 'optimistic' ? 'text-emerald-600' : sc.type === 'pessimistic' ? 'text-amber-600' : 'text-slate-9000'}`}>{sc.cost_diff}</td>
+                      <td className={`py-4 font-medium ${sc.type === 'optimistic' ? 'text-emerald-600' : sc.type === 'pessimistic' ? 'text-amber-600' : 'text-slate-500'}`}>{sc.cost_diff}</td>
                       <td className="py-4">
                         <div className="w-24 h-1.5 bg-slate-50 border border-border rounded-full overflow-hidden">
                           <div className={`h-full ${sc.dot_color} rounded-full animate-progress`} style={{ width: `${sc.confidence}%` }}></div>
@@ -461,7 +461,7 @@ export default function RisksPage() {
 
         <div className="bg-secondary/50 p-6 rounded-2xl border border-border shadow-lg shadow-black/20">
           <h3 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2 mb-6">
-            <Zap size={16} className="text-slate-9000" /> YZ Çözüm Önerileri
+            <Zap size={16} className="text-slate-500" /> YZ Çözüm Önerileri
           </h3>
           <div className="space-y-4">
             {displayedSuggestions.map(sug => (

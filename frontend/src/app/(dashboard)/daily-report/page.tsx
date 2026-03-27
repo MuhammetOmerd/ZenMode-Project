@@ -6,6 +6,7 @@ import {
     ChevronDown, ChevronUp, Clock, Star, FileText, Sparkles,
 } from 'lucide-react'
 import { dailyReportsApi, tasksApi } from '@/lib/api'
+import { useWorkspaceStore } from '@/stores/workspace-store'
 
 interface TaskItem {
     id: string
@@ -28,9 +29,11 @@ interface ReportEntry {
 }
 
 export default function DailyReportPage() {
+    const { activeWorkspace } = useWorkspaceStore()
+    const teamId = activeWorkspace?.id || ''
+
     // Form state
     const [summary, setSummary] = useState('')
-    const [teamId] = useState('default')
     const [taskItems, setTaskItems] = useState<TaskItem[]>([])
     const [loadingTasks, setLoadingTasks] = useState(true)
 
@@ -57,7 +60,7 @@ export default function DailyReportPage() {
     const loadTasks = async () => {
         setLoadingTasks(true)
         try {
-            const data = await tasksApi.list({ column_id: 'completed', limit: 20 })
+            const data = await tasksApi.list(teamId, { column_id: 'completed', limit: 20 })
             const items = (data.tasks || data || []).map((t: any) => ({
                 id: t.id,
                 description: t.title || t.description || t.id,

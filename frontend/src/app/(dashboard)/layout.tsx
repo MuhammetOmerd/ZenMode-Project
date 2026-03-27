@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { Menu } from 'lucide-react'
 import { Sidebar } from '@/components/layout/sidebar'
 import NotificationBell from '@/components/layout/NotificationBell'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -22,11 +23,9 @@ function RealtimeProvider({ children }: { children: React.ReactNode }) {
     return () => {
       // Do NOT disconnect on every re-render — only when workspace changes
     }
-  // Reconnect whenever the active workspace or token changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWorkspace?.id, token])
 
-  // Clean up on unmount (user logs out / navigates away from dashboard)
   useEffect(() => {
     return () => disconnect()
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -36,9 +35,6 @@ function RealtimeProvider({ children }: { children: React.ReactNode }) {
 }
 
 // ── Workspace context guard ──────────────────────────────────────
-// Only clears the active workspace when the user explicitly navigates to the
-// workspace picker (/workspaces). Navigating to /dashboard, /tasks, etc.
-// keeps the workspace (and WebSocket) alive.
 function WorkspaceContextGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { clearActiveWorkspace, activeWorkspace } = useWorkspaceStore()
@@ -58,20 +54,34 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
   return (
     <WorkspaceContextGuard>
       <RealtimeProvider>
-        <div className="flex h-screen bg-[#f4f5f7]">
-          <Sidebar />
-          <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex h-screen bg-[#f4f5f7] dark:bg-[#0b1120] overflow-hidden">
+          <Sidebar
+            mobileOpen={mobileMenuOpen}
+            onCloseMobile={() => setMobileMenuOpen(false)}
+          />
+          <div className="flex-1 flex flex-col overflow-hidden min-w-0">
             {/* Top bar */}
-            <header className="h-12 shrink-0 bg-white border-b border-slate-200 flex items-center px-6 gap-2">
+            <header className="h-12 shrink-0 bg-white dark:bg-[#0f1629] border-b border-slate-200 dark:border-slate-800 flex items-center px-4 gap-3">
+              {/* Hamburger — sadece mobilde görünür */}
+              <button
+                onClick={() => setMobileMenuOpen(true)}
+                className="md:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+                aria-label="Menüyü aç"
+              >
+                <Menu size={20} />
+              </button>
+
               <PresenceBar />
               <div className="ml-auto">
                 <NotificationBell />
               </div>
             </header>
-            <main className="flex-1 overflow-y-auto p-8 bg-[#f4f5f7]">
+            <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-[#f4f5f7] dark:bg-[#0b1120]">
               {children}
             </main>
           </div>

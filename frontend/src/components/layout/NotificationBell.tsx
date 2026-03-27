@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { Bell, CheckCheck, Info, AlertTriangle, CheckCircle2, XCircle, Zap, Loader2 } from 'lucide-react'
 import { notificationsApi } from '@/lib/api'
 import { useWorkspaceStore } from '@/stores/workspace-store'
+import { useRealtimeStore } from '@/stores/realtime-store'
 
 type NotifType = 'info' | 'warning' | 'error' | 'success' | 'alert'
 
@@ -37,6 +38,7 @@ function timeAgo(dateStr: string) {
 export default function NotificationBell() {
     const router = useRouter()
     const { activeWorkspace } = useWorkspaceStore()
+    const { getSocket } = useRealtimeStore()
     const teamId = activeWorkspace?.id || ''
     const [open, setOpen] = useState(false)
     const [visible, setVisible] = useState(false)   // controls CSS transition
@@ -44,22 +46,56 @@ export default function NotificationBell() {
     const [unreadCount, setUnreadCount] = useState(0)
     const [loading, setLoading] = useState(false)
     const [markingAll, setMarkingAll] = useState(false)
+    const [shake, setShake] = useState(false)
     const ref = useRef<HTMLDivElement>(null)
     const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-    // Poll unread count
+    // İlk yükleme: unread sayısını çek
     useEffect(() => {
         if (!teamId) return
-        const fetch = async () => {
+        const fetchCount = async () => {
             try {
                 const data = await notificationsApi.unreadCount(teamId)
                 setUnreadCount(data?.count ?? 0)
             } catch {}
         }
-        fetch()
-        const iv = setInterval(fetch, 30000)
+        fetchCount()
+        // 60 saniyede bir yedek polling (WebSocket'e ek güvence)
+        const iv = setInterval(fetchCount, 60000)
         return () => clearInterval(iv)
     }, [teamId])
+
+    // WebSocket: yeni bildirim gelince anında güncelle
+    useEffect(() => {
+        const socket = getSocket()
+        if (!socket) return
+
+        const handleNew = (payload: any) => {
+            const notif: Notification = payload?.notification ?? payload
+            if (!notif?.message) return
+
+            // Unread sayacı artır
+            setUnreadCount(prev => prev + 1)
+
+            // Dropdown açıksa listeye ekle
+            setNotifications(prev => {
+                const newList = [{ ...notif, is_read: 0, is_dynamic: true }, ...prev]
+                return newList.slice(0, 6)
+            })
+
+            // Bell'i salla
+            setShake(true)
+            setTimeout(() => setShake(false), 600)
+        }
+
+        const unsub1 = socket.on('notification.created', handleNew)
+        const unsub2 = socket.on('notification.new', handleNew)
+
+        return () => {
+            unsub1()
+            unsub2()
+        }
+    }, [getSocket])
 
     const loadNotifications = useCallback(async () => {
         if (!teamId) return
@@ -121,13 +157,14 @@ export default function NotificationBell() {
                 onClick={goToInbox}
                 className={`relative p-2 rounded-xl transition-all duration-200 ${
                     open
-                        ? 'bg-slate-100 text-slate-700 scale-95'
-                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
-                }`}
+                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 scale-95'
+                        : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300'
+                } ${shake ? 'animate-[bell-shake_0.5s_ease-in-out]' : ''}`}
+                aria-label={`Bildirimler${unreadCount > 0 ? ` (${unreadCount} okunmamış)` : ''}`}
             >
-                <Bell size={18} strokeWidth={1.8} />
+                <Bell size={18} strokeWidth={1.8} className={unreadCount > 0 ? 'text-slate-600 dark:text-slate-300' : ''} />
                 {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-0.5 bg-red-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center leading-none shadow-sm">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-0.5 bg-red-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center leading-none shadow-sm animate-in zoom-in duration-300">
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                 )}
