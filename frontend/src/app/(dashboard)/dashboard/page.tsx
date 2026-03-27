@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -8,7 +8,7 @@ import {
     CheckSquare, Activity, ShieldAlert, Network, FileText,
     Trophy, Plus, ArrowRight, Loader2, AlertTriangle,
     Zap, Users, Bell, X, Folder, Crown, Clock,
-    ShieldCheck, User, Calendar, Briefcase,
+    ShieldCheck, User, Calendar, Briefcase, BarChart2,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -73,6 +73,14 @@ export default function DashboardPage() {
     const [selectedTeam, setSelectedTeam] = useState<any>(null)
     const [myDay, setMyDay] = useState<MyDayData | null>(null)
     const [myDayLoading, setMyDayLoading] = useState(true)
+    const [moduleOrder, setModuleOrder] = useState<string[]>(() => {
+        if (typeof window === 'undefined') return []
+        try {
+            const saved = localStorage.getItem('zenteam-module-order')
+            return saved ? JSON.parse(saved) : []
+        } catch { return [] }
+    })
+    const dragIndex = useRef<number | null>(null)
 
     const fetchAll = async () => {
         setLoading(true)
@@ -183,14 +191,40 @@ export default function DashboardPage() {
     const unreadCount = data?.unreadCount ?? 0
 
     // 6 modül — açıklamalı
-    const modules = [
-        { href: `${wsPrefix}/tasks`, icon: CheckSquare, label: 'Görevler', desc: 'Görev yönetimi', iconColor: 'text-blue-600 dark:text-blue-400', iconBg: 'bg-blue-50 dark:bg-blue-900/30' },
-        { href: `${wsPrefix}/daily-log`, icon: FileText, label: 'Daily Log', desc: 'Günlük kayıtlar', iconColor: 'text-violet-600 dark:text-violet-400', iconBg: 'bg-violet-50 dark:bg-violet-900/30' },
-        { href: `${wsPrefix}/workflow`, icon: Network, label: 'İş Akışı', desc: 'Bağımlılık analizi', iconColor: 'text-cyan-600 dark:text-cyan-400', iconBg: 'bg-cyan-50 dark:bg-cyan-900/30' },
-        { href: `${wsPrefix}/health-matrix`, icon: Activity, label: 'Sağlık', desc: 'Sağlık matrisi', iconColor: 'text-emerald-600 dark:text-emerald-400', iconBg: 'bg-emerald-50 dark:bg-emerald-900/30' },
-        { href: `${wsPrefix}/risks`, icon: ShieldAlert, label: 'Risk', desc: 'Risk değerlendirme', iconColor: 'text-rose-600 dark:text-rose-400', iconBg: 'bg-rose-50 dark:bg-rose-900/30' },
-        { href: `${wsPrefix}/rewards`, icon: Trophy, label: 'Ödüller', desc: 'Rozetler & puanlar', iconColor: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-50 dark:bg-amber-900/30' },
+    const allModules = [
+        { key: 'tasks', href: `${wsPrefix}/tasks`, icon: CheckSquare, label: 'Görevler', desc: 'Görev yönetimi', iconColor: 'text-blue-600 dark:text-blue-400', iconBg: 'bg-blue-50 dark:bg-blue-900/30' },
+        { key: 'daily-log', href: `${wsPrefix}/daily-log`, icon: FileText, label: 'Daily Log', desc: 'Günlük kayıtlar', iconColor: 'text-violet-600 dark:text-violet-400', iconBg: 'bg-violet-50 dark:bg-violet-900/30' },
+        { key: 'workflow', href: `${wsPrefix}/workflow`, icon: Network, label: 'İş Akışı', desc: 'Bağımlılık analizi', iconColor: 'text-cyan-600 dark:text-cyan-400', iconBg: 'bg-cyan-50 dark:bg-cyan-900/30' },
+        { key: 'health-matrix', href: `${wsPrefix}/health-matrix`, icon: Activity, label: 'Sağlık', desc: 'Sağlık matrisi', iconColor: 'text-emerald-600 dark:text-emerald-400', iconBg: 'bg-emerald-50 dark:bg-emerald-900/30' },
+        { key: 'risks', href: `${wsPrefix}/risks`, icon: ShieldAlert, label: 'Risk', desc: 'Risk değerlendirme', iconColor: 'text-rose-600 dark:text-rose-400', iconBg: 'bg-rose-50 dark:bg-rose-900/30' },
+        { key: 'rewards', href: `${wsPrefix}/rewards`, icon: Trophy, label: 'Ödüller', desc: 'Rozetler & puanlar', iconColor: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-50 dark:bg-amber-900/30' },
+        { key: 'calendar', href: `${wsPrefix}/calendar`, icon: Calendar, label: 'Takvim', desc: 'Görev takvimi', iconColor: 'text-indigo-600 dark:text-indigo-400', iconBg: 'bg-indigo-50 dark:bg-indigo-900/30' },
+        { key: 'reports', href: `${wsPrefix}/reports`, icon: BarChart2, label: 'Raporlar', desc: 'Performans raporları', iconColor: 'text-teal-600 dark:text-teal-400', iconBg: 'bg-teal-50 dark:bg-teal-900/30' },
     ]
+    // Apply saved order or use default
+    const modules = moduleOrder.length
+        ? [...allModules].sort((a, b) => {
+            const ai = moduleOrder.indexOf(a.key)
+            const bi = moduleOrder.indexOf(b.key)
+            if (ai === -1) return 1
+            if (bi === -1) return -1
+            return ai - bi
+          })
+        : allModules
+
+    const handleModuleDragStart = (idx: number) => { dragIndex.current = idx }
+    const handleModuleDragOver = (e: React.DragEvent, idx: number) => {
+        e.preventDefault()
+        if (dragIndex.current === null || dragIndex.current === idx) return
+        const reordered = [...modules]
+        const [moved] = reordered.splice(dragIndex.current, 1)
+        reordered.splice(idx, 0, moved)
+        dragIndex.current = idx
+        const newOrder = reordered.map(m => m.key)
+        setModuleOrder(newOrder)
+        localStorage.setItem('zenteam-module-order', JSON.stringify(newOrder))
+    }
+    const handleModuleDragEnd = () => { dragIndex.current = null }
 
     const activityCategoryStyle: Record<string, { bg: string; border: string; text: string }> = {
         task:    { bg: 'bg-blue-50 dark:bg-blue-900/20',    border: 'border-blue-200 dark:border-blue-700',    text: 'text-blue-600 dark:text-blue-400' },
@@ -418,23 +452,33 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {/* Sağ: Modül kısayolları (dar dikey sütun — 6 modül, açıklamalı) */}
+            {/* Sağ: Modül kısayolları — sürükle & bırak ile sıralama */}
             <div className="hidden lg:flex flex-col w-20 shrink-0 gap-1.5 pt-1">
                 <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-center mb-1">Modüller</p>
-                {modules.map((mod) => (
-                    <Link
-                        key={mod.href}
-                        href={mod.href}
-                        className="group flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-sm transition-all"
-                        title={mod.desc}
+                <p className="text-[8px] text-slate-300 dark:text-slate-600 text-center leading-tight mb-1">sürükle to reorder</p>
+                {modules.map((mod, idx) => (
+                    <div
+                        key={mod.key}
+                        draggable
+                        onDragStart={() => handleModuleDragStart(idx)}
+                        onDragOver={(e) => handleModuleDragOver(e, idx)}
+                        onDragEnd={handleModuleDragEnd}
+                        className="cursor-grab active:cursor-grabbing"
                     >
-                        <div className={`p-2 ${mod.iconBg} rounded-lg border border-slate-100 dark:border-slate-700 group-hover:scale-110 transition-transform`}>
-                            <mod.icon size={14} className={mod.iconColor} />
-                        </div>
-                        <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors text-center leading-tight">
-                            {mod.label}
-                        </span>
-                    </Link>
+                        <Link
+                            href={mod.href}
+                            onClick={(e) => { if (dragIndex.current !== null) e.preventDefault() }}
+                            className="group flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-sm transition-all"
+                            title={mod.desc}
+                        >
+                            <div className={`p-2 ${mod.iconBg} rounded-lg border border-slate-100 dark:border-slate-700 group-hover:scale-110 transition-transform`}>
+                                <mod.icon size={14} className={mod.iconColor} />
+                            </div>
+                            <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors text-center leading-tight">
+                                {mod.label}
+                            </span>
+                        </Link>
+                    </div>
                 ))}
             </div>
 

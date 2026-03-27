@@ -750,6 +750,49 @@ export const moodApi = {
     },
 }
 
+// ── Comments API ─────────────────────────────────────────────────────
+// Backend prefix: /comments → /api/comments/{task_id}
+export const commentsApi = {
+    list: async (taskId: string) => {
+        const response = await api.get(`/comments/${taskId}`)
+        return response.data
+    },
+    create: async (taskId: string, content: string) => {
+        const response = await api.post(`/comments/${taskId}`, { content })
+        return response.data
+    },
+    update: async (taskId: string, commentId: string, content: string) => {
+        const response = await api.put(`/comments/${taskId}/${commentId}`, { content })
+        return response.data
+    },
+    delete: async (taskId: string, commentId: string) => {
+        const response = await api.delete(`/comments/${taskId}/${commentId}`)
+        return response.data
+    },
+}
+
+// ── Attachments API ──────────────────────────────────────────────────
+// Backend prefix: /attachments → /api/attachments/{task_id}
+export const attachmentsApi = {
+    list: async (taskId: string) => {
+        const response = await api.get(`/attachments/${taskId}`)
+        return response.data
+    },
+    upload: async (taskId: string, file: File) => {
+        const formData = new FormData()
+        formData.append('file', file)
+        const response = await api.post(`/attachments/${taskId}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        return response.data
+    },
+    delete: async (taskId: string, attachmentId: string) => {
+        const response = await api.delete(`/attachments/${taskId}/${attachmentId}`)
+        return response.data
+    },
+    downloadUrl: (attachmentId: string) => `/api/attachments/${attachmentId}/download`,
+}
+
 // -- Daily Logs API (daily_logs.py - Muhammet Omer tarafından eklendi)
 export const dailyLogsApi = {
     list: async (targetDate: string) => {

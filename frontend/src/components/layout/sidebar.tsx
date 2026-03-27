@@ -7,6 +7,7 @@ import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
     Folder, Sparkles, Clock, GitBranch, Smile, ChevronLeft, X,
+    Calendar, BarChart2,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -29,6 +30,8 @@ const workspaceNavItems = [
     { path: 'skill-tree', icon: Sparkles, label: 'Yetenek Ağacı' },
     { path: 'time-tracking', icon: Clock, label: 'Zaman Takibi' },
     { path: 'sprints', icon: GitBranch, label: 'Sprint Planlama' },
+    { path: 'calendar', icon: Calendar, label: 'Takvim' },
+    { path: 'reports', icon: BarChart2, label: 'Raporlar' },
     { path: 'mood', icon: Smile, label: 'Mood Tracker' },
     { path: 'export', icon: Download, label: 'Dışa Aktarım' },
     { path: 'settings', icon: Settings, label: 'Ayarlar' },

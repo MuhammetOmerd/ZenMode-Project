@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react';
-import { X, Zap, Tag, AlertTriangle, Layers, FileText } from 'lucide-react';
+import { X, Zap, Tag, AlertTriangle, Layers, FileText, Sparkles } from 'lucide-react';
 import { tasksApi, type Task, type Column } from '@/lib/tasks-api';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
@@ -21,6 +21,55 @@ const PRIORITY_OPTIONS = [
 
 const TAG_PRESETS = ['Frontend', 'Backend', 'Tasarım', 'Güvenlik', 'Veritabanı', 'DevOps', 'Test', 'Performans', 'Finans', 'Altyapı'];
 
+interface TaskTemplate {
+    label: string;
+    emoji: string;
+    title: string;
+    description: string;
+    priority: string;
+    points: number;
+    tags: string[];
+}
+
+const TASK_TEMPLATES: TaskTemplate[] = [
+    {
+        label: 'Bug Düzeltme', emoji: '🐛',
+        title: '[BUG] ',
+        description: '## Hata Açıklaması\n\n## Beklenen Davranış\n\n## Gerçekleşen Davranış\n\n## Adımlar',
+        priority: 'high', points: 3, tags: ['Bug'],
+    },
+    {
+        label: 'Yeni Özellik', emoji: '✨',
+        title: '[FEATURE] ',
+        description: '## Gereksinimler\n\n## Tasarım Notları\n\n## Kabul Kriterleri',
+        priority: 'medium', points: 5, tags: ['Frontend'],
+    },
+    {
+        label: 'Refactoring', emoji: '🔧',
+        title: '[REFACTOR] ',
+        description: '## Mevcut Durum\n\n## Hedef Durum\n\n## Etkilenecek Alanlar',
+        priority: 'low', points: 3, tags: ['Backend'],
+    },
+    {
+        label: 'Acil Görev', emoji: '🚨',
+        title: '[URGENT] ',
+        description: '## Açıklama\n\n## Etki Alanı\n\n## Çözüm Planı',
+        priority: 'urgent', points: 8, tags: ['Güvenlik'],
+    },
+    {
+        label: 'Araştırma', emoji: '🔍',
+        title: '[RESEARCH] ',
+        description: '## Araştırma Sorusu\n\n## Kapsam\n\n## Çıktılar',
+        priority: 'low', points: 2, tags: [],
+    },
+    {
+        label: 'Test Yazma', emoji: '🧪',
+        title: '[TEST] ',
+        description: '## Test Edilecek Alan\n\n## Test Senaryoları',
+        priority: 'medium', points: 3, tags: ['Test'],
+    },
+];
+
 export default function NewTaskModal({ isOpen, onClose, onTaskCreated, columns, defaultColumnId }: NewTaskModalProps) {
     const { activeWorkspace } = useWorkspaceStore();
     const [title, setTitle] = useState('');
@@ -32,6 +81,16 @@ export default function NewTaskModal({ isOpen, onClose, onTaskCreated, columns, 
     const [customTag, setCustomTag] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
+    const [showTemplates, setShowTemplates] = useState(false);
+
+    const applyTemplate = (tpl: TaskTemplate) => {
+        setTitle(tpl.title);
+        setDescription(tpl.description);
+        setPriority(tpl.priority);
+        setPoints(tpl.points);
+        setSelectedTags(tpl.tags);
+        setShowTemplates(false);
+    };
 
     if (!isOpen) return null;
 
@@ -92,13 +151,38 @@ export default function NewTaskModal({ isOpen, onClose, onTaskCreated, columns, 
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
                     <h2 className="text-[15px] font-semibold text-slate-900">Yeni Görev Oluştur</h2>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
-                        <X size={18} />
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={() => setShowTemplates(!showTemplates)}
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-violet-600 bg-violet-50 border border-violet-200 hover:bg-violet-100 transition-colors">
+                            <Sparkles size={11} /> Şablon
+                        </button>
+                        <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+                            <X size={18} />
+                        </button>
+                    </div>
                 </div>
 
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+                    {/* Template picker */}
+                    {showTemplates && (
+                        <div className="p-3 bg-violet-50 border border-violet-200 rounded-xl">
+                            <p className="text-[11px] font-semibold text-violet-600 uppercase tracking-wider mb-2">Şablon Seç</p>
+                            <div className="grid grid-cols-3 gap-1.5">
+                                {TASK_TEMPLATES.map(tpl => (
+                                    <button
+                                        key={tpl.label}
+                                        onClick={() => applyTemplate(tpl)}
+                                        className="flex flex-col items-center gap-1 p-2 bg-white border border-violet-200 rounded-xl text-[11px] font-medium text-slate-700 hover:border-violet-400 hover:bg-violet-50 transition-all text-center">
+                                        <span className="text-lg">{tpl.emoji}</span>
+                                        {tpl.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
                     {/* Title */}
                     <div>
                         <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5 block">Görev Başlığı *</label>
