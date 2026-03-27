@@ -7,12 +7,20 @@ from sqlalchemy.orm import DeclarativeBase
 from app.config import settings
 
 
+def _engine_kwargs() -> dict:
+    """Return engine kwargs based on the active database backend."""
+    kwargs: dict = {"echo": settings.DEBUG, "future": True}
+    if settings.is_supabase:
+        # Supabase requires SSL; use NullPool to avoid connection reuse issues
+        # across serverless / short-lived processes.
+        from sqlalchemy.pool import NullPool
+        kwargs["poolclass"] = NullPool
+        kwargs["connect_args"] = {"ssl": "require"}
+    return kwargs
+
+
 # Create async engine
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=settings.DEBUG,
-    future=True,
-)
+engine = create_async_engine(settings.DATABASE_URL, **_engine_kwargs())
 
 # Session factory
 async_session_maker = async_sessionmaker(

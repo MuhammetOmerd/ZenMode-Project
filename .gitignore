@@ -30,6 +30,12 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
+# Database environment configs (gerçek credentials içerir)
+backend/.env.supabase
+# backend/.env.local → commit edilebilir (hassas veri yok), gitignored DEĞİL
+!backend/.env.local
+!backend/.env.supabase.example
+
 # Python
 __pycache__/
 *.py[cod]

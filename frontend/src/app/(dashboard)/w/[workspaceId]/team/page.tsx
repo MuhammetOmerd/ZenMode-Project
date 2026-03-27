@@ -46,7 +46,7 @@ export default function WorkspaceTeamPage() {
         setLoading(true)
         try {
             const [membersData, workloadData] = await Promise.all([
-                teamsApi.getMembers(teamId),
+                teamsApi.getMembers(teamId).catch(() => []),
                 profilesApi.workload(teamId).catch(() => ({ members: [] })),
             ])
             setMembers(membersData || [])
