@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   LayoutDashboard,
@@ -30,6 +30,9 @@ interface SidebarProps {
 
 export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollapsed }: SidebarProps) {
   const { isAdmin, toggleRole } = useAppContext();
+  const [hovering, setHovering] = useState(false);
+  // isCollapsed = kalıcı pin durumu; isOpen = anlık görsel durum (hover ile geçici genişler)
+  const isOpen = !isCollapsed || hovering;
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, show: true },
@@ -47,13 +50,15 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
 
   return (
     <div
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
       className={cn(
         "bg-white border-r border-slate-200 h-full flex flex-col transition-all duration-300 ease-in-out relative",
-        isCollapsed ? "w-20" : "w-64"
+        isOpen ? "w-64" : "w-20"
       )}
     >
       <div className="p-6 flex items-center justify-between">
-        {!isCollapsed && (
+        {isOpen && (
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xl">
               P
@@ -61,7 +66,7 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
             <span className="font-bold text-xl text-slate-800 tracking-tight">ProTrack</span>
           </div>
         )}
-        {isCollapsed && (
+        {!isOpen && (
           <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xl mx-auto">
             P
           </div>
@@ -77,7 +82,7 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
 
       <div className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
         <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4 px-2">
-          {!isCollapsed ? 'Main Menu' : 'Menu'}
+          {isOpen ? 'Main Menu' : 'Menu'}
         </div>
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -92,7 +97,7 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
                   ? "bg-blue-50 text-blue-700 font-medium"
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               )}
-              title={isCollapsed ? item.label : undefined}
+              title={!isOpen ? item.label : undefined}
             >
               <Icon
                 size={20}
@@ -101,8 +106,8 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
                   isActive ? "text-blue-600" : "text-slate-400 group-hover:text-slate-600"
                 )}
               />
-              {!isCollapsed && <span>{item.label}</span>}
-              {isActive && !isCollapsed && (
+              {isOpen && <span>{item.label}</span>}
+              {isActive && isOpen && (
                 <div className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />
               )}
             </button>
@@ -115,12 +120,12 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
           href="/workspaces"
           className={cn(
             "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group text-slate-600 hover:bg-slate-100",
-            isCollapsed && "justify-center"
+            !isOpen && "justify-center"
           )}
-          title={isCollapsed ? "Back to Zenteam" : undefined}
+          title={!isOpen ? "Back to Zenteam" : undefined}
         >
           <ChevronLeft size={20} className="text-slate-400 group-hover:text-slate-600" />
-          {!isCollapsed && <span className="font-medium text-sm">Back to Zenteam</span>}
+          {isOpen && <span className="font-medium text-sm">Back to Zenteam</span>}
         </Link>
 
         <button
@@ -128,24 +133,24 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
           className={cn(
             "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group",
             isAdmin ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-slate-50 text-slate-700 hover:bg-slate-100",
-            isCollapsed && "justify-center"
+            !isOpen && "justify-center"
           )}
-          title={isCollapsed ? (isAdmin ? "Switch to Employee" : "Switch to Admin") : undefined}
+          title={!isOpen ? (isAdmin ? "Switch to Employee" : "Switch to Admin") : undefined}
         >
           {isAdmin ? (
             <ShieldAlert size={20} className="text-amber-500" />
           ) : (
             <UserCircle size={20} className="text-slate-500" />
           )}
-          {!isCollapsed && <span className="font-medium text-sm">{isAdmin ? 'Admin View' : 'Employee View'}</span>}
+          {isOpen && <span className="font-medium text-sm">{isAdmin ? 'Admin View' : 'Employee View'}</span>}
         </button>
 
         <button className={cn(
           "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-red-50 hover:text-red-600 transition-all duration-200 group",
-          isCollapsed && "justify-center"
+          !isOpen && "justify-center"
         )}>
           <LogOut size={20} className="text-slate-400 group-hover:text-red-500 transition-colors" />
-          {!isCollapsed && <span>Log Out</span>}
+          {isOpen && <span>Log Out</span>}
         </button>
       </div>
     </div>

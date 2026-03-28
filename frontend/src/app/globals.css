@@ -111,6 +111,12 @@ html.dark body {
   overflow: hidden;
 }
 
+/* ── Sprint detail panel slide-in ───────────────────────────── */
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
 /* ── Bell çan animasyonu ─────────────────────────────────────── */
 @keyframes bell-shake {
   0%, 100% { transform: rotate(0deg); }

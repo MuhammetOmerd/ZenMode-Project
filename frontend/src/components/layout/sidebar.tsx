@@ -7,7 +7,7 @@ import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
     Folder, Sparkles, Clock, GitBranch, Smile, ChevronLeft, X,
-    Calendar, BarChart2,
+    BarChart2,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -30,7 +30,6 @@ const workspaceNavItems = [
     { path: 'skill-tree', icon: Sparkles, label: 'Yetenek Ağacı' },
     { path: 'time-tracking', icon: Clock, label: 'Zaman Takibi' },
     { path: 'sprints', icon: GitBranch, label: 'Sprint Planlama' },
-    { path: 'calendar', icon: Calendar, label: 'Takvim' },
     { path: 'reports', icon: BarChart2, label: 'Raporlar' },
     { path: 'mood', icon: Smile, label: 'Mood Tracker' },
     { path: 'export', icon: Download, label: 'Dışa Aktarım' },
@@ -52,6 +51,9 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         if (typeof window === 'undefined') return false
         return localStorage.getItem('zenteam-sidebar-collapsed') === 'true'
     })
+    const [hovering, setHovering] = useState(false)
+    // collapsed = kalıcı pin durumu; isOpen = anlık görsel durum
+    const isOpen = !collapsed || hovering
 
     // Sayfa değişince mobil menüyü kapat
     useEffect(() => {
@@ -109,9 +111,9 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         <>
             {/* Logo + collapse/close toggle */}
             <div className={`border-b border-slate-200 dark:border-slate-800 flex items-center ${
-                (collapsed && !isMobile) ? 'justify-center py-4 px-2' : 'gap-3 px-3 py-5'
+                (!isOpen && !isMobile) ? 'justify-center py-4 px-2' : 'gap-3 px-3 py-5'
             }`}>
-                {(!collapsed || isMobile) && (
+                {(isOpen || isMobile) && (
                     <>
                         <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
                             <span className="text-white font-bold text-sm">Z</span>
@@ -151,7 +153,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                         <Link
                             key={item.href}
                             href={item.href}
-                            title={(collapsed && !isMobile) ? item.label : undefined}
+                            title={(!isOpen && !isMobile) ? item.label : undefined}
                             className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
                                 ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
                                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
@@ -161,7 +163,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                 size={18}
                                 className={`shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
                             />
-                            {(!collapsed || isMobile) && (
+                            {(isOpen || isMobile) && (
                                 <>
                                     <span className="flex-1 truncate">{item.label}</span>
                                     {item.href === '/inbox' && unreadCount > 0 && (
@@ -171,7 +173,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                     )}
                                 </>
                             )}
-                            {(collapsed && !isMobile) && item.href === '/inbox' && unreadCount > 0 && (
+                            {(!isOpen && !isMobile) && item.href === '/inbox' && unreadCount > 0 && (
                                 <span className="absolute top-1 right-1 w-2 h-2 bg-blue-600 rounded-full" />
                             )}
                         </Link>
@@ -180,9 +182,9 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
 
                 {activeWorkspace && (
                     <>
-                        <div className={`pt-4 pb-2 ${(collapsed && !isMobile) ? 'px-0' : 'px-1'}`}>
+                        <div className={`pt-4 pb-2 ${(!isOpen && !isMobile) ? 'px-0' : 'px-1'}`}>
                             <div className="h-px bg-slate-200 dark:bg-slate-700" />
-                            {(!collapsed || isMobile) && (
+                            {(isOpen || isMobile) && (
                                 <div className="flex items-center gap-2 mt-3 mb-1">
                                     <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
                                         <span className="text-white font-bold text-[10px]">
@@ -194,7 +196,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                     </span>
                                 </div>
                             )}
-                            {(collapsed && !isMobile) && (
+                            {(!isOpen && !isMobile) && (
                                 <div className="flex justify-center mt-3 mb-1">
                                     <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center">
                                         <span className="text-white font-bold text-[10px]">
@@ -211,7 +213,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                 <Link
                                     key={item.path}
                                     href={href}
-                                    title={(collapsed && !isMobile) ? item.label : undefined}
+                                    title={(!isOpen && !isMobile) ? item.label : undefined}
                                     className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
                                         ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
                                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
@@ -221,7 +223,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                         size={18}
                                         className={`shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
                                     />
-                                    {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+                                    {(isOpen || isMobile) && <span className="truncate">{item.label}</span>}
                                 </Link>
                             )
                         })}
@@ -231,7 +233,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
 
             {/* Footer */}
             <div className="px-2 py-4 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
-                {user && (!collapsed || isMobile) && (
+                {user && (isOpen || isMobile) && (
                     <div className="px-2.5 py-2 mb-1">
                         <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{user.full_name}</p>
                         <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{user.email}</p>
@@ -239,11 +241,11 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                 )}
                 <button
                     onClick={handleLogout}
-                    title={(collapsed && !isMobile) ? 'Çıkış Yap' : undefined}
+                    title={(!isOpen && !isMobile) ? 'Çıkış Yap' : undefined}
                     className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 >
                     <LogOut size={18} className="shrink-0" />
-                    {(!collapsed || isMobile) && <span>Çıkış Yap</span>}
+                    {(isOpen || isMobile) && <span>Çıkış Yap</span>}
                 </button>
             </div>
         </>
@@ -253,9 +255,11 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         <>
             {/* ── Masaüstü sidebar ──────────────────────────────── */}
             <aside
+                onMouseEnter={() => setHovering(true)}
+                onMouseLeave={() => setHovering(false)}
                 className={`
                     hidden md:flex flex-col
-                    ${collapsed ? 'w-16' : 'w-64'}
+                    ${isOpen ? 'w-64' : 'w-16'}
                     bg-white dark:bg-[#0f1629]
                     border-r border-slate-200 dark:border-slate-800
                     shadow-sm shrink-0

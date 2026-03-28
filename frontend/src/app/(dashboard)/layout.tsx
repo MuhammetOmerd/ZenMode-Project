@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { Menu } from 'lucide-react'
 import { Sidebar } from '@/components/layout/sidebar'
 import NotificationBell from '@/components/layout/NotificationBell'
+import CalendarWidget from '@/components/layout/CalendarWidget'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { useRealtimeStore } from '@/stores/realtime-store'
@@ -77,7 +78,8 @@ export default function DashboardLayout({
               </button>
 
               <PresenceBar />
-              <div className="ml-auto">
+              <div className="ml-auto flex items-center gap-1">
+                <CalendarWidget />
                 <NotificationBell />
               </div>
             </header>
