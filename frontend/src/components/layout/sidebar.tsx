@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
-    Folder, Sparkles, Clock, GitBranch, Smile, ChevronLeft, X,
+    Folder, Sparkles, Clock, GitBranch, Smile, Pin, X,
     BarChart2,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'

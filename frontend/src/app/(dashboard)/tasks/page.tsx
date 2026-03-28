@@ -106,6 +106,7 @@ export default function TasksPage() {
     const [openMenuTaskId, setOpenMenuTaskId] = useState<string | null>(null);
     const [confirmDeleteTaskId, setConfirmDeleteTaskId] = useState<string | null>(null);
     const [taskActionLoading, setTaskActionLoading] = useState(false);
+    const menuLeaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
         if (isAddingColumn) {
@@ -584,15 +585,22 @@ export default function TasksPage() {
                                                     {/* Drag handle + 3-dot menu */}
                                                     <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                                                         <GripVertical size={14} className="text-slate-400 cursor-grab" />
-                                                        <div className="relative">
+                                                        <div
+                                                            className="relative"
+                                                            onMouseEnter={() => {
+                                                                if (menuLeaveTimer.current) clearTimeout(menuLeaveTimer.current)
+                                                                setOpenMenuTaskId(task.id)
+                                                            }}
+                                                            onMouseLeave={() => {
+                                                                menuLeaveTimer.current = setTimeout(() => {
+                                                                    setOpenMenuTaskId(null)
+                                                                    setConfirmDeleteTaskId(null)
+                                                                }, 300)
+                                                            }}
+                                                        >
                                                             <button
                                                                 onPointerDown={(e) => e.stopPropagation()}
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setOpenMenuTaskId(openMenuTaskId === task.id ? null : task.id);
-                                                                    setConfirmDeleteTaskId(null);
-                                                                }}
-                                                                className="p-0.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors"
+                                                                className={`p-0.5 rounded-md transition-colors ${openMenuTaskId === task.id ? 'text-slate-700 bg-slate-200' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200'}`}
                                                             >
                                                                 <MoreHorizontal size={15} />
                                                             </button>
