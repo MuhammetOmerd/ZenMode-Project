@@ -40,7 +40,6 @@ services:
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-zenteam}:${DB_PASSWORD:-zenteam123}@db:5432/${DB_NAME:-zenteam}
       REDIS_URL: redis://redis_broker:6379/0
       SECRET_KEY: ${SECRET_KEY:-super-secret-key-change-in-production}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       DEBUG: ${DEBUG:-true}
     depends_on:
       db:
@@ -62,7 +61,6 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-zenteam}:${DB_PASSWORD:-zenteam123}@db:5432/${DB_NAME:-zenteam}
       REDIS_URL: redis://redis_broker:6379/0
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     depends_on:
       backend:
         condition: service_started
