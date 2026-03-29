@@ -50,15 +50,24 @@ async def task_builder_node(state: AiTaskState) -> dict:
         "dialog_history": history if history else "Diyalog yok."
     })
     
-    # Dictionary transformation
+    # Dictionary transformation - handle both object and dict formats
+    tasks_source = result.tasks if hasattr(result, 'tasks') else result.get('tasks', [])
+    
     drafts = []
-    for t in result.tasks:
+    for t in tasks_source:
+        # Access each task property safely
+        title = t.title if hasattr(t, 'title') else t.get('title', 'Başlıksız Görev')
+        desc = t.description if hasattr(t, 'description') else t.get('description', '')
+        prio = t.priority if hasattr(t, 'priority') else t.get('priority', 'medium')
+        pts = t.points if hasattr(t, 'points') else t.get('points', 0)
+        tags = t.tags if hasattr(t, 'tags') else t.get('tags', [])
+        
         drafts.append({
-            "title": t.title,
-            "description": t.description,
-            "priority": t.priority,
-            "points": t.points,
-            "tags": t.tags
+            "title": title,
+            "description": desc,
+            "priority": prio,
+            "points": pts,
+            "tags": tags
         })
         
     return {"draft_tasks": drafts, "is_done": True}

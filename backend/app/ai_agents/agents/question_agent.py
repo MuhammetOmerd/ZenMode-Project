@@ -47,9 +47,13 @@ async def question_node(state: AiTaskState) -> dict:
         "dialog_history": history if history else "Henüz bir diyalog yok."
     })
     
-    if result.is_ready:
+    # Ensure we can access fields whether it's a dict or an object
+    is_ready = result.is_ready if hasattr(result, 'is_ready') else result.get('is_ready', False)
+    question = result.question if hasattr(result, 'question') else result.get('question')
+    
+    if is_ready:
         return {"is_done": True}
     else:
         # Ask question
-        new_msg = {"role": "assistant", "content": result.question}
+        new_msg = {"role": "assistant", "content": question}
         return {"messages": [new_msg], "is_done": False}

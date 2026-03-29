@@ -3,7 +3,7 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
 import { useToast } from '@/components/shared/Toast';
 import { aiTaskWorkflowApi } from '@/lib/api';
 
-export type FlowState = 'initializing' | 'questioning' | 'generating' | 'reviewing' | 'done';
+export type FlowState = 'initializing' | 'thinking' | 'questioning' | 'generating' | 'reviewing' | 'done';
 
 export interface AiMessage {
     role: 'user' | 'assistant';
@@ -32,12 +32,7 @@ export function useAiTaskFlow() {
     const startFlow = useCallback(async (initialPrompt: string, withContext: boolean) => {
         if (!teamId) return;
         
-        // --- DEBUG START ---
-        const lsToken = localStorage.getItem('token');
-        console.log("DEBUG TOKEN (localStorage):", lsToken);
-        // --- DEBUG END ---
-
-        setFlowState('initializing');
+        setFlowState('thinking');
         setUseContext(withContext);
         setMessages([{ role: 'user', content: initialPrompt }]);
 
@@ -61,7 +56,7 @@ export function useAiTaskFlow() {
             console.error(error);
             const errMsg = error.response?.data?.detail || 'AI bağlantısı kurulamadı.';
             showToast(typeof errMsg === 'string' ? errMsg : 'AI bağlantısı kurulamadı.', 'error');
-            setFlowState('done');
+            setFlowState('initializing');
         }
     }, [teamId, showToast]);
 
@@ -69,7 +64,7 @@ export function useAiTaskFlow() {
         if (!sessionId) return;
         
         setMessages(prev => [...prev, { role: 'user', content: answer }]);
-        setFlowState('generating');
+        setFlowState('thinking');
 
         try {
             const data = await aiTaskWorkflowApi.answer(sessionId, answer);
@@ -91,7 +86,7 @@ export function useAiTaskFlow() {
 
     const commitTasks = useCallback(async () => {
         if (!sessionId || draftTasks.length === 0) return;
-        setFlowState('generating');
+        setFlowState('thinking');
         try {
             await aiTaskWorkflowApi.commit(sessionId);
             showToast('Görevler panoya eklendi!', 'success');

@@ -108,11 +108,11 @@ export function AiTaskDialog({ isOpen, onClose, onTasksCreated }: AiTaskDialogPr
                         </div>
                     )}
 
-                    {(flowState === 'questioning' || flowState === 'generating' || flowState === 'done') && (
+                    {(flowState === 'questioning' || flowState === 'generating' || flowState === 'thinking' || flowState === 'done') && (
                         <div className="h-full flex flex-col md:max-w-3xl mx-auto">
                             <AiChatInterface 
                                 messages={messages}
-                                isLoading={flowState === 'generating'}
+                                isLoading={flowState === 'thinking'}
                                 onSubmit={submitAnswer}
                             />
                         </div>

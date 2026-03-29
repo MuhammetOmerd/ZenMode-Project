@@ -4,7 +4,7 @@ Authentication Routes
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,14 +20,6 @@ router = APIRouter()
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
-@router.get("/debug-auth")
-async def debug_auth(request: Request):
-    """Debug endpoint to see what headers are being received."""
-    return {
-        "headers": dict(request.headers),
-        "auth_header": request.headers.get("Authorization"),
-        "cookies": dict(request.cookies)
-    }
 
 async def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)],
