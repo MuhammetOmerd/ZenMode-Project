@@ -44,7 +44,16 @@ export function useAiTaskFlow() {
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('zenteam-token')}` },
                 body: JSON.stringify({ team_id: teamId, initial_prompt: initialPrompt, use_context: withContext })
             });
-            if (!res.ok) throw new Error('Failed to initialize AI workflow');
+            if (!res.ok) {
+                let errMsg = 'Failed to initialize AI workflow';
+                try {
+                    const errorData = await res.json();
+                    errMsg = typeof errorData.detail === 'string' ? errorData.detail : JSON.stringify(errorData.detail || errorData);
+                } catch (e) {
+                    console.error("Could not parse error response", e);
+                }
+                throw new Error(errMsg);
+            }
             
             const data = await res.json();
             setSessionId(data.session_id);
@@ -76,7 +85,16 @@ export function useAiTaskFlow() {
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('zenteam-token')}` },
                 body: JSON.stringify({ answer })
             });
-            if (!res.ok) throw new Error('Failed to submit answer');
+            if (!res.ok) {
+                let errMsg = 'Failed to submit answer';
+                try {
+                    const errorData = await res.json();
+                    errMsg = typeof errorData.detail === 'string' ? errorData.detail : JSON.stringify(errorData.detail || errorData);
+                } catch (e) {
+                    console.error("Could not parse error response", e);
+                }
+                throw new Error(errMsg);
+            }
             
             const data = await res.json();
             setMessages(data.messages || []);
@@ -100,9 +118,18 @@ export function useAiTaskFlow() {
         try {
             const res = await fetch(`${baseUrl}/ai-task-workflow/${sessionId}/commit`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('zenteam-token')}` },
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('zenteam-token')}` }
             });
-            if (!res.ok) throw new Error('Failed to commit tasks');
+            if (!res.ok) {
+                let errMsg = 'Failed to commit tasks';
+                try {
+                    const errorData = await res.json();
+                    errMsg = typeof errorData.detail === 'string' ? errorData.detail : JSON.stringify(errorData.detail || errorData);
+                } catch (e) {
+                    console.error("Could not parse error response", e);
+                }
+                throw new Error(errMsg);
+            }
             
             showToast('Görevler panoya eklendi!', 'success');
             setFlowState('done');
