@@ -28,10 +28,9 @@ export function useAiTaskFlow() {
     const [draftTasks, setDraftTasks] = useState<DraftTask[]>([]);
     const [useContext, setUseContext] = useState(true);
     
-    // Config: determine your API base url. Assuming `/api/v1` is proxied or directly accessible.
-    // Use NEXT_PUBLIC_API_URL if applicable, normally relative paths work if next.config proxies it.
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-
+    // Backend expects /api prefix (not /api/v1)
+    const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    const baseUrl = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`;
     const startFlow = useCallback(async (initialPrompt: string, withContext: boolean) => {
         if (!teamId) return;
         setFlowState('initializing');
