@@ -812,3 +812,18 @@ export const dailyLogsApi = {
         return response.data
     },
 }
+// ── AI Task Workflow API ──────────────────────────────────────────
+export const aiTaskWorkflowApi = {
+    init: async (data: { team_id: string; initial_prompt: string; use_context?: boolean }) => {
+        const response = await api.post('/ai-task-workflow/init', data)
+        return response.data
+    },
+    answer: async (sessionId: string, answer: string) => {
+        const response = await api.post(`/ai-task-workflow/${sessionId}/answer`, { answer })
+        return response.data
+    },
+    commit: async (sessionId: string) => {
+        const response = await api.post(`/ai-task-workflow/${sessionId}/commit`)
+        return response.data
+    },
+}

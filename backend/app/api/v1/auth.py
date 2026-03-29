@@ -26,28 +26,37 @@ async def get_current_user(
     db: AsyncSession = Depends(get_db)
 ) -> User:
     """Get current authenticated user from JWT token."""
+    print(f"DEBUG AUTH: Received token: {token[:10]}...") # Log first few chars
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     
-    payload = decode_access_token(token)
-    if payload is None:
+    try:
+        payload = decode_access_token(token)
+        if payload is None:
+            print("DEBUG AUTH: Payload is None after decode")
+            raise credentials_exception
+    except Exception as e:
+        print(f"DEBUG AUTH: Decode error: {str(e)}")
         raise credentials_exception
     
     user_id: str = payload.get("sub")
     if user_id is None:
+        print("DEBUG AUTH: user_id (sub) is missing from payload")
         raise credentials_exception
     
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     
     if user is None:
+        print(f"DEBUG AUTH: User not found in DB for id: {user_id}")
         raise credentials_exception
 
     # Kullanıcı adını log middleware cache'ine kaydet
     register_user_name(str(user.id), user.full_name or user.email)
+    print(f"DEBUG AUTH: Success for user: {user.email}")
 
     return user
 

@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { useToast } from '@/components/shared/Toast';
+import { aiTaskWorkflowApi } from '@/lib/api';
 
 export type FlowState = 'initializing' | 'questioning' | 'generating' | 'reviewing' | 'done';
 
@@ -27,10 +28,7 @@ export function useAiTaskFlow() {
     const [messages, setMessages] = useState<AiMessage[]>([]);
     const [draftTasks, setDraftTasks] = useState<DraftTask[]>([]);
     const [useContext, setUseContext] = useState(true);
-    
-    // Backend expects /api prefix (not /api/v1)
-    const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-    const baseUrl = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`;
+
     const startFlow = useCallback(async (initialPrompt: string, withContext: boolean) => {
         if (!teamId) return;
         setFlowState('initializing');
@@ -38,23 +36,12 @@ export function useAiTaskFlow() {
         setMessages([{ role: 'user', content: initialPrompt }]);
 
         try {
-            const res = await fetch(`${baseUrl}/ai-task-workflow/init`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('zenteam-token')}` },
-                body: JSON.stringify({ team_id: teamId, initial_prompt: initialPrompt, use_context: withContext })
+            const data = await aiTaskWorkflowApi.init({
+                team_id: teamId,
+                initial_prompt: initialPrompt,
+                use_context: withContext
             });
-            if (!res.ok) {
-                let errMsg = 'Failed to initialize AI workflow';
-                try {
-                    const errorData = await res.json();
-                    errMsg = typeof errorData.detail === 'string' ? errorData.detail : JSON.stringify(errorData.detail || errorData);
-                } catch (e) {
-                    console.error("Could not parse error response", e);
-                }
-                throw new Error(errMsg);
-            }
             
-            const data = await res.json();
             setSessionId(data.session_id);
             setMessages(data.messages || []);
             
@@ -64,38 +51,22 @@ export function useAiTaskFlow() {
             } else {
                 setFlowState('questioning');
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error(error);
-            showToast('AI bağlantısı kurulamadı.', 'error');
+            const errMsg = error.response?.data?.detail || 'AI bağlantısı kurulamadı.';
+            showToast(typeof errMsg === 'string' ? errMsg : 'AI bağlantısı kurulamadı.', 'error');
             setFlowState('done');
         }
-    }, [teamId, baseUrl, showToast]);
+    }, [teamId, showToast]);
 
     const submitAnswer = useCallback(async (answer: string) => {
         if (!sessionId) return;
         
-        // Optimistic update
         setMessages(prev => [...prev, { role: 'user', content: answer }]);
-        setFlowState('generating'); // Show loading while waiting
+        setFlowState('generating');
 
         try {
-            const res = await fetch(`${baseUrl}/ai-task-workflow/${sessionId}/answer`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('zenteam-token')}` },
-                body: JSON.stringify({ answer })
-            });
-            if (!res.ok) {
-                let errMsg = 'Failed to submit answer';
-                try {
-                    const errorData = await res.json();
-                    errMsg = typeof errorData.detail === 'string' ? errorData.detail : JSON.stringify(errorData.detail || errorData);
-                } catch (e) {
-                    console.error("Could not parse error response", e);
-                }
-                throw new Error(errMsg);
-            }
-            
-            const data = await res.json();
+            const data = await aiTaskWorkflowApi.answer(sessionId, answer);
             setMessages(data.messages || []);
             
             if (data.is_done) {
@@ -104,40 +75,28 @@ export function useAiTaskFlow() {
             } else {
                 setFlowState('questioning');
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error(error);
-            showToast('Cevap gönderilemedi.', 'error');
+            const errMsg = error.response?.data?.detail || 'Cevap gönderilemedi.';
+            showToast(typeof errMsg === 'string' ? errMsg : 'Cevap gönderilemedi.', 'error');
             setFlowState('questioning');
         }
-    }, [sessionId, baseUrl, showToast]);
+    }, [sessionId, showToast]);
 
     const commitTasks = useCallback(async () => {
         if (!sessionId || draftTasks.length === 0) return;
         setFlowState('generating');
         try {
-            const res = await fetch(`${baseUrl}/ai-task-workflow/${sessionId}/commit`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('zenteam-token')}` }
-            });
-            if (!res.ok) {
-                let errMsg = 'Failed to commit tasks';
-                try {
-                    const errorData = await res.json();
-                    errMsg = typeof errorData.detail === 'string' ? errorData.detail : JSON.stringify(errorData.detail || errorData);
-                } catch (e) {
-                    console.error("Could not parse error response", e);
-                }
-                throw new Error(errMsg);
-            }
-            
+            await aiTaskWorkflowApi.commit(sessionId);
             showToast('Görevler panoya eklendi!', 'success');
             setFlowState('done');
-        } catch (error) {
+        } catch (error: any) {
             console.error(error);
-            showToast('Görevler oluşturulurken hata.', 'error');
+            const errMsg = error.response?.data?.detail || 'Görevler oluşturulurken hata.';
+            showToast(typeof errMsg === 'string' ? errMsg : 'Görevler oluşturulurken hata.', 'error');
             setFlowState('reviewing');
         }
-    }, [sessionId, draftTasks, baseUrl, showToast]);
+    }, [sessionId, draftTasks, showToast]);
     
     const resetFlow = useCallback(() => {
         setFlowState('initializing');
@@ -146,7 +105,6 @@ export function useAiTaskFlow() {
         setDraftTasks([]);
     }, []);
 
-    // Allows modifying drafts before commit
     const updateDraftTask = (index: number, updated: DraftTask) => {
         setDraftTasks(prev => {
             const clone = [...prev];
