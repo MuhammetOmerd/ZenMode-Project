@@ -32,6 +32,7 @@ yarn-error.log*
 
 # Database environment configs (gerçek credentials içerir)
 backend/.env.supabase
+backend/.env
 # backend/.env.local → commit edilebilir (hassas veri yok), gitignored DEĞİL
 !backend/.env.local
 !backend/.env.supabase.example
