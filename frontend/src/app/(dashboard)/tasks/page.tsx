@@ -12,6 +12,7 @@ import {
 import { useMultiApi } from '@/hooks/useTasksApi';
 import { tasksApi, dashboardApi, type Task, type Column } from '@/lib/tasks-api';
 import NewTaskModal from '@/components/tasks/NewTaskModal';
+import { AiTaskDialog } from '@/features/ai-task-creator/components/AiTaskDialog';
 import { KanbanColumnSkeleton } from '@/components/ui/skeleton';
 import TaskDetailModal from '@/components/tasks/TaskDetailModal';
 import { useToast } from '@/components/shared/Toast';
@@ -60,6 +61,7 @@ export default function TasksPage() {
     const [selectedTask, setSelectedTask]             = useState<Task | null>(null);
     const [searchQuery, setSearchQuery]               = useState('');
     const [viewMode, setViewMode]                     = useState<'kanban' | 'table'>('kanban');
+    const [isAiTaskModalOpen, setIsAiTaskModalOpen]   = useState(false);
 
     // ── Table sort ──────────────────────────────────────────────────
     const [tableSortKey, setTableSortKey] = useState<string>('priority');
@@ -398,7 +400,10 @@ export default function TasksPage() {
                     <button onClick={() => setIsAddingColumn(true)} className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-[13px] font-medium hover:bg-slate-200 transition-all border border-slate-200">
                         <Columns size={14} /> Sütun Ekle
                     </button>
-                    <button onClick={() => openNewTask()} className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-[13px] font-medium hover:bg-blue-500 transition-all shadow-sm">
+                    <button onClick={() => setIsAiTaskModalOpen(true)} className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-[13px] font-medium hover:from-blue-500 hover:to-indigo-500 transition-all shadow-sm shadow-blue-500/30">
+                        <BrainCircuit size={14} /> AI ile Oluştur
+                    </button>
+                    <button onClick={() => openNewTask()} className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 text-white rounded-lg text-[13px] font-medium hover:bg-slate-700 transition-all shadow-sm">
                         <Plus size={14} /> Yeni Görev
                     </button>
                 </div>
@@ -782,6 +787,11 @@ export default function TasksPage() {
             )}
 
             {/* ── Drag preview ───────────────────────────────────── */}
+            <AiTaskDialog 
+                isOpen={isAiTaskModalOpen} 
+                onClose={() => setIsAiTaskModalOpen(false)} 
+                onTasksCreated={() => refetch()} 
+            />
             {draggingTaskId && (() => {
                 const t = tasks.find(t => t.id === draggingTaskId);
                 if (!t) return null;
