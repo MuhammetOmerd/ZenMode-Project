@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
-    Folder, Sparkles, Clock, GitBranch, Smile, Pin, X,
+    Folder, Sparkles, Clock, GitBranch, Smile, X,
     BarChart2,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
@@ -47,13 +47,58 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
     const { user, logout } = useAuthStore()
     const { activeWorkspace } = useWorkspaceStore()
     const [unreadCount, setUnreadCount] = useState(0)
-    const [collapsed, setCollapsed] = useState(() => {
-        if (typeof window === 'undefined') return false
-        return localStorage.getItem('zenteam-sidebar-collapsed') === 'true'
+
+    // pinned = sidebar kilitli mi (hover çalışmaz)
+    const [pinned, setPinned] = useState(() => {
+        if (typeof window === 'undefined') return true
+        return localStorage.getItem('zenteam-sidebar-pinned') !== 'false'
     })
+    // pinnedOpen = kilit durumunda sidebar açık mı kapalı mı
+    const [pinnedOpen, setPinnedOpen] = useState(() => {
+        if (typeof window === 'undefined') return true
+        return localStorage.getItem('zenteam-sidebar-open') !== 'false'
+    })
+    // hovering = mouse nav/footer üzerinde mi
     const [hovering, setHovering] = useState(false)
-    // collapsed = kalıcı pin durumu; isOpen = anlık görsel durum
-    const isOpen = !collapsed || hovering
+
+    // Sidebar görsel durumu:
+    // pinned → pinnedOpen'a bak
+    // unpinned → hovering'e bak
+    const isOpen = pinned ? pinnedOpen : hovering
+
+    // Z'ye tıklama → pinned toggle
+    // Sabitliyorsa: şu anki görsel durumu (isOpen) kilitle
+    const togglePin = () => {
+        setPinned(prev => {
+            const next = !prev
+            if (next) {
+                // Sabitleniyor: şu anki görsel durumu kaydet
+                setPinnedOpen(isOpen)
+                localStorage.setItem('zenteam-sidebar-open', String(isOpen))
+            }
+            localStorage.setItem('zenteam-sidebar-pinned', String(next))
+            return next
+        })
+    }
+
+    // Mode döngüsü: hover → açık kilit → kapalı kilit → hover
+    const cycleMode = () => {
+        if (!pinned) {
+            // hover → açık kilit
+            setPinned(true)
+            setPinnedOpen(true)
+            localStorage.setItem('zenteam-sidebar-pinned', 'true')
+            localStorage.setItem('zenteam-sidebar-open', 'true')
+        } else if (pinnedOpen) {
+            // açık kilit → kapalı kilit
+            setPinnedOpen(false)
+            localStorage.setItem('zenteam-sidebar-open', 'false')
+        } else {
+            // kapalı kilit → hover
+            setPinned(false)
+            localStorage.setItem('zenteam-sidebar-pinned', 'false')
+        }
+    }
 
     // Sayfa değişince mobil menüyü kapat
     useEffect(() => {
@@ -80,14 +125,6 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         return () => { document.body.style.overflow = '' }
     }, [mobileOpen])
 
-    const toggleCollapsed = () => {
-        setCollapsed(prev => {
-            const next = !prev
-            localStorage.setItem('zenteam-sidebar-collapsed', String(next))
-            return next
-        })
-    }
-
     useEffect(() => {
         const teamId = activeWorkspace?.id || ''
         if (!teamId) return
@@ -107,46 +144,90 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         router.push('/')
     }
 
+    // Hover handlers — sadece pinned=false iken çalışır
+    const onHoverEnter = () => { if (!pinned) setHovering(true) }
+    const onHoverLeave = () => { if (!pinned) setHovering(false) }
+
     const sidebarContent = (isMobile = false) => (
         <>
-            {/* Logo + collapse/close toggle */}
-            <div className={`border-b border-slate-200 dark:border-slate-800 flex items-center ${
-                (!isOpen && !isMobile) ? 'justify-center py-4 px-2' : 'gap-3 px-3 py-5'
+            {/* ── Header ────────────────────────────────────── */}
+            <div className={`border-b border-slate-200 dark:border-slate-800 ${
+                (isOpen || isMobile) ? 'flex items-center gap-3 px-3 py-4' : 'flex flex-col items-center gap-1.5 py-3'
             }`}>
-                {(isOpen || isMobile) && (
-                    <>
-                        <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
-                            <span className="text-white font-bold text-sm">Z</span>
-                        </div>
-                        <span className="font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight flex-1 truncate">
-                            ZenTeam
+                {/* Z logosu = sabitleme butonu (masaüstü) */}
+                {!isMobile ? (
+                    <button
+                        onClick={togglePin}
+                        title={pinned ? 'Serbest moda geç (hover)' : 'Sabitle'}
+                        className="w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-90 flex items-center justify-center shrink-0 transition-all duration-300 cursor-pointer shadow-sm hover:shadow-md"
+                    >
+                        <span
+                            className={`text-white font-bold text-[15px] select-none transition-transform duration-300 ease-in-out ${
+                                !pinned ? '-rotate-45' : 'rotate-0'
+                            }`}
+                        >
+                            Z
                         </span>
-                    </>
+                    </button>
+                ) : (
+                    <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shrink-0 shadow-sm">
+                        <span className="text-white font-bold text-[15px] select-none">Z</span>
+                    </div>
                 )}
-                {isMobile ? (
+
+                {/* Mode göstergesi — Z'nin altında (collapsed) veya sağda (expanded) */}
+                {!isMobile && (
+                    <button
+                        onClick={cycleMode}
+                        title={
+                            !pinned
+                                ? 'Hover modu — tıkla: açık sabitle'
+                                : pinnedOpen
+                                ? 'Açık sabitli — tıkla: kapalı sabitle'
+                                : 'Kapalı sabitli — tıkla: hover modu'
+                        }
+                        className={`flex items-center justify-center rounded-md transition-all duration-200 hover:scale-110 ${
+                            isOpen ? 'w-6 h-4 order-last ml-auto' : 'w-8 h-4'
+                        }`}
+                    >
+                        {!pinned ? (
+                            /* Hover modu: küçük animasyonlu çizgi */
+                            <span className="flex items-center gap-[2px] transition-all duration-200">
+                                <span className="w-1 h-1 rounded-full bg-blue-400 animate-pulse transition-all duration-200" />
+                                <span className="w-1 h-1 rounded-full bg-blue-400 animate-pulse [animation-delay:150ms] transition-all duration-200" />
+                                <span className="w-1 h-1 rounded-full bg-blue-400 animate-pulse [animation-delay:300ms] transition-all duration-200" />
+                            </span>
+                        ) : pinnedOpen ? (
+                            /* Açık kilit: küçük mavi çubuk */
+                            <span className="w-5 h-[3px] rounded-full bg-blue-500 transition-all duration-200" />
+                        ) : (
+                            /* Kapalı kilit: küçük gri nokta */
+                            <span className="w-[6px] h-[6px] rounded-full bg-slate-400 dark:bg-slate-500 transition-all duration-200" />
+                        )}
+                    </button>
+                )}
+
+                <span className={`font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight flex-1 whitespace-nowrap transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>
+                    ZenTeam
+                </span>
+
+                {isMobile && (
                     <button
                         onClick={onCloseMobile}
-                        className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+                        className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors ml-auto"
                         aria-label="Menüyü kapat"
                     >
                         <X size={18} />
                     </button>
-                ) : (
-                    <button
-                        onClick={toggleCollapsed}
-                        title={collapsed ? 'Sidebar\'ı aç' : 'Sidebar\'ı kapat'}
-                        className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
-                    >
-                        <ChevronLeft
-                            size={16}
-                            className={`transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
-                        />
-                    </button>
                 )}
             </div>
 
-            {/* Nav */}
-            <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overflow-x-hidden custom-scrollbar">
+            {/* ── Nav ───────────────────────────────────────── */}
+            <nav
+                className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overflow-x-hidden custom-scrollbar"
+                onMouseEnter={() => !isMobile && onHoverEnter()}
+                onMouseLeave={() => !isMobile && onHoverLeave()}
+            >
                 {globalNavItems.map((item) => {
                     const isActive = pathname === item.href
                     return (
@@ -163,18 +244,15 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                 size={18}
                                 className={`shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
                             />
-                            {(isOpen || isMobile) && (
-                                <>
-                                    <span className="flex-1 truncate">{item.label}</span>
-                                    {item.href === '/inbox' && unreadCount > 0 && (
-                                        <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full leading-none shrink-0">
-                                            {unreadCount > 99 ? '99+' : unreadCount}
-                                        </span>
-                                    )}
-                                </>
-                            )}
-                            {(!isOpen && !isMobile) && item.href === '/inbox' && unreadCount > 0 && (
-                                <span className="absolute top-1 right-1 w-2 h-2 bg-blue-600 rounded-full" />
+                            <span className={`flex-1 whitespace-nowrap truncate transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>{item.label}</span>
+                            {item.href === '/inbox' && unreadCount > 0 && (
+                                (isOpen || isMobile) ? (
+                                    <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full leading-none shrink-0 transition-all duration-200">
+                                        {unreadCount > 99 ? '99+' : unreadCount}
+                                    </span>
+                                ) : (
+                                    <span className="absolute top-1 right-1 w-2 h-2 bg-blue-600 rounded-full transition-all duration-200" />
+                                )
                             )}
                         </Link>
                     )
@@ -182,29 +260,18 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
 
                 {activeWorkspace && (
                     <>
-                        <div className={`pt-4 pb-2 ${(!isOpen && !isMobile) ? 'px-0' : 'px-1'}`}>
+                        <div className={`pt-4 pb-2 transition-all duration-200 ${(!isOpen && !isMobile) ? 'px-0' : 'px-1'}`}>
                             <div className="h-px bg-slate-200 dark:bg-slate-700" />
-                            {(isOpen || isMobile) && (
-                                <div className="flex items-center gap-2 mt-3 mb-1">
-                                    <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
-                                        <span className="text-white font-bold text-[10px]">
-                                            {activeWorkspace.name.substring(0, 2).toUpperCase()}
-                                        </span>
-                                    </div>
-                                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider truncate flex-1">
-                                        {activeWorkspace.name}
+                            <div className={`flex items-center gap-2 mt-3 mb-1 transition-all duration-200 ${(!isOpen && !isMobile) ? 'justify-center' : ''}`}>
+                                <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
+                                    <span className="text-white font-bold text-[10px]">
+                                        {activeWorkspace.name.substring(0, 2).toUpperCase()}
                                     </span>
                                 </div>
-                            )}
-                            {(!isOpen && !isMobile) && (
-                                <div className="flex justify-center mt-3 mb-1">
-                                    <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center">
-                                        <span className="text-white font-bold text-[10px]">
-                                            {activeWorkspace.name.substring(0, 2).toUpperCase()}
-                                        </span>
-                                    </div>
-                                </div>
-                            )}
+                                <span className={`text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider whitespace-nowrap truncate flex-1 transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>
+                                    {activeWorkspace.name}
+                                </span>
+                            </div>
                         </div>
                         {workspaceNavItems.map((item) => {
                             const href = `/w/${activeWorkspace.id}/${item.path}`
@@ -223,7 +290,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                         size={18}
                                         className={`shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
                                     />
-                                    {(isOpen || isMobile) && <span className="truncate">{item.label}</span>}
+                                    <span className={`whitespace-nowrap truncate transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>{item.label}</span>
                                 </Link>
                             )
                         })}
@@ -231,12 +298,16 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                 )}
             </nav>
 
-            {/* Footer */}
-            <div className="px-2 py-4 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
-                {user && (isOpen || isMobile) && (
-                    <div className="px-2.5 py-2 mb-1">
-                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{user.full_name}</p>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{user.email}</p>
+            {/* ── Footer ────────────────────────────────────── */}
+            <div
+                className="px-2 py-4 border-t border-slate-200 dark:border-slate-800 space-y-0.5"
+                onMouseEnter={() => !isMobile && onHoverEnter()}
+                onMouseLeave={() => !isMobile && onHoverLeave()}
+            >
+                {user && (
+                    <div className={`px-2.5 py-2 mb-1 transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 h-0 overflow-hidden'}`}>
+                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap truncate">{user.full_name}</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap truncate">{user.email}</p>
                     </div>
                 )}
                 <button
@@ -245,7 +316,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                     className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 >
                     <LogOut size={18} className="shrink-0" />
-                    {(isOpen || isMobile) && <span>Çıkış Yap</span>}
+                    <span className={`whitespace-nowrap transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>Çıkış Yap</span>
                 </button>
             </div>
         </>
@@ -255,8 +326,6 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         <>
             {/* ── Masaüstü sidebar ──────────────────────────────── */}
             <aside
-                onMouseEnter={() => setHovering(true)}
-                onMouseLeave={() => setHovering(false)}
                 className={`
                     hidden md:flex flex-col
                     ${isOpen ? 'w-64' : 'w-16'}
@@ -271,13 +340,11 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
             </aside>
 
             {/* ── Mobil overlay + çekmece ────────────────────────── */}
-            {mobileOpen && (
-                <div
-                    className="md:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
-                    onClick={onCloseMobile}
-                    aria-hidden="true"
-                />
-            )}
+            <div
+                className={`md:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${mobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                onClick={onCloseMobile}
+                aria-hidden="true"
+            />
             <aside
                 className={`
                     md:hidden fixed inset-y-0 left-0 z-50 w-72

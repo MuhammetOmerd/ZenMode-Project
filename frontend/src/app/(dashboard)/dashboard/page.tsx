@@ -81,6 +81,9 @@ export default function DashboardPage() {
         } catch { return [] }
     })
     const dragIndex = useRef<number | null>(null)
+    const moduleDragging = useRef<boolean>(false)
+    const modulesContainerRef = useRef<HTMLDivElement>(null)
+    const modulesRef = useRef<typeof allModules>([])
 
     const fetchAll = async () => {
         setLoading(true)
@@ -212,6 +215,9 @@ export default function DashboardPage() {
           })
         : allModules
 
+    // Keep ref in sync so pointer-event closure always sees latest order
+    modulesRef.current = modules
+
     const handleModuleDragStart = (idx: number) => { dragIndex.current = idx }
     const handleModuleDragOver = (e: React.DragEvent, idx: number) => {
         e.preventDefault()
@@ -225,6 +231,45 @@ export default function DashboardPage() {
         localStorage.setItem('zenteam-module-order', JSON.stringify(newOrder))
     }
     const handleModuleDragEnd = () => { dragIndex.current = null }
+
+    const handleModulePointerDown = (e: React.PointerEvent, idx: number) => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        moduleDragging.current = false
+        dragIndex.current = idx
+
+        const onMove = (ev: PointerEvent) => {
+            moduleDragging.current = true
+            const container = modulesContainerRef.current
+            if (!container) return
+            // Only select the module wrapper divs (skip <p> label elements)
+            const moduleEls = container.querySelectorAll<HTMLElement>('[data-module]')
+            for (let i = 0; i < moduleEls.length; i++) {
+                const r = moduleEls[i].getBoundingClientRect()
+                if (ev.clientY >= r.top && ev.clientY <= r.bottom) {
+                    if (dragIndex.current !== null && dragIndex.current !== i) {
+                        // Use ref so we always operate on the latest order
+                        const reordered = [...modulesRef.current]
+                        const [moved] = reordered.splice(dragIndex.current, 1)
+                        reordered.splice(i, 0, moved)
+                        dragIndex.current = i
+                        const newOrder = reordered.map(m => m.key)
+                        setModuleOrder(newOrder)
+                        localStorage.setItem('zenteam-module-order', JSON.stringify(newOrder))
+                    }
+                    break
+                }
+            }
+        }
+        const onUp = () => {
+            document.removeEventListener('pointermove', onMove)
+            document.removeEventListener('pointerup', onUp)
+            dragIndex.current = null
+            setTimeout(() => { moduleDragging.current = false }, 0)
+        }
+        document.addEventListener('pointermove', onMove)
+        document.addEventListener('pointerup', onUp)
+    }
 
     const activityCategoryStyle: Record<string, { bg: string; border: string; text: string }> = {
         task:    { bg: 'bg-blue-50 dark:bg-blue-900/20',    border: 'border-blue-200 dark:border-blue-700',    text: 'text-blue-600 dark:text-blue-400' },
@@ -453,21 +498,20 @@ export default function DashboardPage() {
             </div>
 
             {/* Sağ: Modül kısayolları — sürükle & bırak ile sıralama */}
-            <div className="hidden lg:flex flex-col w-20 shrink-0 gap-1.5 pt-1">
+            <div ref={modulesContainerRef} className="hidden lg:flex flex-col w-20 shrink-0 gap-1.5 pt-1">
                 <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-center mb-1">Modüller</p>
                 <p className="text-[8px] text-slate-300 dark:text-slate-600 text-center leading-tight mb-1">sürükle to reorder</p>
                 {modules.map((mod, idx) => (
                     <div
                         key={mod.key}
-                        draggable
-                        onDragStart={() => handleModuleDragStart(idx)}
-                        onDragOver={(e) => handleModuleDragOver(e, idx)}
-                        onDragEnd={handleModuleDragEnd}
-                        className="cursor-grab active:cursor-grabbing"
+                        data-module={mod.key}
+                        onPointerDown={(e) => handleModulePointerDown(e, idx)}
+                        className="cursor-grab active:cursor-grabbing select-none"
                     >
                         <Link
                             href={mod.href}
-                            onClick={(e) => { if (dragIndex.current !== null) e.preventDefault() }}
+                            draggable={false}
+                            onClick={(e) => { if (moduleDragging.current) e.preventDefault() }}
                             className="group flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-sm transition-all"
                             title={mod.desc}
                         >

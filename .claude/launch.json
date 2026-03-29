@@ -6,6 +6,7 @@
       "runtimeExecutable": "cmd",
       "runtimeArgs": ["/c", "npm", "run", "dev"],
       "port": 3000,
+      "autoPort": true,
       "cwd": "frontend"
     },
     {

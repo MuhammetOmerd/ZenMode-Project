@@ -425,7 +425,7 @@ export default function SprintsPage() {
                 onMouseLeave={() => setSidebarHovering(false)}
             >
                 {/* ── Mini rail — görünür yalnızca collapsed'da ─── */}
-                <div className={`absolute inset-0 flex flex-col items-center pt-2.5 gap-3 transition-opacity duration-200 ${sidebarOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                <div className={`absolute inset-0 flex flex-col items-center pt-2.5 gap-3 transition-opacity duration-300 ${sidebarOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                     {/* Yeni sprint butonu */}
                     <button
                         onClick={() => { setSidebarPinned(true); setShowNewSprint(true) }}
@@ -446,7 +446,7 @@ export default function SprintsPage() {
                                     key={sprint.id}
                                     onClick={() => loadDetail(sprint)}
                                     title={sprint.name}
-                                    className={`rounded-full transition-all duration-200 ${dotColor} ${
+                                    className={`rounded-full transition-[transform,opacity] duration-200 ${dotColor} ${
                                         isActive
                                             ? 'w-3 h-3 ring-2 ring-violet-400 ring-offset-1 scale-110'
                                             : 'w-2.5 h-2.5 hover:scale-125 opacity-70 hover:opacity-100'
@@ -462,7 +462,7 @@ export default function SprintsPage() {
                 </div>
 
                 {/* ── Full content — görünür yalnızca expanded'da ── */}
-                <div className={`flex flex-col gap-3 min-w-[240px] transition-opacity duration-200 ${sidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'} overflow-y-auto h-full`}>
+                <div className={`flex flex-col gap-3 min-w-[240px] transition-opacity duration-300 ${sidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'} overflow-y-auto h-full`}>
 
                     <div className="flex items-center justify-between">
                         <h2 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Sprintler</h2>
@@ -493,7 +493,7 @@ export default function SprintsPage() {
                                 <button
                                     key={sprint.id}
                                     onClick={() => loadDetail(sprint)}
-                                    className={`w-full text-left p-3 rounded-xl border transition-all ${isActive ? 'bg-violet-50 border-violet-200 shadow-sm' : 'bg-white border-slate-200 hover:border-violet-200 hover:bg-violet-50/40'}`}
+                                    className={`w-full text-left p-3 rounded-xl border transition-colors duration-200 ${isActive ? 'bg-violet-50 border-violet-200 shadow-sm' : 'bg-white border-slate-200 hover:border-violet-200 hover:bg-violet-50/40'}`}
                                 >
                                     <div className="flex items-center justify-between mb-1 gap-1">
                                         <span className={`font-semibold text-[12px] truncate ${isActive ? 'text-violet-900' : 'text-slate-800'}`}>{sprint.name}</span>
@@ -716,7 +716,7 @@ export default function SprintsPage() {
 
                                                 {/* Drop hint */}
                                                 {isOver && colItems.length === 0 && (
-                                                    <div className="flex items-center justify-center border-2 border-dashed border-violet-300 rounded-xl mb-2 min-h-[56px]">
+                                                    <div className="flex items-center justify-center border-2 border-dashed border-violet-300 rounded-xl mb-2 min-h-[56px] animate-fadeIn">
                                                         <p className="text-[11px] text-violet-400 font-medium">Buraya bırak</p>
                                                     </div>
                                                 )}
@@ -790,7 +790,7 @@ export default function SprintsPage() {
                                                                                         <ChevronDown size={11} />
                                                                                     </button>
                                                                                     {quickMoveId === item.id && (
-                                                                                        <div className="absolute right-0 top-full mt-0.5 z-50 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden min-w-[120px]">
+                                                                                        <div className="absolute right-0 top-full mt-0.5 z-50 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden min-w-[120px] animate-dropdownIn">
                                                                                             {COLUMNS.filter(c => c.id !== item.column).map(c => (
                                                                                                 <button
                                                                                                     key={c.id}
@@ -864,7 +864,7 @@ export default function SprintsPage() {
                 if (!item) return null
                 const pc = PRIORITY_CFG[item.priority] || PRIORITY_CFG.medium
                 return (
-                    <div className="fixed z-[9999] pointer-events-none rotate-2 drop-shadow-2xl" style={{ left: dragPos.x, top: dragPos.y, width: 210 }}>
+                    <div className="fixed z-[9999] pointer-events-none rotate-2 drop-shadow-2xl" style={{ top: 0, left: 0, transform: `translate(${dragPos.x}px, ${dragPos.y}px)`, willChange: 'transform', width: 210 }}>
                         <div className={`bg-white border-2 border-violet-400 border-l-4 ${pc.borderL} rounded-xl p-2.5`}>
                             <p className="text-[12px] font-semibold text-slate-800 mb-1.5 leading-snug">{item.title}</p>
                             <div className="flex gap-1.5">

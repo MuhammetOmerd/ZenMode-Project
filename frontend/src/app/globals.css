@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+html { scroll-behavior: smooth; }
+
 :root {
   color-scheme: light;
   --background: 220 14% 96%;
@@ -126,3 +128,35 @@ html.dark body {
   60%       { transform: rotate(-6deg); }
   75%       { transform: rotate(3deg); }
 }
+
+/* ── Fade & transition animations ──────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes slideDown {
+  from { opacity: 0; max-height: 0; transform: translateY(-4px); }
+  to { opacity: 1; max-height: 500px; transform: translateY(0); }
+}
+@keyframes slideUp {
+  from { opacity: 1; max-height: 500px; transform: translateY(0); }
+  to { opacity: 0; max-height: 0; transform: translateY(-4px); }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes dropdownIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-fadeIn { animation: fadeIn 0.2s ease-out forwards; }
+.animate-fadeOut { animation: fadeOut 0.15s ease-in forwards; }
+.animate-slideDown { animation: slideDown 0.25s ease-out forwards; overflow: hidden; }
+.animate-scaleIn { animation: scaleIn 0.2s ease-out forwards; }
+.animate-dropdownIn { animation: dropdownIn 0.15s ease-out forwards; }

@@ -132,19 +132,19 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}>
             <div
-                className="bg-[#0d1321] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col"
+                className="bg-white dark:bg-[#0d1321] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col border border-slate-200 dark:border-slate-700/50"
                 style={{ animation: 'reportFadeIn 0.3s ease-out' }}
             >
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/50 shrink-0">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700/50 shrink-0">
                     <div className="flex items-center gap-3">
                         <div className="bg-blue-600 p-2 rounded-lg text-white">
                             <FileText size={16} />
                         </div>
                         <div>
-                            <h2 className="text-[15px] font-semibold text-slate-50">Sağlık Matrisi Raporu</h2>
+                            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-50">Sağlık Matrisi Raporu</h2>
                             {reportData && (
-                                <p className="text-[11px] text-slate-400 mt-0.5">{reportData.generatedAt}</p>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{reportData.generatedAt}</p>
                             )}
                         </div>
                     </div>
@@ -152,7 +152,7 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                         <button
                             onClick={handlePrint}
                             disabled={loading}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-slate-400 hover:text-slate-50 bg-slate-800 hover:bg-slate-800 rounded-lg border border-slate-700/50 transition-all disabled:opacity-50"
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-50 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-700/50 transition-all disabled:opacity-50"
                         >
                             <Printer size={13} />
                             Yazdır
@@ -167,7 +167,7 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                         </button>
                         <button
                             onClick={onClose}
-                            className="text-slate-500 hover:text-slate-50 transition-colors p-1.5 rounded-lg hover:bg-slate-800 ml-1"
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-50 transition-colors p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 ml-1"
                         >
                             <X size={16} />
                         </button>
@@ -178,47 +178,45 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                 <div className="flex-1 overflow-y-auto px-6 py-5">
                     {loading ? (
                         <div className="flex flex-col items-center justify-center py-20">
-                            <Loader2 className="animate-spin text-slate-500 mb-3" size={28} />
-                            <p className="text-sm text-slate-400">Rapor oluşturuluyor...</p>
+                            <Loader2 className="animate-spin text-slate-400 dark:text-slate-500 mb-3" size={28} />
+                            <p className="text-sm text-slate-500 dark:text-slate-400">Rapor oluşturuluyor...</p>
                         </div>
                     ) : reportData ? (
                         <div ref={reportRef}>
-                            <h1 style={{ fontSize: '22px', fontWeight: 600, marginBottom: '4px' }}>Sağlık Matrisi Raporu</h1>
-                            <p className="meta" style={{ color: '#71717a', fontSize: '12px', marginBottom: '24px' }}>
+                            <h1 className="text-[22px] font-semibold text-slate-900 dark:text-slate-50 mb-1">Sağlık Matrisi Raporu</h1>
+                            <p className="text-[12px] text-slate-500 mb-6">
                                 Oluşturulma: {reportData.generatedAt} &nbsp;•&nbsp; TeamAI Hub
                             </p>
 
                             {/* Summary Stats */}
-                            <h2 style={{ fontSize: '14px', fontWeight: 600, marginTop: '20px', marginBottom: '12px', borderBottom: '1px solid #e4e4e7', paddingBottom: '6px' }}>
-                                <span className="inline-flex items-center gap-2">
-                                    <Heart size={14} className="text-slate-300" /> Genel Özet
-                                </span>
+                            <h2 className="text-[14px] font-semibold text-slate-800 dark:text-slate-200 mt-5 mb-3 pb-2 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                                <Heart size={14} className="text-slate-500 dark:text-slate-400" /> Genel Özet
                             </h2>
                             <div className="grid grid-cols-2 gap-3 mb-5">
-                                <div className="border border-slate-700 rounded-xl p-4">
+                                <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50">
                                     <p className="text-[11px] text-slate-500 uppercase tracking-wider font-medium">Genel Sağlık Skoru</p>
-                                    <p className="text-2xl font-semibold text-slate-50 mt-1">{reportData.summary?.health?.score ?? '—'}</p>
-                                    <p className="text-[11px] text-emerald-500 font-medium mt-0.5">{reportData.summary?.health?.trend ?? ''}</p>
+                                    <p className="text-2xl font-semibold text-slate-900 dark:text-slate-50 mt-1">{reportData.summary?.health?.score ?? '—'}</p>
+                                    <p className="text-[11px] text-emerald-600 dark:text-emerald-500 font-medium mt-0.5">{reportData.summary?.health?.trend ?? ''}</p>
                                 </div>
-                                <div className="border border-slate-700 rounded-xl p-4">
+                                <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50">
                                     <p className="text-[11px] text-slate-500 uppercase tracking-wider font-medium">Toplam Gecikme</p>
-                                    <p className="text-2xl font-semibold text-slate-50 mt-1">{reportData.summary?.totalDelayDays ?? '—'}</p>
-                                    <p className="text-[11px] text-slate-400 font-medium mt-0.5">İş Günü</p>
+                                    <p className="text-2xl font-semibold text-slate-900 dark:text-slate-50 mt-1">{reportData.summary?.totalDelayDays ?? '—'}</p>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">İş Günü</p>
                                 </div>
                             </div>
 
                             {/* Stat Cards */}
-                            <h2 style={{ fontSize: '14px', fontWeight: 600, marginTop: '24px', marginBottom: '12px', borderBottom: '1px solid #e4e4e7', paddingBottom: '6px' }}>
-                                <span className="inline-flex items-center gap-2">
-                                    <TrendingUp size={14} className="text-slate-300" /> Sağlık İstatistikleri
-                                </span>
+                            <h2 className="text-[14px] font-semibold text-slate-800 dark:text-slate-200 mt-6 mb-3 pb-2 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                                <TrendingUp size={14} className="text-slate-500 dark:text-slate-400" /> Sağlık İstatistikleri
                             </h2>
                             <div className="grid grid-cols-2 gap-3 mb-5">
                                 {reportData.stats.map((stat) => (
-                                    <div key={stat.key} className="border border-slate-700 rounded-xl p-4">
+                                    <div key={stat.key} className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50">
                                         <p className="text-[11px] text-slate-500 uppercase tracking-wider font-medium">{stat.title}</p>
-                                        <p className="text-xl font-semibold text-slate-50 mt-1">{stat.value}<span className="text-sm text-slate-500 ml-1">{stat.sub_text}</span></p>
-                                        <p className={`text-[11px] font-medium mt-0.5 ${stat.is_alert ? 'text-amber-500' : 'text-emerald-500'}`}>
+                                        <p className="text-xl font-semibold text-slate-900 dark:text-slate-50 mt-1">
+                                            {stat.value}<span className="text-sm text-slate-500 ml-1">{stat.sub_text}</span>
+                                        </p>
+                                        <p className={`text-[11px] font-medium mt-0.5 ${stat.is_alert ? 'text-amber-600 dark:text-amber-500' : 'text-emerald-600 dark:text-emerald-500'}`}>
                                             {stat.trend}
                                         </p>
                                     </div>
@@ -226,14 +224,12 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                             </div>
 
                             {/* Departments */}
-                            <h2 style={{ fontSize: '14px', fontWeight: 600, marginTop: '24px', marginBottom: '12px', borderBottom: '1px solid #e4e4e7', paddingBottom: '6px' }}>
-                                <span className="inline-flex items-center gap-2">
-                                    <Building2 size={14} className="text-slate-300" /> Departman Skorları
-                                </span>
+                            <h2 className="text-[14px] font-semibold text-slate-800 dark:text-slate-200 mt-6 mb-3 pb-2 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                                <Building2 size={14} className="text-slate-500 dark:text-slate-400" /> Departman Skorları
                             </h2>
                             <table className="w-full text-left border-collapse mb-5">
                                 <thead>
-                                    <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-slate-700">
+                                    <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
                                         <th className="pb-3 font-medium">Departman</th>
                                         <th className="pb-3 font-medium">Skor</th>
                                         <th className="pb-3 font-medium w-40">Performans</th>
@@ -241,12 +237,12 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                                 </thead>
                                 <tbody className="text-[13px]">
                                     {reportData.departments.map((dept) => (
-                                        <tr key={dept.id} className="border-b border-slate-800">
-                                            <td className="py-3 font-medium text-slate-50">{dept.name}</td>
-                                            <td className="py-3 font-semibold text-slate-300">{dept.score}/100</td>
+                                        <tr key={dept.id} className="border-b border-slate-100 dark:border-slate-800">
+                                            <td className="py-3 font-medium text-slate-800 dark:text-slate-50">{dept.name}</td>
+                                            <td className="py-3 font-semibold text-slate-600 dark:text-slate-300">{dept.score}/100</td>
                                             <td className="py-3">
                                                 <div className="flex items-center gap-2">
-                                                    <div className="w-24 h-1.5 bg-[#0a0f1e] border border-slate-700/50 rounded-full overflow-hidden">
+                                                    <div className="w-24 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                                                         <div className="h-full bg-blue-600 rounded-full" style={{ width: `${dept.score}%` }} />
                                                     </div>
                                                     <span className={`text-[11px] font-medium ${dept.score >= 80 ? 'text-emerald-600' : dept.score >= 60 ? 'text-amber-500' : 'text-red-500'}`}>
@@ -260,14 +256,12 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                             </table>
 
                             {/* Bottleneck Map */}
-                            <h2 style={{ fontSize: '14px', fontWeight: 600, marginTop: '24px', marginBottom: '12px', borderBottom: '1px solid #e4e4e7', paddingBottom: '6px' }}>
-                                <span className="inline-flex items-center gap-2">
-                                    <AlertTriangle size={14} className="text-slate-300" /> Darboğaz Analizi
-                                </span>
+                            <h2 className="text-[14px] font-semibold text-slate-800 dark:text-slate-200 mt-6 mb-3 pb-2 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                                <AlertTriangle size={14} className="text-slate-500 dark:text-slate-400" /> Darboğaz Analizi
                             </h2>
                             <table className="w-full text-left border-collapse mb-5">
                                 <thead>
-                                    <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-slate-700">
+                                    <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
                                         <th className="pb-3 font-medium">Bileşen</th>
                                         <th className="pb-3 font-medium">Gecikme</th>
                                         <th className="pb-3 font-medium">Durum</th>
@@ -275,20 +269,20 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                                 </thead>
                                 <tbody className="text-[13px]">
                                     {reportData.bottleneckMap.map((node) => (
-                                        <tr key={node.id} className="border-b border-slate-800">
-                                            <td className="py-3 font-medium text-slate-50">{node.name}</td>
-                                            <td className="py-3 text-slate-400">{node.delay}</td>
+                                        <tr key={node.id} className="border-b border-slate-100 dark:border-slate-800">
+                                            <td className="py-3 font-medium text-slate-800 dark:text-slate-50">{node.name}</td>
+                                            <td className="py-3 text-slate-500 dark:text-slate-400">{node.delay}</td>
                                             <td className="py-3">
                                                 {node.is_critical ? (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 bg-red-500/10 border border-red-200/60 px-2 py-0.5 rounded-full">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-red-500/100" /> Kritik
+                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-200/60 px-2 py-0.5 rounded-full">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> Kritik
                                                     </span>
                                                 ) : node.is_center ? (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-400 bg-red-500/10 border border-red-200/60 px-2 py-0.5 rounded-full">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-red-600" /> Merkez
+                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 dark:text-red-400 bg-orange-50 dark:bg-red-500/10 border border-orange-200 dark:border-red-200/60 px-2 py-0.5 rounded-full">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 dark:bg-red-600" /> Merkez
                                                     </span>
                                                 ) : (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-200/60 px-2 py-0.5 rounded-full">
+                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-200/60 px-2 py-0.5 rounded-full">
                                                         <CheckCircle2 size={10} /> Normal
                                                     </span>
                                                 )}
@@ -299,14 +293,12 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                             </table>
 
                             {/* ROI */}
-                            <h2 style={{ fontSize: '14px', fontWeight: 600, marginTop: '24px', marginBottom: '12px', borderBottom: '1px solid #e4e4e7', paddingBottom: '6px' }}>
-                                <span className="inline-flex items-center gap-2">
-                                    <DollarSign size={14} className="text-slate-300" /> ROI & Etki İzleyici
-                                </span>
+                            <h2 className="text-[14px] font-semibold text-slate-800 dark:text-slate-200 mt-6 mb-3 pb-2 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                                <DollarSign size={14} className="text-slate-500 dark:text-slate-400" /> ROI & Etki İzleyici
                             </h2>
                             <table className="w-full text-left border-collapse mb-5">
                                 <thead>
-                                    <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-slate-700">
+                                    <tr className="text-[11px] font-medium text-slate-500 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
                                         <th className="pb-3 font-medium">Özellik</th>
                                         <th className="pb-3 font-medium">Maliyet</th>
                                         <th className="pb-3 font-medium">Benimseme</th>
@@ -316,14 +308,14 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                                 </thead>
                                 <tbody className="text-[13px]">
                                     {reportData.roi.map((item) => (
-                                        <tr key={item.id} className="border-b border-slate-800">
-                                            <td className="py-3 font-medium text-slate-50">{item.name}</td>
-                                            <td className="py-3 text-slate-400">{item.dev_cost}</td>
+                                        <tr key={item.id} className="border-b border-slate-100 dark:border-slate-800">
+                                            <td className="py-3 font-medium text-slate-800 dark:text-slate-50">{item.name}</td>
+                                            <td className="py-3 text-slate-500 dark:text-slate-400">{item.dev_cost}</td>
                                             <td className="py-3 text-emerald-600 font-semibold">{item.adoption_rate}</td>
                                             <td className="py-3 text-emerald-600 font-semibold">{item.revenue_impact}</td>
                                             <td className="py-3">
-                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-200/60 px-2 py-0.5 rounded-full">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500/100" /> {item.health_status}
+                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-200/60 px-2 py-0.5 rounded-full">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> {item.health_status}
                                                 </span>
                                             </td>
                                         </tr>
@@ -332,13 +324,11 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
                             </table>
 
                             {/* AI Insight */}
-                            <h2 style={{ fontSize: '14px', fontWeight: 600, marginTop: '24px', marginBottom: '12px', borderBottom: '1px solid #e4e4e7', paddingBottom: '6px' }}>
-                                <span className="inline-flex items-center gap-2">
-                                    <BrainCircuit size={14} className="text-slate-300" /> YZ İçgörüsü
-                                </span>
+                            <h2 className="text-[14px] font-semibold text-slate-800 dark:text-slate-200 mt-6 mb-3 pb-2 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                                <BrainCircuit size={14} className="text-slate-500 dark:text-slate-400" /> YZ İçgörüsü
                             </h2>
-                            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
-                                <p className="text-[13px] text-slate-400 leading-relaxed">{reportData.aiInsight.description}</p>
+                            <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+                                <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">{reportData.aiInsight.description}</p>
                             </div>
                         </div>
                     ) : null}

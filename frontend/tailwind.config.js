@@ -49,6 +49,27 @@ module.exports = {
                 md: "calc(var(--radius) - 2px)",
                 sm: "calc(var(--radius) - 4px)",
             },
+            transitionTimingFunction: {
+                'smooth': 'cubic-bezier(0.4, 0, 0.2, 1)',
+                'bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+            },
+            transitionDuration: {
+                '250': '250ms',
+            },
+            animation: {
+                'fade-in': 'fadeIn 0.2s ease-out forwards',
+                'fade-out': 'fadeOut 0.15s ease-in forwards',
+                'scale-in': 'scaleIn 0.2s ease-out forwards',
+                'dropdown-in': 'dropdownIn 0.15s ease-out forwards',
+                'slide-down': 'slideDown 0.25s ease-out forwards',
+            },
+            keyframes: {
+                fadeIn: { from: { opacity: '0' }, to: { opacity: '1' } },
+                fadeOut: { from: { opacity: '1' }, to: { opacity: '0' } },
+                scaleIn: { from: { opacity: '0', transform: 'scale(0.95)' }, to: { opacity: '1', transform: 'scale(1)' } },
+                dropdownIn: { from: { opacity: '0', transform: 'translateY(-6px) scale(0.97)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)' } },
+                slideDown: { from: { opacity: '0', maxHeight: '0' }, to: { opacity: '1', maxHeight: '500px' } },
+            },
         },
     },
     plugins: [],
