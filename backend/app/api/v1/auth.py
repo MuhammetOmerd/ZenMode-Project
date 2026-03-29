@@ -4,7 +4,7 @@ Authentication Routes
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,43 +20,42 @@ router = APIRouter()
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
+@router.get("/debug-auth")
+async def debug_auth(request: Request):
+    """Debug endpoint to see what headers are being received."""
+    return {
+        "headers": dict(request.headers),
+        "auth_header": request.headers.get("Authorization"),
+        "cookies": dict(request.cookies)
+    }
 
 async def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)],
     db: AsyncSession = Depends(get_db)
 ) -> User:
     """Get current authenticated user from JWT token."""
-    print(f"DEBUG AUTH: Received token: {token[:10]}...") # Log first few chars
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     
-    try:
-        payload = decode_access_token(token)
-        if payload is None:
-            print("DEBUG AUTH: Payload is None after decode")
-            raise credentials_exception
-    except Exception as e:
-        print(f"DEBUG AUTH: Decode error: {str(e)}")
+    payload = decode_access_token(token)
+    if payload is None:
         raise credentials_exception
     
     user_id: str = payload.get("sub")
     if user_id is None:
-        print("DEBUG AUTH: user_id (sub) is missing from payload")
         raise credentials_exception
     
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     
     if user is None:
-        print(f"DEBUG AUTH: User not found in DB for id: {user_id}")
         raise credentials_exception
 
     # Kullanıcı adını log middleware cache'ine kaydet
     register_user_name(str(user.id), user.full_name or user.email)
-    print(f"DEBUG AUTH: Success for user: {user.email}")
 
     return user
 

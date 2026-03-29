@@ -13,8 +13,12 @@ export const api = axios.create({
 // Add auth token to requests
 api.interceptors.request.use((config) => {
     const token = localStorage.getItem('token')
-    if (token) {
+    // Defensice check: token should not be null, 'null', or 'undefined'
+    if (token && token !== 'null' && token !== 'undefined') {
         config.headers.Authorization = `Bearer ${token}`
+    } else {
+        // If we have a malformed token, ensure it's not sent
+        delete config.headers.Authorization
     }
     return config
 })

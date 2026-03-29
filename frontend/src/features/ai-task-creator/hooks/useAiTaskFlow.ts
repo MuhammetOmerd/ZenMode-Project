@@ -31,6 +31,12 @@ export function useAiTaskFlow() {
 
     const startFlow = useCallback(async (initialPrompt: string, withContext: boolean) => {
         if (!teamId) return;
+        
+        // --- DEBUG START ---
+        const lsToken = localStorage.getItem('token');
+        console.log("DEBUG TOKEN (localStorage):", lsToken);
+        // --- DEBUG END ---
+
         setFlowState('initializing');
         setUseContext(withContext);
         setMessages([{ role: 'user', content: initialPrompt }]);
