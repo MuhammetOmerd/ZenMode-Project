@@ -39,7 +39,7 @@ async def init_ai_workflow(
         "initial_prompt": body.initial_prompt,
         "use_context": body.use_context,
         "context_tasks": [],
-        "messages": [],
+        "messages": [{"role": "user", "content": body.initial_prompt}],
         "draft_tasks": [],
         "is_done": False
     }

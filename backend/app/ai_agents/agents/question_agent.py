@@ -54,6 +54,7 @@ async def question_node(state: AiTaskState) -> dict:
     if is_ready:
         return {"is_done": True}
     else:
-        # Ask question
-        new_msg = {"role": "assistant", "content": question}
+        # Ask question - fallback if AI returned empty question
+        content = question if question else "Anladım. Bu konuda size nasıl yardımcı olabilirim? Biraz daha detay verebilir misiniz?"
+        new_msg = {"role": "assistant", "content": content}
         return {"messages": [new_msg], "is_done": False}
