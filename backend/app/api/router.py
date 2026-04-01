@@ -17,9 +17,14 @@ def auto_discover_routers(package_path: str) -> APIRouter:
     for _, module_name, _ in pkgutil.iter_modules([str(package_dir)]):
         if module_name.startswith("_"):
             continue
-            
-        module = importlib.import_module(f"{package_path}.{module_name}")
-        
+
+        try:
+            module = importlib.import_module(f"{package_path}.{module_name}")
+        except ImportError as e:
+            import warnings
+            warnings.warn(f"Skipping module '{module_name}': {e}")
+            continue
+
         if hasattr(module, "router"):
             prefix = f"/{module_name.replace('_', '-')}"
             tags = [module_name.replace("_", " ").title()]

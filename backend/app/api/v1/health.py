@@ -1,17 +1,18 @@
 """
 Health API — migrated to PostgreSQL via SQLAlchemy 2.0 async ORM.
 """
+import datetime
 from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
-from app.models.task import Task
+from app.models.task import Task, TaskStatus, TaskPriority
 from app.models.column import Column
 from app.models.department import Department
 from app.models.ai_suggestion import AiSuggestion
@@ -132,9 +133,41 @@ async def roi_items(
 async def bottleneck_map(
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    db: AsyncSession = Depends(get_db),
 ) -> List:
-    """Bottleneck map nodes — not yet implemented; returns empty list."""
-    return []
+    """Return task distribution per column as bottleneck nodes."""
+    cols_r = await db.execute(
+        select(Column).where(Column.team_id == team_id).order_by(Column.position)
+    )
+    columns = cols_r.scalars().all()
+
+    col_counts_r = await db.execute(
+        select(Task.column_id, func.count(Task.id).label("cnt"))
+        .where(Task.team_id == team_id)
+        .group_by(Task.column_id)
+    )
+    counts = {row.column_id: row.cnt for row in col_counts_r.all()}
+
+    nodes = []
+    for col in columns:
+        count = counts.get(col.id, 0)
+        if count == 0:
+            status_label = "empty"
+        elif count <= 3:
+            status_label = "healthy"
+        elif count <= 6:
+            status_label = "warning"
+        else:
+            status_label = "critical"
+
+        nodes.append({
+            "column_id": col.id,
+            "column_title": col.title,
+            "task_count": count,
+            "status": status_label,
+        })
+
+    return nodes
 
 
 @router.get("/ai-insight", status_code=status.HTTP_200_OK)
@@ -143,25 +176,94 @@ async def ai_insight(
     current_user: Annotated[User, Depends(get_current_user)] = None,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Return the most recent AI suggestion for the team."""
-    result = await db.execute(
-        select(AiSuggestion)
-        .where(AiSuggestion.team_id == team_id)
-        .order_by(AiSuggestion.created_at.desc())
-        .limit(1)
+    """Generate a real-time AI insight about the team's health using LLM."""
+    # Gather task stats
+    tasks_r = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks = tasks_r.scalars().all()
+
+    cols_r = await db.execute(
+        select(Column).where(Column.team_id == team_id).order_by(Column.position)
     )
-    suggestion = result.scalars().first()
+    columns = cols_r.scalars().all()
 
-    if suggestion is None:
-        return {"description": ""}
+    done_col_ids = {c.id for c in columns if "tamamlan" in c.title.lower() or "done" in c.title.lower()}
+    inprog_col_ids = {c.id for c in columns if "devam" in c.title.lower() or "progress" in c.title.lower() or "yapılıyor" in c.title.lower()}
 
-    return {
-        "id": suggestion.id,
-        "title": suggestion.title,
-        "description": suggestion.description or "",
-        "impact": suggestion.impact,
-        "recommendation": suggestion.recommendation,
-    }
+    total_tasks = len(tasks)
+    done_tasks = sum(1 for t in tasks if t.column_id in done_col_ids)
+    in_progress_tasks = sum(1 for t in tasks if t.column_id in inprog_col_ids)
+    high_priority_tasks = sum(
+        1 for t in tasks
+        if t.priority in [TaskPriority.HIGH, TaskPriority.URGENT]
+        and t.column_id not in done_col_ids
+    )
+
+    # Detect overloaded members (>5 active tasks)
+    workload_r = await db.execute(
+        select(Task.assignee_id, func.count(Task.id).label("cnt"))
+        .where(Task.team_id == team_id, Task.column_id.notin_(done_col_ids), Task.assignee_id.isnot(None))
+        .group_by(Task.assignee_id)
+    )
+    overloaded = [
+        {"user_id": row.assignee_id, "active_tasks": row.cnt}
+        for row in workload_r.all() if row.cnt > 5
+    ]
+
+    # Detect bottleneck columns
+    col_counts_r = await db.execute(
+        select(Task.column_id, func.count(Task.id).label("cnt"))
+        .where(Task.team_id == team_id)
+        .group_by(Task.column_id)
+    )
+    col_count_map = {row.column_id: row.cnt for row in col_counts_r.all()}
+    bottleneck_cols = [
+        {"column_title": c.title, "task_count": col_count_map.get(c.id, 0)}
+        for c in columns
+        if col_count_map.get(c.id, 0) > 5 and c.id not in done_col_ids
+    ]
+
+    if total_tasks == 0:
+        return {
+            "summary": "Henüz bu takımda yeterli görev verisi bulunmuyor.",
+            "insights": [],
+            "recommendations": ["İlk görevleri oluşturmaya başlayın."],
+            "health_score": 50,
+            "risk_level": "low",
+        }
+
+    try:
+        from app.ai_agents.agents.team_insight_agent import generate_team_insight
+        result = await generate_team_insight(
+            total_tasks=total_tasks,
+            done_tasks=done_tasks,
+            in_progress_tasks=in_progress_tasks,
+            high_priority_tasks=high_priority_tasks,
+            overloaded_members=overloaded,
+            bottleneck_columns=bottleneck_cols,
+        )
+        return {
+            "summary": result.summary,
+            "insights": result.insights,
+            "recommendations": result.recommendations,
+            "health_score": result.health_score,
+            "risk_level": result.risk_level,
+        }
+    except Exception as e:
+        # Fallback if LLM is unavailable
+        completion_rate = round(done_tasks / total_tasks * 100) if total_tasks > 0 else 0
+        return {
+            "summary": f"Takımın tamamlanma oranı %{completion_rate}. {high_priority_tasks} adet yüksek öncelikli bekleyen görev var.",
+            "insights": [
+                f"Toplam {total_tasks} görevden {done_tasks} tanesi tamamlandı.",
+                f"{in_progress_tasks} görev aktif olarak devam ediyor.",
+            ] + ([f"{len(overloaded)} üye aşırı yüklü görünüyor."] if overloaded else []),
+            "recommendations": [
+                "Yüksek öncelikli görevlere odaklanın.",
+            ] + ([f"Aşırı yüklü üyelerin iş yükünü yeniden dağıtın."] if overloaded else []),
+            "health_score": min(100, completion_rate + 10),
+            "risk_level": "high" if len(overloaded) > 1 or high_priority_tasks > 5 else "medium" if high_priority_tasks > 0 else "low",
+            "_fallback": True,
+        }
 
 
 @router.post("/departments", status_code=status.HTTP_201_CREATED)
