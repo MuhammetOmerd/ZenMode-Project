@@ -115,7 +115,7 @@ export default function InboxPage() {
             {/* Header */}
             <div className="flex items-center justify-between mb-6 px-1">
                 <div className="flex items-center gap-3">
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Gelen Kutusu</h1>
+                    <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">Gelen Kutusu</h1>
                     {unreadCount > 0 && (
                         <span className="px-2 py-0.5 bg-blue-600 text-white text-xs font-bold rounded-full">
                             {unreadCount}
@@ -208,8 +208,8 @@ export default function InboxPage() {
                                 key={notif.id}
                                 className={`group flex items-start gap-4 p-4 rounded-2xl border transition-all ${
                                     isUnread
-                                        ? 'bg-white border-slate-200 shadow-sm hover:shadow-md'
-                                        : 'bg-slate-50/60 border-transparent hover:border-slate-200'
+                                        ? 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md'
+                                        : 'bg-slate-50/60 dark:bg-slate-800/40 border-transparent hover:border-slate-200 dark:hover:border-slate-600'
                                 }`}
                             >
                                 {/* Type icon */}
@@ -219,7 +219,7 @@ export default function InboxPage() {
 
                                 {/* Content */}
                                 <div className="flex-1 min-w-0">
-                                    <p className={`text-sm leading-relaxed ${isUnread ? 'text-slate-800 font-medium' : 'text-slate-500'}`}>
+                                    <p className={`text-sm leading-relaxed ${isUnread ? 'text-slate-800 dark:text-slate-100 font-medium' : 'text-slate-500 dark:text-slate-400'}`}>
                                         {notif.message}
                                     </p>
                                     <div className="flex items-center gap-2 mt-1.5">

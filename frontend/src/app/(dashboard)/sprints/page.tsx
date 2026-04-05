@@ -493,7 +493,7 @@ export default function SprintsPage() {
                                 <button
                                     key={sprint.id}
                                     onClick={() => loadDetail(sprint)}
-                                    className={`w-full text-left p-3 rounded-xl border transition-colors duration-200 ${isActive ? 'bg-violet-50 border-violet-200 shadow-sm' : 'bg-white border-slate-200 hover:border-violet-200 hover:bg-violet-50/40'}`}
+                                    className={`w-full text-left p-3 rounded-xl border transition-colors duration-200 ${isActive ? 'bg-violet-50 dark:bg-violet-900/30 border-violet-200 dark:border-violet-700 shadow-sm' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-violet-200 dark:hover:border-violet-600 hover:bg-violet-50/40 dark:hover:bg-violet-900/20'}`}
                                 >
                                     <div className="flex items-center justify-between mb-1 gap-1">
                                         <span className={`font-semibold text-[12px] truncate ${isActive ? 'text-violet-900' : 'text-slate-800'}`}>{sprint.name}</span>
@@ -554,7 +554,7 @@ export default function SprintsPage() {
                 ) : (
                     <>
                         {/* Sprint header card */}
-                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shrink-0 shadow-sm">
+                        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shrink-0 shadow-sm">
                             <div className="flex items-start justify-between gap-4">
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 mb-0.5 flex-wrap">
@@ -657,7 +657,7 @@ export default function SprintsPage() {
                                     value={search}
                                     onChange={e => setSearch(e.target.value)}
                                     placeholder="Görevlerde ara…"
-                                    className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-[12px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400"
+                                    className="w-full pl-8 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-[12px] text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-400/30 focus:border-violet-400"
                                 />
                                 {search && (
                                     <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 transition">
@@ -731,7 +731,7 @@ export default function SprintsPage() {
                                                             <div
                                                                 key={item.id}
                                                                 onPointerDown={e => onPointerDown(e, item)}
-                                                                className={`bg-white border border-slate-200 border-l-4 ${pc.borderL} rounded-xl p-2.5 transition-all group select-none ${isDragging ? 'opacity-30 scale-[0.97] cursor-grabbing' : 'cursor-grab hover:shadow-md hover:-translate-y-px'}`}
+                                                                className={`bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 border-l-4 ${pc.borderL} rounded-xl p-2.5 transition-all group select-none ${isDragging ? 'opacity-30 scale-[0.97] cursor-grabbing' : 'cursor-grab hover:shadow-md hover:-translate-y-px'}`}
                                                             >
                                                                 {isEditing ? (
                                                                     <div onPointerDown={e => e.stopPropagation()} className="space-y-2">
@@ -790,7 +790,7 @@ export default function SprintsPage() {
                                                                                         <ChevronDown size={11} />
                                                                                     </button>
                                                                                     {quickMoveId === item.id && (
-                                                                                        <div className="absolute right-0 top-full mt-0.5 z-50 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden min-w-[120px] animate-dropdownIn">
+                                                                                        <div className="absolute right-0 top-full mt-0.5 z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden min-w-[120px] animate-dropdownIn">
                                                                                             {COLUMNS.filter(c => c.id !== item.column).map(c => (
                                                                                                 <button
                                                                                                     key={c.id}
@@ -865,7 +865,7 @@ export default function SprintsPage() {
                 const pc = PRIORITY_CFG[item.priority] || PRIORITY_CFG.medium
                 return (
                     <div className="fixed z-[9999] pointer-events-none rotate-2 drop-shadow-2xl" style={{ top: 0, left: 0, transform: `translate(${dragPos.x}px, ${dragPos.y}px)`, willChange: 'transform', width: 210 }}>
-                        <div className={`bg-white border-2 border-violet-400 border-l-4 ${pc.borderL} rounded-xl p-2.5`}>
+                        <div className={`bg-white dark:bg-slate-800 border-2 border-violet-400 border-l-4 ${pc.borderL} rounded-xl p-2.5`}>
                             <p className="text-[12px] font-semibold text-slate-800 mb-1.5 leading-snug">{item.title}</p>
                             <div className="flex gap-1.5">
                                 {item.story_points != null && <span className="text-[10px] font-bold bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">{item.story_points} SP</span>}

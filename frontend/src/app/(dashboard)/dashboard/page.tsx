@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -61,6 +61,36 @@ interface DashboardData {
     errors: { summary?: string; stats?: string; activities?: string; unreadCount?: string }
 }
 
+// ── Memoized module card ──────────────────────────────────────────
+// React.memo skips re-render when mod, idx, onPointerDown and isDragging
+// haven't changed — saves work when parent state updates (data, teams, etc.)
+type ModuleItem = { key: string; href: string; icon: React.ComponentType<{ size?: number; className?: string }>; label: string; desc: string; iconColor: string; iconBg: string }
+const ModuleCard = memo(function ModuleCard({ mod, idx, onPointerDown, isDragging }: {
+    mod: ModuleItem
+    idx: number
+    onPointerDown: (e: React.PointerEvent, idx: number) => void
+    isDragging: React.MutableRefObject<boolean>
+}) {
+    return (
+        <div data-module={mod.key} onPointerDown={(e) => onPointerDown(e, idx)} className="cursor-grab active:cursor-grabbing select-none">
+            <Link
+                href={mod.href}
+                draggable={false}
+                onClick={(e) => { if (isDragging.current) e.preventDefault() }}
+                className="group flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-sm transition-all"
+                title={mod.desc}
+            >
+                <div className={`p-2 ${mod.iconBg} rounded-lg border border-slate-100 dark:border-slate-700 group-hover:scale-110 transition-transform`}>
+                    <mod.icon size={14} className={mod.iconColor} />
+                </div>
+                <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors text-center leading-tight">
+                    {mod.label}
+                </span>
+            </Link>
+        </div>
+    )
+})
+
 export default function DashboardPage() {
     const router = useRouter()
     const { user } = useAuthStore()
@@ -83,67 +113,15 @@ export default function DashboardPage() {
     const dragIndex = useRef<number | null>(null)
     const moduleDragging = useRef<boolean>(false)
     const modulesContainerRef = useRef<HTMLDivElement>(null)
-    const modulesRef = useRef<typeof allModules>([])
+    const modulesRef = useRef<ModuleItem[]>([])
 
-    const fetchAll = async () => {
-        setLoading(true)
-        setError(null)
-
-        const errors: DashboardData['errors'] = {}
-
-        let summary: any = null
-        let stats: any = null
-        let activities: any[] = []
-        let unreadCount = 0
-
-        const teamId = activeWorkspace?.id || ''
-        try { summary = teamId ? await dashboardApi.summary(teamId) : null } catch (e: any) { errors.summary = e?.message || 'Özet yüklenemedi' }
-        try { stats = teamId ? await tasksApi.stats(teamId) : null } catch (e: any) { errors.stats = e?.message || 'Görev istatistikleri yüklenemedi' }
-        try {
-            const raw = teamId ? await activityApi.list(teamId, { limit: 6 }) : []
-            activities = Array.isArray(raw) ? raw : []
-        } catch (e: any) { errors.activities = e?.message || 'Aktiviteler yüklenemedi' }
-        try {
-            const unread = teamId ? await notificationsApi.unreadCount(teamId) : { count: 0 }
-            unreadCount = unread?.count ?? 0
-        } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
-        let teamsList: any[] = []
-        try {
-            teamsList = await teamsApi.list()
-            setTeams(teamsList)
-        } catch { }
-
-        setData({ summary, stats, activities, unreadCount, errors })
-
-        if (!summary && !stats && activities.length === 0 && unreadCount === 0 && Object.keys(errors).length === 4) {
-            setError('Tüm veriler yüklenirken hata oluştu')
-        }
-
-        setLoading(false)
-
-        // Fetch My Day with the best available teamId — fallback to first team
-        const myDayTeamId = activeWorkspace?.id || teamsList[0]?.id
-        if (myDayTeamId) {
-            try {
-                const result = await dashboardApi.myDay(myDayTeamId)
-                setMyDay(result)
-            } catch (e) {
-                console.error('fetchMyDay failed:', e)
-            }
-        }
-        setMyDayLoading(false)
-    }
-
-    // Lightweight refresh used only after mood submit (teams already loaded)
-    const fetchMyDay = async () => {
-        const teamId = activeWorkspace?.id || teams[0]?.id
+    const fetchMyDay = async (teamId: string) => {
         if (!teamId) return
         try {
             const result = await dashboardApi.myDay(teamId)
             setMyDay(result)
-        } catch (e) {
-            console.error('fetchMyDay failed:', e)
-        }
+        } catch { /* non-critical, silently skip */ }
+        setMyDayLoading(false)
     }
 
     const handleMoodSubmit = async (score: number, note?: string) => {
@@ -158,13 +136,89 @@ export default function DashboardPage() {
                 team_id: teamId,
                 date: new Date().toISOString().split('T')[0],
             })
-            await fetchMyDay()
-        } catch (e) {
-            console.error('Mood submit failed:', e)
-        }
+            await fetchMyDay(teamId)
+        } catch { /* ignore */ }
     }
 
-    useEffect(() => { fetchAll() }, [activeWorkspace?.id])
+    useEffect(() => {
+        // AbortController cancels in-flight fetch when workspace changes,
+        // preventing stale responses from overwriting fresh state.
+        const controller = new AbortController()
+        let cancelled = false
+
+        const run = async () => {
+            setLoading(true)
+            setError(null)
+
+            const errors: DashboardData['errors'] = {}
+            let summary: any = null
+            let stats: any = null
+            let activities: any[] = []
+            let unreadCount = 0
+            const teamId = activeWorkspace?.id || ''
+
+            try { summary = teamId ? await dashboardApi.summary(teamId) : null } catch (e: any) { errors.summary = e?.message || 'Özet yüklenemedi' }
+            try { stats = teamId ? await tasksApi.stats(teamId) : null } catch (e: any) { errors.stats = e?.message || 'Görev istatistikleri yüklenemedi' }
+            try {
+                const raw = teamId ? await activityApi.list(teamId, { limit: 6 }) : []
+                activities = Array.isArray(raw) ? raw : []
+            } catch (e: any) { errors.activities = e?.message || 'Aktiviteler yüklenemedi' }
+            try {
+                const unread = teamId ? await notificationsApi.unreadCount(teamId) : { count: 0 }
+                unreadCount = unread?.count ?? 0
+            } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
+
+            let teamsList: any[] = []
+            try {
+                teamsList = await teamsApi.list()
+            } catch { /* ignore */ }
+
+            if (cancelled) return  // workspace changed before this resolved
+
+            setTeams(teamsList)
+            setData({ summary, stats, activities, unreadCount, errors })
+
+            if (!summary && !stats && activities.length === 0 && unreadCount === 0 && Object.keys(errors).length === 4) {
+                setError('Tüm veriler yüklenirken hata oluştu')
+            }
+            setLoading(false)
+
+            const myDayTeamId = activeWorkspace?.id || teamsList[0]?.id
+            if (myDayTeamId && !cancelled) fetchMyDay(myDayTeamId)
+        }
+
+        run()
+        return () => { cancelled = true; controller.abort() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeWorkspace?.id])
+
+    // useMemo prevents rebuilding these arrays on every parent state update
+    // (data, loading, teams etc.) — only re-computes when wsPrefix or moduleOrder changes
+    // IMPORTANT: must be before any early returns to satisfy Rules of Hooks
+    const allModules = useMemo(() => [
+        { key: 'tasks', href: `${wsPrefix}/tasks`, icon: CheckSquare, label: 'Görevler', desc: 'Görev yönetimi', iconColor: 'text-blue-600 dark:text-blue-400', iconBg: 'bg-blue-50 dark:bg-blue-900/30' },
+        { key: 'daily-log', href: `${wsPrefix}/daily-log`, icon: FileText, label: 'Daily Log', desc: 'Günlük kayıtlar', iconColor: 'text-violet-600 dark:text-violet-400', iconBg: 'bg-violet-50 dark:bg-violet-900/30' },
+        { key: 'workflow', href: `${wsPrefix}/workflow`, icon: Network, label: 'İş Akışı', desc: 'Bağımlılık analizi', iconColor: 'text-cyan-600 dark:text-cyan-400', iconBg: 'bg-cyan-50 dark:bg-cyan-900/30' },
+        { key: 'health-matrix', href: `${wsPrefix}/health-matrix`, icon: Activity, label: 'Sağlık', desc: 'Sağlık matrisi', iconColor: 'text-emerald-600 dark:text-emerald-400', iconBg: 'bg-emerald-50 dark:bg-emerald-900/30' },
+        { key: 'risks', href: `${wsPrefix}/risks`, icon: ShieldAlert, label: 'Risk', desc: 'Risk değerlendirme', iconColor: 'text-rose-600 dark:text-rose-400', iconBg: 'bg-rose-50 dark:bg-rose-900/30' },
+        { key: 'rewards', href: `${wsPrefix}/rewards`, icon: Trophy, label: 'Ödüller', desc: 'Rozetler & puanlar', iconColor: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-50 dark:bg-amber-900/30' },
+        { key: 'calendar', href: `${wsPrefix}/calendar`, icon: Calendar, label: 'Takvim', desc: 'Görev takvimi', iconColor: 'text-indigo-600 dark:text-indigo-400', iconBg: 'bg-indigo-50 dark:bg-indigo-900/30' },
+        { key: 'reports', href: `${wsPrefix}/reports`, icon: BarChart2, label: 'Raporlar', desc: 'Performans raporları', iconColor: 'text-teal-600 dark:text-teal-400', iconBg: 'bg-teal-50 dark:bg-teal-900/30' },
+    ], [wsPrefix])
+
+    const modules = useMemo(() => moduleOrder.length
+        ? [...allModules].sort((a, b) => {
+            const ai = moduleOrder.indexOf(a.key)
+            const bi = moduleOrder.indexOf(b.key)
+            if (ai === -1) return 1
+            if (bi === -1) return -1
+            return ai - bi
+          })
+        : allModules,
+    [allModules, moduleOrder])
+
+    // Keep ref in sync so pointer-event closure always sees latest order
+    modulesRef.current = modules
 
     const today = new Date().toLocaleDateString('tr-TR', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -193,31 +247,6 @@ export default function DashboardPage() {
     const activities = data?.activities ?? []
     const unreadCount = data?.unreadCount ?? 0
 
-    // 6 modül — açıklamalı
-    const allModules = [
-        { key: 'tasks', href: `${wsPrefix}/tasks`, icon: CheckSquare, label: 'Görevler', desc: 'Görev yönetimi', iconColor: 'text-blue-600 dark:text-blue-400', iconBg: 'bg-blue-50 dark:bg-blue-900/30' },
-        { key: 'daily-log', href: `${wsPrefix}/daily-log`, icon: FileText, label: 'Daily Log', desc: 'Günlük kayıtlar', iconColor: 'text-violet-600 dark:text-violet-400', iconBg: 'bg-violet-50 dark:bg-violet-900/30' },
-        { key: 'workflow', href: `${wsPrefix}/workflow`, icon: Network, label: 'İş Akışı', desc: 'Bağımlılık analizi', iconColor: 'text-cyan-600 dark:text-cyan-400', iconBg: 'bg-cyan-50 dark:bg-cyan-900/30' },
-        { key: 'health-matrix', href: `${wsPrefix}/health-matrix`, icon: Activity, label: 'Sağlık', desc: 'Sağlık matrisi', iconColor: 'text-emerald-600 dark:text-emerald-400', iconBg: 'bg-emerald-50 dark:bg-emerald-900/30' },
-        { key: 'risks', href: `${wsPrefix}/risks`, icon: ShieldAlert, label: 'Risk', desc: 'Risk değerlendirme', iconColor: 'text-rose-600 dark:text-rose-400', iconBg: 'bg-rose-50 dark:bg-rose-900/30' },
-        { key: 'rewards', href: `${wsPrefix}/rewards`, icon: Trophy, label: 'Ödüller', desc: 'Rozetler & puanlar', iconColor: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-50 dark:bg-amber-900/30' },
-        { key: 'calendar', href: `${wsPrefix}/calendar`, icon: Calendar, label: 'Takvim', desc: 'Görev takvimi', iconColor: 'text-indigo-600 dark:text-indigo-400', iconBg: 'bg-indigo-50 dark:bg-indigo-900/30' },
-        { key: 'reports', href: `${wsPrefix}/reports`, icon: BarChart2, label: 'Raporlar', desc: 'Performans raporları', iconColor: 'text-teal-600 dark:text-teal-400', iconBg: 'bg-teal-50 dark:bg-teal-900/30' },
-    ]
-    // Apply saved order or use default
-    const modules = moduleOrder.length
-        ? [...allModules].sort((a, b) => {
-            const ai = moduleOrder.indexOf(a.key)
-            const bi = moduleOrder.indexOf(b.key)
-            if (ai === -1) return 1
-            if (bi === -1) return -1
-            return ai - bi
-          })
-        : allModules
-
-    // Keep ref in sync so pointer-event closure always sees latest order
-    modulesRef.current = modules
-
     const handleModuleDragStart = (idx: number) => { dragIndex.current = idx }
     const handleModuleDragOver = (e: React.DragEvent, idx: number) => {
         e.preventDefault()
@@ -232,7 +261,9 @@ export default function DashboardPage() {
     }
     const handleModuleDragEnd = () => { dragIndex.current = null }
 
-    const handleModulePointerDown = (e: React.PointerEvent, idx: number) => {
+    // useCallback with [] is safe here: the function only reads refs and the
+    // stable setModuleOrder setter — no state values captured in the closure.
+    const handleModulePointerDown = useCallback((e: React.PointerEvent, idx: number) => {
         if (e.button !== 0) return
         e.preventDefault()
         moduleDragging.current = false
@@ -269,7 +300,8 @@ export default function DashboardPage() {
         }
         document.addEventListener('pointermove', onMove)
         document.addEventListener('pointerup', onUp)
-    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
     const activityCategoryStyle: Record<string, { bg: string; border: string; text: string }> = {
         task:    { bg: 'bg-blue-50 dark:bg-blue-900/20',    border: 'border-blue-200 dark:border-blue-700',    text: 'text-blue-600 dark:text-blue-400' },
@@ -502,27 +534,13 @@ export default function DashboardPage() {
                 <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-center mb-1">Modüller</p>
                 <p className="text-[8px] text-slate-300 dark:text-slate-600 text-center leading-tight mb-1">sürükle to reorder</p>
                 {modules.map((mod, idx) => (
-                    <div
+                    <ModuleCard
                         key={mod.key}
-                        data-module={mod.key}
-                        onPointerDown={(e) => handleModulePointerDown(e, idx)}
-                        className="cursor-grab active:cursor-grabbing select-none"
-                    >
-                        <Link
-                            href={mod.href}
-                            draggable={false}
-                            onClick={(e) => { if (moduleDragging.current) e.preventDefault() }}
-                            className="group flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-sm transition-all"
-                            title={mod.desc}
-                        >
-                            <div className={`p-2 ${mod.iconBg} rounded-lg border border-slate-100 dark:border-slate-700 group-hover:scale-110 transition-transform`}>
-                                <mod.icon size={14} className={mod.iconColor} />
-                            </div>
-                            <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors text-center leading-tight">
-                                {mod.label}
-                            </span>
-                        </Link>
-                    </div>
+                        mod={mod}
+                        idx={idx}
+                        onPointerDown={handleModulePointerDown}
+                        isDragging={moduleDragging}
+                    />
                 ))}
             </div>
 

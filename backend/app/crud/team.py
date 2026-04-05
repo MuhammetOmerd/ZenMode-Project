@@ -13,11 +13,16 @@ from app.schemas.team import TeamCreate, TeamUpdate
 
 
 async def get_user_teams(db: AsyncSession, user_id: str) -> List[Team]:
-    """Get all teams where the user is a member."""
+    """Get all teams where the user is a member.
+
+    Uses selectinload to eagerly fetch Team.members in a single IN-query,
+    preventing N+1 queries when callers access len(t.members).
+    """
     result = await db.execute(
         select(Team)
         .join(TeamMember, TeamMember.team_id == Team.id)
         .where(TeamMember.user_id == user_id)
+        .options(selectinload(Team.members))
         .order_by(Team.created_at.desc())
     )
     return list(result.scalars().all())

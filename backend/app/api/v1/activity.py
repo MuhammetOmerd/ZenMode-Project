@@ -1,7 +1,7 @@
 # backend/app/api/v1/activity.py
 """Activity Log API — audit trail scoped to a team."""
 from typing import Optional
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -107,7 +107,8 @@ class ActivityCreate(BaseModel):
 @router.get("")
 async def list_activity(
     team_id: str,
-    limit: int = 20,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=200),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -117,6 +118,7 @@ async def list_activity(
         .outerjoin(User, ActivityLog.user_id == User.id)
         .where(ActivityLog.team_id == team_id)
         .order_by(ActivityLog.created_at.desc())
+        .offset(skip)
         .limit(limit)
     )
     rows = result.all()

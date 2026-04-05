@@ -1,7 +1,7 @@
 # backend/app/api/v1/tasks.py
 """Tasks API — Kanban tasks scoped to a team."""
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -96,6 +96,8 @@ async def list_tasks(
     column_id: Optional[str] = None,
     priority: Optional[str] = None,
     search: Optional[str] = None,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=500, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -106,7 +108,7 @@ async def list_tasks(
         query = query.where(Task.priority == priority)
     if search:
         query = query.where(Task.title.ilike(f"%{search}%"))
-    query = query.order_by(Task.created_at.desc())
+    query = query.order_by(Task.created_at.desc()).offset(skip).limit(limit)
 
     result = await db.execute(query)
     return [_task_out(t) for t in result.scalars().all()]

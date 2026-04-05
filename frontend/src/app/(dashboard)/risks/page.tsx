@@ -25,7 +25,7 @@ function SimulationResultModal({ result, onClose }) {
 
       {/* Modal */}
       <div
-        className="relative bg-white rounded-2xl shadow-2xl border border-border w-full max-w-xl max-h-[85vh] overflow-y-auto animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-300"
+        className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-border w-full max-w-xl max-h-[85vh] overflow-y-auto animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-300"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
