@@ -18,7 +18,7 @@ export function useApiPost<TData, TResponse>(
     url: string,
     options?: {
         onSuccess?: (data: TResponse) => void
-        onError?: (error: any) => void
+        onError?: (error: unknown) => void
         invalidateKeys?: string[][]
     }
 ) {

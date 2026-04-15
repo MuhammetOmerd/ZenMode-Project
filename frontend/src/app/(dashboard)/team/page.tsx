@@ -5,15 +5,7 @@ import {
     Filter, Loader2, RefreshCw, Plus, Folder, ArrowLeft, Trash2,
     Crown, ShieldCheck,
 } from 'lucide-react';
-import { teamsApi, profilesApi, Team, TeamMember } from '@/lib/api';
-
-interface WorkloadEntry {
-    user_id: string;
-    workload_status: string;
-    active_tasks: number;
-    completed_this_week: number;
-    overdue_tasks: number;
-}
+import { teamsApi, profilesApi, Team, TeamMember, WorkloadEntry } from '@/lib/api';
 import NewMemberModal from '@/components/shared/NewMemberModal';
 import CreateTeamWizard from '@/components/shared/CreateTeamWizard';
 

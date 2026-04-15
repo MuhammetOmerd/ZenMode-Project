@@ -4,15 +4,7 @@ import {
     Users, AlertTriangle, CheckCircle2, UserPlus, TrendingUp,
     Filter, Loader2, RefreshCw, Crown, ShieldCheck, Folder,
 } from 'lucide-react'
-import { teamsApi, profilesApi, TeamMember } from '@/lib/api'
-
-interface WorkloadEntry {
-    user_id: string
-    workload_status: string
-    active_tasks: number
-    completed_this_week: number
-    overdue_tasks: number
-}
+import { teamsApi, profilesApi, TeamMember, WorkloadEntry } from '@/lib/api'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import NewMemberModal from '@/components/shared/NewMemberModal'
 

@@ -268,6 +268,15 @@ export interface Notification {
     created_at: string
 }
 
+/** Workload entry returned by GET /profiles/workload — used in team member views */
+export interface WorkloadEntry {
+    user_id: string
+    workload_status: string
+    active_tasks: number
+    completed_this_week: number
+    overdue_tasks: number
+}
+
 /** Sprint returned by GET /sprints */
 export interface Sprint {
     id: string
