@@ -159,6 +159,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                     <button
                         onClick={togglePin}
                         title={pinned ? 'Serbest moda geç (hover)' : 'Sabitle'}
+                        aria-label={pinned ? 'Serbest moda geç (hover)' : 'Kenar çubuğunu sabitle'}
                         className="w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-90 flex items-center justify-center shrink-0 transition-all duration-300 cursor-pointer shadow-sm hover:shadow-md"
                     >
                         <span
@@ -224,6 +225,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
 
             {/* ── Nav ───────────────────────────────────────── */}
             <nav
+                aria-label="Uygulama menüsü"
                 className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overflow-x-hidden custom-scrollbar"
                 onMouseEnter={() => !isMobile && onHoverEnter()}
                 onMouseLeave={() => !isMobile && onHoverLeave()}
@@ -235,6 +237,8 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                             key={item.href}
                             href={item.href}
                             title={(!isOpen && !isMobile) ? item.label : undefined}
+                            aria-label={item.label}
+                            aria-current={isActive ? 'page' : undefined}
                             className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
                                 ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
                                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
@@ -281,6 +285,8 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                     key={item.path}
                                     href={href}
                                     title={(!isOpen && !isMobile) ? item.label : undefined}
+                                    aria-label={item.label}
+                                    aria-current={isActive ? 'page' : undefined}
                                     className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
                                         ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
                                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
@@ -326,6 +332,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         <>
             {/* ── Masaüstü sidebar ──────────────────────────────── */}
             <aside
+                aria-label="Ana navigasyon"
                 className={`
                     hidden md:flex flex-col
                     ${isOpen ? 'w-64' : 'w-16'}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { Mail, MapPin, Link as LinkIcon, Calendar, Briefcase, Award, Flame, Star, Rocket, Medal, Clock, Filter, Users, Edit2 } from 'lucide-react';
 import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
 
@@ -42,15 +43,17 @@ export function ProfileView() {
       <div className="w-full md:w-80 flex-shrink-0 space-y-6">
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col items-center text-center relative">
           <div className="relative mb-4">
-            <img 
-              src={user.avatar} 
-              alt={user.name} 
+            <Image
+              src={user.avatar}
+              alt={user.name}
+              width={96}
+              height={96}
               className="w-24 h-24 rounded-full border-4 border-white shadow-md object-cover"
-              referrerPolicy="no-referrer"
+              unoptimized
             />
             <div className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full"></div>
             <div className="absolute -right-6 bottom-4 w-8 h-8 rounded-full border-2 border-white overflow-hidden shadow-sm">
-              <img src="https://picsum.photos/seed/manager/100/100" alt="Manager" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+              <Image src="https://picsum.photos/seed/manager/100/100" alt="Manager" width={100} height={100} className="w-full h-full object-cover" unoptimized />
             </div>
           </div>
           

@@ -15,6 +15,8 @@ from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.task import Task
 from app.models.column import Column
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 
 router = APIRouter()
 
@@ -24,8 +26,11 @@ async def export_dashboard(
     team_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
 ):
-    tasks_r = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks_r = await db.execute(
+        select(Task).where(Task.team_id == team_id, Task.deleted_at == None)  # noqa: E711
+    )
     tasks = tasks_r.scalars().all()
 
     cols_r = await db.execute(
@@ -126,14 +131,21 @@ async def export_json(
     team_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
 ):
-    tasks_r = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks_r = await db.execute(
+        select(Task).where(Task.team_id == team_id, Task.deleted_at == None)  # noqa: E711
+    )
     tasks = tasks_r.scalars().all()
 
     cols_r = await db.execute(
         select(Column).where(Column.team_id == team_id).order_by(Column.position)
     )
     columns = cols_r.scalars().all()
+
+    # Detect completion columns by title keywords — same logic as /export/dashboard
+    done_col_ids = {c.id for c in columns if "done" in c.title.lower() or "tamamlan" in c.title.lower()}
+    in_progress_col_ids = {c.id for c in columns if "progress" in c.title.lower() or "devam" in c.title.lower()}
 
     tasks_data = [
         {
@@ -167,8 +179,9 @@ async def export_json(
         "risk_stats": [],
         "summary": {
             "total_tasks": len(tasks_data),
-            "completed": sum(1 for t in tasks_data if t.get("column_id") == "done"),
-            "in_progress": sum(1 for t in tasks_data if t.get("column_id") == "in-progress"),
+            # Use actual column IDs — comparing column_id (UUID) to "done" is always False
+            "completed": sum(1 for t in tasks if str(t.column_id) in done_col_ids),
+            "in_progress": sum(1 for t in tasks if str(t.column_id) in in_progress_col_ids),
         },
     }
 
@@ -187,8 +200,11 @@ async def export_csv(
     team_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
 ):
-    tasks_r = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks_r = await db.execute(
+        select(Task).where(Task.team_id == team_id, Task.deleted_at == None)  # noqa: E711
+    )
     tasks = tasks_r.scalars().all()
 
     header = "ID,Başlık,Kolon,Öncelik,İlerleme,Puan,Oluşturulma\n"

@@ -196,7 +196,7 @@ export default function RisksPage() {
       setSimResult(result);
       showToast('Simülasyon başarıyla tamamlandı.', 'success');
     } catch (err) {
-      console.error('Simulation failed:', err);
+      if (process.env.NODE_ENV !== 'production') console.error('[Risks] Simulation failed:', err)
       showToast('Simülasyon sırasında bir hata oluştu.', 'error');
     } finally {
       setSimulating(false);

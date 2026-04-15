@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
-import { tasksApi, dashboardApi, activityApi, notificationsApi, teamsApi, api, MyDayData } from '@/lib/api'
+import { tasksApi, dashboardApi, activityApi, notificationsApi, teamsApi, api, MyDayData, ActivityLogEntry, TeamDetail, TeamMember, TaskStats } from '@/lib/api'
 import dynamic from 'next/dynamic'
 import { DashboardSkeleton } from '@/components/ui/skeleton'
 
@@ -29,14 +29,19 @@ const WS_COLORS_HEX = [
     '#3b82f6', '#8b5cf6', '#10b981',
     '#f59e0b', '#f43f5e', '#06b6d4', '#6366f1',
 ]
-function wsColorIdx(name: string) { return (name.charCodeAt(0) || 0) % WS_COLORS.length }
+function djb2(str: string): number {
+    let hash = 5381
+    for (let i = 0; i < str.length; i++) hash = (hash * 33) ^ str.charCodeAt(i)
+    return Math.abs(hash)
+}
+function wsColorIdx(name: string) { return djb2(name) % WS_COLORS.length }
 function wsColor(name: string) { return WS_COLORS[wsColorIdx(name)] }
 function wsColorHex(name: string) { return WS_COLORS_HEX[wsColorIdx(name)] }
 
-function wsRole(team: any, userId: string | undefined): string {
+function wsRole(team: TeamDetail, userId: string | undefined): string {
     if (!userId) return 'member'
     if (team.owner_id === userId) return 'owner'
-    const m = team.members?.find((m: any) => m.user_id === userId)
+    const m = team.members?.find((m: TeamMember) => m.user_id === userId)
     return m?.role || 'member'
 }
 const ROLE_INFO: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
@@ -54,9 +59,9 @@ function timeAgo(d: string) {
 }
 
 interface DashboardData {
-    summary: any
-    stats: any
-    activities: any[]
+    summary: Record<string, unknown> | null
+    stats: TaskStats | null
+    activities: ActivityLogEntry[]
     unreadCount: number
     errors: { summary?: string; stats?: string; activities?: string; unreadCount?: string }
 }
@@ -99,8 +104,8 @@ export default function DashboardPage() {
     const [data, setData] = useState<DashboardData | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
-    const [teams, setTeams] = useState<any[]>([])
-    const [selectedTeam, setSelectedTeam] = useState<any>(null)
+    const [teams, setTeams] = useState<TeamDetail[]>([])
+    const [selectedTeam, setSelectedTeam] = useState<TeamDetail | null>(null)
     const [myDay, setMyDay] = useState<MyDayData | null>(null)
     const [myDayLoading, setMyDayLoading] = useState(true)
     const [moduleOrder, setModuleOrder] = useState<string[]>(() => {
@@ -151,9 +156,9 @@ export default function DashboardPage() {
             setError(null)
 
             const errors: DashboardData['errors'] = {}
-            let summary: any = null
-            let stats: any = null
-            let activities: any[] = []
+            let summary: Record<string, unknown> | null = null
+            let stats: TaskStats | null = null
+            let activities: ActivityLogEntry[] = []
             let unreadCount = 0
             const teamId = activeWorkspace?.id || ''
 
@@ -168,7 +173,7 @@ export default function DashboardPage() {
                 unreadCount = unread?.count ?? 0
             } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
 
-            let teamsList: any[] = []
+            let teamsList: TeamDetail[] = []
             try {
                 teamsList = await teamsApi.list()
             } catch { /* ignore */ }
@@ -382,7 +387,7 @@ export default function DashboardPage() {
                             <span className="text-[10px] text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-full">{teams.length}</span>
                         </div>
                         <div className="flex gap-4 overflow-x-auto pb-2">
-                            {teams.map((team: any) => {
+                            {teams.map((team) => {
                                 const color = wsColor(team.name)
                                 const role = wsRole(team, user?.id)
                                 const isOwner = role === 'owner' || role === 'admin'
@@ -478,7 +483,7 @@ export default function DashboardPage() {
                     </div>
                     {activities.length > 0 ? (
                         <div className="space-y-2">
-                            {activities.map((act: any, i: number) => {
+                            {activities.map((act, i) => {
                                 const style = activityCategoryStyle[act.category ?? act.entity_type ?? 'other']
                                     ?? activityCategoryStyle.other
                                 const emoji  = act.emoji  ?? '📌'

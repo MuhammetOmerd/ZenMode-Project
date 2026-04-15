@@ -50,9 +50,13 @@ export default function TimeTrackingPage() {
 
     const userId = user?.id || 'current'
 
+    const loadCancelledRef = useRef<boolean>(false)
+
     useEffect(() => {
+        loadCancelledRef.current = false
         loadData()
         return () => {
+            loadCancelledRef.current = true
             if (intervalRef.current) clearInterval(intervalRef.current)
         }
     }, [userId])
@@ -88,13 +92,17 @@ export default function TimeTrackingPage() {
                 timeTrackingApi.getUserEntries(userId, 7),
                 timeTrackingApi.weeklyReport(userId),
             ])
+            if (loadCancelledRef.current) return
             setActiveTimer(activeData)
             setEntries(entriesData)
             setReport(reportData)
         } catch (err) {
-            console.error('Time tracking load error:', err)
+            if (loadCancelledRef.current) return
+            if (process.env.NODE_ENV !== 'production') {
+                console.error('[TimeTracking] Failed to load data:', err)
+            }
         } finally {
-            setLoading(false)
+            if (!loadCancelledRef.current) setLoading(false)
         }
     }
 
@@ -149,7 +157,9 @@ export default function TimeTrackingPage() {
             await timeTrackingApi.delete(String(entryId))
             loadData()
         } catch (err) {
-            console.error(err)
+            if (process.env.NODE_ENV !== 'production') {
+                console.error('[TimeTracking] Failed to delete entry:', err)
+            }
         }
     }
 

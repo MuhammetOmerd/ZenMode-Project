@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 from app.models.task import Task, TaskStatus, TaskPriority
 from app.models.column import Column
 from app.models.department import Department
@@ -42,6 +44,7 @@ class DepartmentUpdate(BaseModel):
 async def health_stats(
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> List[dict]:
     """Compute team health stats dynamically from Task data."""
@@ -97,6 +100,7 @@ async def health_stats(
 async def list_departments(
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> List[dict]:
     """Return all departments for the team ordered by position."""
@@ -124,6 +128,7 @@ async def list_departments(
 async def roi_items(
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
 ) -> List:
     """ROI items — not yet implemented; returns empty list."""
     return []
@@ -133,6 +138,7 @@ async def roi_items(
 async def bottleneck_map(
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> List:
     """Return task distribution per column as bottleneck nodes."""
@@ -174,6 +180,7 @@ async def bottleneck_map(
 async def ai_insight(
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Generate a real-time AI insight about the team's health using LLM."""
@@ -271,6 +278,7 @@ async def create_department(
     body: DepartmentCreate,
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Create a new department for the team."""
@@ -311,6 +319,7 @@ async def update_department(
     body: DepartmentUpdate,
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Update a department — team_id ownership is verified."""
@@ -350,6 +359,7 @@ async def delete_department(
     dept_id: str,
     team_id: str = Query(..., description="Team UUID"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Delete a department — team_id ownership is verified."""

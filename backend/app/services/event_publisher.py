@@ -6,11 +6,14 @@ The WebSocket endpoint subscribes to the same Redis channels and forwards
 messages to connected clients.
 """
 import json
+import logging
 from datetime import datetime, timezone
 
 import redis.asyncio as aioredis
 
 from app.config import settings
+
+_logger = logging.getLogger(__name__)
 
 # Singleton Redis client for publishing (no subscriber, publish-only)
 _publish_client: aioredis.Redis | None = None
@@ -61,6 +64,10 @@ async def publish_event(
             }
         )
         await client.publish(f"zenmode:team:{team_id}", message)
-    except Exception:
-        # Intentionally swallowed — real-time delivery is best-effort
-        pass
+    except Exception as exc:
+        # Real-time delivery is best-effort — never breaks the HTTP response.
+        # Log at WARNING so Redis outages are visible in production logs.
+        _logger.warning(
+            "publish_event failed for team=%s event=%s: %s",
+            team_id, event_type, exc,
+        )

@@ -8,7 +8,23 @@ import { workflowApi, dashboardApi, tasksApi } from '@/components/shared/lib/api
 import { useCanvas } from '@/components/shared/hooks/useCanvas';
 import { useToast } from '@/components/shared/Toast';
 import { useWorkspaceStore } from '@/stores/workspace-store';
-import { useWebSocket, usePagePresence } from '@/hooks/useWebSocket';
+import { useWebSocket, usePagePresence } from '@/hooks/useWebSocket'
+
+interface WorkflowNode {
+  id: string
+  name: string
+  department_name?: string
+  progress?: number
+  status?: string
+  x?: number
+  y?: number
+}
+
+interface WorkflowDep {
+  id: string
+  source_id: string
+  target_id: string
+};
 
 export default function WorkflowPage() {
   const { showToast } = useToast();
@@ -48,30 +64,30 @@ export default function WorkflowPage() {
 
   // ── Real-time: workflow events ───────────────────────────────────
   useWebSocket('workflow.node.created', (payload) => {
-    const node = payload as any;
-    setLocalNodes((prev: any[]) => [...prev, node]);
+    const node = payload as WorkflowNode;
+    setLocalNodes((prev: WorkflowNode[]) => [...prev, node]);
   });
 
   useWebSocket('workflow.node.updated', (payload) => {
-    const updated = payload as any;
-    setLocalNodes((prev: any[]) =>
-      prev.map((n: any) => (n.id === updated.id ? updated : n)),
+    const updated = payload as WorkflowNode;
+    setLocalNodes((prev: WorkflowNode[]) =>
+      prev.map((n) => (n.id === updated.id ? updated : n)),
     );
   });
 
   useWebSocket('workflow.node.deleted', (payload) => {
     const { node_id } = payload as { node_id: string };
-    setLocalNodes((prev: any[]) => prev.filter((n: any) => n.id !== node_id));
+    setLocalNodes((prev: WorkflowNode[]) => prev.filter((n) => n.id !== node_id));
   });
 
   useWebSocket('workflow.dependency.created', (payload) => {
-    const dep = payload as any;
-    setLocalDeps((prev: any[]) => [...prev, dep]);
+    const dep = payload as WorkflowDep;
+    setLocalDeps((prev: WorkflowDep[]) => [...prev, dep]);
   });
 
   useWebSocket('workflow.dependency.deleted', (payload) => {
     const { dep_id } = payload as { dep_id: string };
-    setLocalDeps((prev: any[]) => prev.filter((d: any) => d.id !== dep_id));
+    setLocalDeps((prev: WorkflowDep[]) => prev.filter((d) => d.id !== dep_id));
   });
 
   const { data, loading, error } = useMultiApi(
@@ -137,10 +153,11 @@ export default function WorkflowPage() {
   }, []);
 
   const toggleFullscreen = () => {
+    const devErr = (err: unknown) => { if (process.env.NODE_ENV !== 'production') console.error(err) }
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(console.error);
+      document.documentElement.requestFullscreen().catch(devErr);
     } else {
-      document.exitFullscreen().catch(console.error);
+      document.exitFullscreen().catch(devErr);
     }
   };
 
@@ -207,7 +224,9 @@ export default function WorkflowPage() {
     if (dragNodeId && dragPos) {
       const { x, y } = dragPos;
       setLocalNodes(prev => prev.map(n => n.id === dragNodeId ? { ...n, x, y } : n));
-      workflowApi.updateNode(dragNodeId, { x: Math.round(x), y: Math.round(y) }, teamId).catch(console.error);
+      workflowApi.updateNode(dragNodeId, { x: Math.round(x), y: Math.round(y) }, teamId).catch(
+        err => { if (process.env.NODE_ENV !== 'production') console.error('[Workflow] Node drag save failed:', err) }
+      );
       setDragPos(null);
       setDragNodeId(null);
     } else if (dragNodeId) {
@@ -229,7 +248,7 @@ export default function WorkflowPage() {
         showToast('Bağımlılık başarıyla eklendi.', 'success');
       }
     } catch (err) {
-      console.error('Bağımlılık oluşturulamadı:', err);
+      if (process.env.NODE_ENV !== 'production') console.error('[Workflow] Bağımlılık oluşturulamadı:', err)
       showToast('Bağımlılık eklenirken hata oluştu.', 'error');
     }
     setArrowSource(null);
@@ -248,7 +267,7 @@ export default function WorkflowPage() {
       setLocalNodes(prev => prev.map(n => n.id === editingNodeId ? { ...n, ...updated } : n));
       showToast('Değişiklikler kaydedildi.', 'success');
     } catch (err) {
-      console.error(err);
+      if (process.env.NODE_ENV !== 'production') console.error('[Workflow] Node save failed:', err)
       showToast('Kaydedilirken hata oluştu.', 'error');
     }
     setEditingNodeId(null);
@@ -262,7 +281,7 @@ export default function WorkflowPage() {
       setLocalNodes(prev => [...prev, node]);
       showToast('Kutup (Node) başarıyla oluşturuldu.', 'success');
     } catch (err) {
-      console.error(err);
+      if (process.env.NODE_ENV !== 'production') console.error('[Workflow] Node create failed:', err)
       showToast('Kutup oluşturulamadı.', 'error');
     }
     setShowNewNodeDialog(false);
@@ -277,7 +296,7 @@ export default function WorkflowPage() {
       setLocalDeps(prev => prev.filter(d => d.source_id !== nodeId && d.target_id !== nodeId));
       showToast('Kutup başarıyla silindi.', 'success');
     } catch (err) {
-      console.error(err);
+      if (process.env.NODE_ENV !== 'production') console.error('[Workflow] Node delete failed:', err)
       showToast('Silinirken hata oluştu.', 'error');
     }
     setContextMenu(null);
@@ -289,7 +308,7 @@ export default function WorkflowPage() {
       setLocalDeps(prev => prev.filter(d => d.id !== depId));
       showToast('Bağımlılık silindi.', 'info');
     } catch (err) {
-      console.error(err);
+      if (process.env.NODE_ENV !== 'production') console.error('[Workflow] Dep delete failed:', err)
       showToast('Silinirken hata oluştu.', 'error');
     }
     setContextMenu(null);

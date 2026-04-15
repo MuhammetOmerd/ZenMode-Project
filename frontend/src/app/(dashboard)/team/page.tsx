@@ -5,7 +5,15 @@ import {
     Filter, Loader2, RefreshCw, Plus, Folder, ArrowLeft, Trash2,
     Crown, ShieldCheck,
 } from 'lucide-react';
-import { teamsApi, profilesApi } from '@/lib/api';
+import { teamsApi, profilesApi, Team, TeamMember } from '@/lib/api';
+
+interface WorkloadEntry {
+    user_id: string;
+    workload_status: string;
+    active_tasks: number;
+    completed_this_week: number;
+    overdue_tasks: number;
+}
 import NewMemberModal from '@/components/shared/NewMemberModal';
 import CreateTeamWizard from '@/components/shared/CreateTeamWizard';
 
@@ -32,16 +40,22 @@ const WORKSPACE_COLORS = [
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+function djb2(str: string): number {
+    let hash = 5381
+    for (let i = 0; i < str.length; i++) hash = (hash * 33) ^ str.charCodeAt(i)
+    return Math.abs(hash)
+}
+
 function getInitials(name: string) {
     const parts = (name || '?').split(' ');
     const initials = parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : parts[0][0];
     const AVATAR_COLORS = ['bg-blue-500','bg-violet-500','bg-emerald-500','bg-amber-500','bg-rose-500','bg-cyan-500'];
-    const color = AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
+    const color = AVATAR_COLORS[djb2(name) % AVATAR_COLORS.length];
     return { initials: initials.toUpperCase(), color };
 }
 
 function workspaceColor(name: string) {
-    return WORKSPACE_COLORS[(name.charCodeAt(0) || 0) % WORKSPACE_COLORS.length];
+    return WORKSPACE_COLORS[djb2(name) % WORKSPACE_COLORS.length];
 }
 
 function timeAgo(dateStr: string) {
@@ -57,10 +71,10 @@ function timeAgo(dateStr: string) {
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function TeamPage() {
-    const [teams, setTeams]               = useState<any[]>([]);
-    const [selectedTeam, setSelectedTeam] = useState<any>(null);
-    const [members, setMembers]           = useState<any[]>([]);
-    const [workload, setWorkload]         = useState<any[]>([]);
+    const [teams, setTeams]               = useState<Team[]>([]);
+    const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
+    const [members, setMembers]           = useState<TeamMember[]>([]);
+    const [workload, setWorkload]         = useState<WorkloadEntry[]>([]);
     const [loading, setLoading]           = useState(true);
     const [membersLoading, setMembersLoading] = useState(false);
     const [error, setError]               = useState('');
@@ -90,7 +104,7 @@ export default function TeamPage() {
 
     useEffect(() => { loadTeams(); }, [loadTeams]);
 
-    const loadMembers = useCallback(async (team: any) => {
+    const loadMembers = useCallback(async (team: Team) => {
         setMembersLoading(true);
         try {
             const [membersData, workloadData, nonMembersData] = await Promise.all([
@@ -106,7 +120,7 @@ export default function TeamPage() {
         }
     }, []);
 
-    const handleSelectTeam = useCallback((team: any) => {
+    const handleSelectTeam = useCallback((team: Team) => {
         setSelectedTeam(team);
         setSearchTerm('');
         setFilterRole('All');
@@ -115,7 +129,7 @@ export default function TeamPage() {
 
     // ── Actions ────────────────────────────────────────────────────────────────
 
-    const handleWizardCreated = async (created: any) => {
+    const handleWizardCreated = async (_created: Team) => {
         setIsWizardOpen(false);
         await loadTeams();
         handleSelectTeam(created);
@@ -144,8 +158,8 @@ export default function TeamPage() {
 
     // ── Derived data ───────────────────────────────────────────────────────────
 
-    const enriched = members.map((m: any) => {
-        const wl = workload.find((w: any) => w.user_id === m.user_id) || {} as any;
+    const enriched = members.map((m) => {
+        const wl = workload.find((w) => w.user_id === m.user_id) ?? {} as Partial<WorkloadEntry>;
         const wlStatus = WORKLOAD_STATUS_MAP[wl.workload_status || 'idle'];
         return {
             ...m,
@@ -158,7 +172,7 @@ export default function TeamPage() {
         };
     });
 
-    const filtered = enriched.filter((m: any) => {
+    const filtered = enriched.filter((m) => {
         const matchSearch =
             (m.full_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
             (m.email     || '').toLowerCase().includes(searchTerm.toLowerCase());
@@ -166,9 +180,9 @@ export default function TeamPage() {
         return matchSearch && matchRole;
     });
 
-    const totalTasks     = enriched.reduce((acc: number, m: any) => acc + m.activeTasks, 0);
-    const avgWorkload    = enriched.length ? Math.round(enriched.reduce((a: number, m: any) => a + m.workloadPct, 0) / enriched.length) : 0;
-    const overloadedCount = enriched.filter((m: any) => m.workloadPct >= 90).length;
+    const totalTasks     = enriched.reduce((acc, m) => acc + m.activeTasks, 0);
+    const avgWorkload    = enriched.length ? Math.round(enriched.reduce((a, m) => a + m.workloadPct, 0) / enriched.length) : 0;
+    const overloadedCount = enriched.filter((m) => m.workloadPct >= 90).length;
 
     // ── Render: loading / error ────────────────────────────────────────────────
 
@@ -268,7 +282,7 @@ export default function TeamPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-zinc-100">
-                                {filtered.map((m: any) => {
+                                {filtered.map((m) => {
                                     const { initials, color } = getInitials(m.full_name || m.email || '?');
                                     const roleInfo = ROLE_LABELS[m.role] || ROLE_LABELS.member;
                                     return (
@@ -393,7 +407,7 @@ export default function TeamPage() {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-1 overflow-y-auto">
-                    {teams.map((team: any) => {
+                    {teams.map((team) => {
                         const color = workspaceColor(team.name);
                         return (
                             <div

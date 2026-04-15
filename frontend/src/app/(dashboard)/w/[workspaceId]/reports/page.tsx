@@ -6,7 +6,7 @@ import {
     AlertTriangle, Loader2, ChevronDown, Star, Zap,
     Activity, GitBranch, Calendar,
 } from 'lucide-react'
-import { tasksApi, sprintsApi, teamsApi } from '@/lib/api'
+import { tasksApi, sprintsApi, teamsApi, Task, Sprint, TeamMember } from '@/lib/api'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -36,9 +36,9 @@ export default function ReportsPage() {
 
     const [loading, setLoading] = useState(true)
     const [period, setPeriod] = useState<'week' | 'month'>('week')
-    const [tasks, setTasks] = useState<any[]>([])
-    const [sprints, setSprints] = useState<any[]>([])
-    const [members, setMembers] = useState<any[]>([])
+    const [tasks, setTasks] = useState<Task[]>([])
+    const [sprints, setSprints] = useState<Sprint[]>([])
+    const [members, setMembers] = useState<TeamMember[]>([])
 
     useEffect(() => {
         loadData()
@@ -76,17 +76,17 @@ export default function ReportsPage() {
         t.status === 'completed' || (t.completed_at && new Date(t.completed_at) >= periodStart)
     )
 
-    const totalPoints = tasks.reduce((sum: number, t: any) => sum + (t.points || 0), 0)
-    const completedPoints = completedTasks.reduce((sum: number, t: any) => sum + (t.points || 0), 0)
+    const totalPoints = tasks.reduce((sum, t) => sum + (t.points || 0), 0)
+    const completedPoints = completedTasks.reduce((sum, t) => sum + (t.points || 0), 0)
 
-    const activeSprints = sprints.filter((s: any) => s.status === 'active')
-    const completedSprints = sprints.filter((s: any) => s.status === 'completed')
+    const activeSprints = sprints.filter((s) => s.status === 'active')
+    const completedSprints = sprints.filter((s) => s.status === 'completed')
 
     const priorityBreakdown = {
-        urgent: tasks.filter((t: any) => t.priority === 'urgent').length,
-        high: tasks.filter((t: any) => t.priority === 'high').length,
-        medium: tasks.filter((t: any) => t.priority === 'medium').length,
-        low: tasks.filter((t: any) => t.priority === 'low').length,
+        urgent: tasks.filter((t) => t.priority === 'urgent').length,
+        high: tasks.filter((t) => t.priority === 'high').length,
+        medium: tasks.filter((t) => t.priority === 'medium').length,
+        low: tasks.filter((t) => t.priority === 'low').length,
     }
     const maxPriority = Math.max(...Object.values(priorityBreakdown))
 
@@ -95,20 +95,20 @@ export default function ReportsPage() {
         const weekEnd = new Date(now.getTime() - i * 7 * 86400000)
         const weekStart = new Date(weekEnd.getTime() - 7 * 86400000)
         const weekLabel = `${weekStart.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}`
-        const weekTasks = tasks.filter((t: any) => {
+        const weekTasks = tasks.filter((t) => {
             const d = new Date(t.created_at)
             return d >= weekStart && d <= weekEnd
         })
-        const weekCompleted = tasks.filter((t: any) => {
-            if (!t.completed_at) return false
-            const d = new Date(t.completed_at)
+        const weekCompleted = tasks.filter((t) => {
+            if (!t.updated_at) return false
+            const d = new Date(t.updated_at)
             return d >= weekStart && d <= weekEnd
         })
         return {
             week: weekLabel,
             created: weekTasks.length,
             completed: weekCompleted.length,
-            points: weekTasks.reduce((s: number, t: any) => s + (t.points || 0), 0),
+            points: weekTasks.reduce((s, t) => s + (t.points || 0), 0),
         }
     }).reverse()
 
@@ -275,7 +275,7 @@ export default function ReportsPage() {
                         <GitBranch size={14} /> Sprint Özeti
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {sprints.slice(0, 6).map((s: any) => {
+                        {sprints.slice(0, 6).map((s) => {
                             const start = new Date(s.start_date)
                             const end = new Date(s.end_date)
                             const total = (end.getTime() - start.getTime()) / 86400000
@@ -315,7 +315,7 @@ export default function ReportsPage() {
                         <Users size={14} /> Ekip Üyeleri ({members.length})
                     </h3>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                        {members.map((m: any) => {
+                        {members.map((m) => {
                             const name = m.full_name || m.user?.full_name || 'Kullanıcı'
                             const role = m.role || 'member'
                             return (

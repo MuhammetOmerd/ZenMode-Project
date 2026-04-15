@@ -12,6 +12,8 @@ from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.schemas.reward import RewardResponse, RewardCreate
 from app.models.reward import Reward, BadgeType
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 
 router = APIRouter()
 
@@ -36,6 +38,7 @@ async def list_rewards(
 async def get_leaderboard(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
     period: Optional[str] = "all"
 ):

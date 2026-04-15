@@ -12,8 +12,13 @@ export const api = axios.create({
 
 // Add auth token to requests
 api.interceptors.request.use((config) => {
+    // If a tokenOverride was already set on the request (e.g. authApi.me(token)),
+    // don't overwrite it with the localStorage token.
+    if (config.headers.Authorization) {
+        return config
+    }
     const token = localStorage.getItem('token')
-    // Defensice check: token should not be null, 'null', or 'undefined'
+    // Defensive check: token should not be null, 'null', or 'undefined'
     if (token && token !== 'null' && token !== 'undefined') {
         config.headers.Authorization = `Bearer ${token}`
     } else {
@@ -49,29 +54,32 @@ api.interceptors.response.use(
 
 // ── Auth API ────────────────────────────────────────────────────────
 export const authApi = {
-    login: async (email: string, password: string) => {
+    login: async (email: string, password: string): Promise<AuthToken> => {
         const formData = new FormData()
         formData.append('username', email)
         formData.append('password', password)
-        const response = await api.post('/auth/login', formData, {
+        const response = await api.post<AuthToken>('/auth/login', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
         })
         return response.data
     },
-    register: async (data: { email: string; password: string; full_name: string }) => {
-        const response = await api.post('/auth/register', data)
+    register: async (data: { email: string; password: string; full_name: string }): Promise<CurrentUser> => {
+        const response = await api.post<CurrentUser>('/auth/register', data)
         return response.data
     },
-    me: async () => {
-        const response = await api.get('/auth/me')
+    me: async (tokenOverride?: string): Promise<CurrentUser> => {
+        // tokenOverride lets the login flow call /me immediately after receiving the
+        // token without a prior localStorage write — eliminates the double-write (#18).
+        const headers = tokenOverride ? { Authorization: `Bearer ${tokenOverride}` } : undefined
+        const response = await api.get<CurrentUser>('/auth/me', { headers })
         return response.data
     },
-    updateProfile: async (data: { full_name?: string; preferences?: Record<string, any> }) => {
-        const response = await api.put('/auth/me/profile', data)
+    updateProfile: async (data: { full_name?: string; preferences?: Record<string, unknown> }): Promise<CurrentUser> => {
+        const response = await api.put<CurrentUser>('/auth/me/profile', data)
         return response.data
     },
-    updatePassword: async (data: { current_password: string; new_password: string }) => {
-        const response = await api.put('/auth/me/password', data)
+    updatePassword: async (data: { current_password: string; new_password: string }): Promise<{ message: string }> => {
+        const response = await api.put<{ message: string }>('/auth/me/password', data)
         return response.data
     },
 }
@@ -86,12 +94,12 @@ export const tasksApi = {
         sort_order?: string
         page?: number
         limit?: number
-    }) => {
-        const response = await api.get('/tasks', { params: { team_id: teamId, ...params } })
+    }): Promise<Task[]> => {
+        const response = await api.get<Task[]>('/tasks', { params: { team_id: teamId, ...params } })
         return response.data
     },
-    getById: async (taskId: string, teamId: string) => {
-        const response = await api.get(`/tasks/${taskId}`, { params: { team_id: teamId } })
+    getById: async (taskId: string, teamId: string): Promise<Task> => {
+        const response = await api.get<Task>(`/tasks/${taskId}`, { params: { team_id: teamId } })
         return response.data
     },
     create: async (data: {
@@ -102,8 +110,8 @@ export const tasksApi = {
         priority?: string
         tags?: string[]
         assignee_avatar?: string
-    }, teamId: string) => {
-        const response = await api.post(`/tasks?team_id=${teamId}`, data)
+    }, teamId: string): Promise<Task> => {
+        const response = await api.post<Task>(`/tasks?team_id=${teamId}`, data)
         return response.data
     },
     update: async (taskId: string, data: {
@@ -115,20 +123,19 @@ export const tasksApi = {
         assignee_avatar?: string
         progress?: number
         priority?: string
-    }, teamId: string) => {
-        const response = await api.put(`/tasks/${taskId}?team_id=${teamId}`, data)
+    }, teamId: string): Promise<Task> => {
+        const response = await api.put<Task>(`/tasks/${taskId}?team_id=${teamId}`, data)
         return response.data
     },
-    move: async (taskId: string, column_id: string, teamId: string) => {
-        const response = await api.patch(`/tasks/${taskId}/move?team_id=${teamId}`, { column_id })
+    move: async (taskId: string, column_id: string, teamId: string): Promise<Task> => {
+        const response = await api.patch<Task>(`/tasks/${taskId}/move?team_id=${teamId}`, { column_id })
         return response.data
     },
-    delete: async (taskId: string, teamId: string) => {
-        const response = await api.delete(`/tasks/${taskId}?team_id=${teamId}`)
-        return response.data
+    delete: async (taskId: string, teamId: string): Promise<void> => {
+        await api.delete(`/tasks/${taskId}?team_id=${teamId}`)
     },
-    stats: async (teamId: string) => {
-        const response = await api.get('/tasks/stats', { params: { team_id: teamId } })
+    stats: async (teamId: string): Promise<TaskStats> => {
+        const response = await api.get<TaskStats>('/tasks/stats', { params: { team_id: teamId } })
         return response.data
     },
     batch: async (data: {
@@ -136,30 +143,150 @@ export const tasksApi = {
         task_ids: string[]
         column_id?: string
         priority?: string
-    }, teamId: string) => {
-        const response = await api.post(`/tasks/batch?team_id=${teamId}`, data)
+    }, teamId: string): Promise<{ updated: number }> => {
+        const response = await api.post<{ updated: number }>(`/tasks/batch?team_id=${teamId}`, data)
         return response.data
     },
 }
 
 // ── Columns API ─────────────────────────────────────────────────────
 export const columnsApi = {
-    list: async (teamId: string) => {
-        const response = await api.get('/columns', { params: { team_id: teamId } })
+    list: async (teamId: string): Promise<Column[]> => {
+        const response = await api.get<Column[]>('/columns', { params: { team_id: teamId } })
         return response.data
     },
-    create: async (data: { title: string; position?: number }, teamId: string) => {
-        const response = await api.post(`/columns?team_id=${teamId}`, data)
+    create: async (data: { title: string; position?: number }, teamId: string): Promise<Column> => {
+        const response = await api.post<Column>(`/columns?team_id=${teamId}`, data)
         return response.data
     },
-    update: async (colId: string, data: { title?: string; position?: number }, teamId: string) => {
-        const response = await api.put(`/columns/${colId}?team_id=${teamId}`, data)
+    update: async (colId: string, data: { title?: string; position?: number }, teamId: string): Promise<Column> => {
+        const response = await api.put<Column>(`/columns/${colId}?team_id=${teamId}`, data)
         return response.data
     },
-    delete: async (colId: string, teamId: string) => {
-        const response = await api.delete(`/columns/${colId}?team_id=${teamId}`)
-        return response.data
+    delete: async (colId: string, teamId: string): Promise<void> => {
+        await api.delete(`/columns/${colId}?team_id=${teamId}`)
     },
+}
+
+// ── Core API Response Types ──────────────────────────────────────────
+
+/** JWT token returned by POST /auth/login */
+export interface AuthToken {
+    access_token: string
+    token_type: string
+}
+
+/** Authenticated user returned by GET /auth/me */
+export interface CurrentUser {
+    id: string
+    email: string
+    full_name: string
+    is_active: boolean
+    preferences: Record<string, unknown> | null
+    created_at: string
+}
+
+/** Kanban task returned by GET /tasks and related endpoints */
+export interface Task {
+    id: string
+    title: string
+    description: string | null
+    column_id: string | null
+    points: number
+    tags: string[]
+    priority: 'low' | 'medium' | 'high' | 'urgent'
+    progress: number | null
+    assignee_avatar: string | null
+    assignee_name: string | null
+    team_id: string
+    created_at: string
+    updated_at: string
+}
+
+/** Kanban column returned by GET /columns */
+export interface Column {
+    id: string
+    title: string
+    position: number
+    team_id: string
+    created_at: string
+    updated_at: string
+}
+
+/** Activity log entry returned by GET /activity */
+export interface ActivityLogEntry {
+    id: string
+    action: string
+    label: string
+    emoji: string
+    category: string
+    entity_type: string | null
+    entity_id: string | null
+    metadata: Record<string, unknown> | null
+    user_id: string | null
+    user_name: string | null
+    team_id: string
+    created_at: string
+}
+
+/** Team returned by GET /teams */
+export interface Team {
+    id: string
+    name: string
+    description: string | null
+    industry: string | null
+    owner_id: string
+    created_at: string
+    updated_at: string
+}
+
+/** Team member returned by GET /teams/:id/members */
+export interface TeamMember {
+    id: string
+    user_id: string
+    team_id: string
+    role: 'owner' | 'admin' | 'member'
+    created_at: string
+    full_name: string | null
+    email: string | null
+}
+
+/** Team detail with member list (GET /teams/:id) */
+export interface TeamDetail extends Team {
+    member_count: number
+    members: TeamMember[]
+}
+
+/** Notification returned by GET /notifications */
+export interface Notification {
+    id: string
+    message: string
+    type: string
+    is_read: number
+    user_id: string | null
+    team_id: string
+    created_at: string
+}
+
+/** Sprint returned by GET /sprints */
+export interface Sprint {
+    id: string
+    team_id: string | null
+    name: string
+    goal: string | null
+    start_date: string
+    end_date: string
+    status: 'planning' | 'active' | 'completed'
+    created_at: string
+    updated_at: string
+}
+
+/** Task stats returned by GET /tasks/stats */
+export interface TaskStats {
+    total: number
+    by_column: Record<string, number>
+    by_priority: Record<string, number>
+    completed: number
 }
 
 // ── Dashboard Interfaces ─────────────────────────────────────────────
@@ -210,7 +337,7 @@ export const dashboardApi = {
         const response = await api.get('/dashboard/summary', { params: { team_id: teamId } })
         return response.data
     },
-    statsUpsert: async (teamId: string, key: string, value: any) => {
+    statsUpsert: async (teamId: string, key: string, value: unknown) => {
         const response = await api.post(`/dashboard/stats/upsert?team_id=${teamId}`, { key, value })
         return response.data
     },
@@ -222,32 +349,32 @@ export const dashboardApi = {
 
 // ── Notifications API ───────────────────────────────────────────────
 export const notificationsApi = {
-    list: async (teamId: string, unreadOnly?: boolean) => {
-        const response = await api.get('/notifications', {
+    list: async (teamId: string, unreadOnly?: boolean): Promise<Notification[]> => {
+        const response = await api.get<Notification[]>('/notifications', {
             params: { team_id: teamId, ...(unreadOnly ? { unread_only: true } : {}) },
         })
         return response.data
     },
-    create: async (data: { message: string; type?: string; user_id?: string }, teamId: string) => {
-        const response = await api.post(`/notifications?team_id=${teamId}`, data)
+    create: async (data: { message: string; type?: string; user_id?: string }, teamId: string): Promise<Notification> => {
+        const response = await api.post<Notification>(`/notifications?team_id=${teamId}`, data)
         return response.data
     },
-    unreadCount: async (teamId: string) => {
-        const response = await api.get('/notifications/unread-count', { params: { team_id: teamId } })
+    unreadCount: async (teamId: string): Promise<{ count: number }> => {
+        const response = await api.get<{ count: number }>('/notifications/unread-count', { params: { team_id: teamId } })
         return response.data
     },
-    markAsRead: async (notifId: string, teamId: string) => {
-        const response = await api.patch(`/notifications/${notifId}/read?team_id=${teamId}`)
+    markAsRead: async (notifId: string, teamId: string): Promise<Notification> => {
+        const response = await api.patch<Notification>(`/notifications/${notifId}/read?team_id=${teamId}`)
         return response.data
     },
-    markAllRead: async (teamId: string) => {
-        const response = await api.post(`/notifications/mark-all-read?team_id=${teamId}`)
+    markAllRead: async (teamId: string): Promise<{ updated: number }> => {
+        const response = await api.post<{ updated: number }>(`/notifications/mark-all-read?team_id=${teamId}`)
         return response.data
     },
-    delete: async (notifId: string, teamId: string) => {
+    delete: async (notifId: string, teamId: string): Promise<void> => {
         await api.delete(`/notifications/${notifId}?team_id=${teamId}`)
     },
-    deleteRead: async (teamId: string) => {
+    deleteRead: async (teamId: string): Promise<void> => {
         await api.delete(`/notifications/read/all?team_id=${teamId}`)
     },
 }
@@ -320,7 +447,7 @@ export const riskApi = {
         const response = await api.get('/risks/critical-path', { params: { team_id: teamId } })
         return response.data
     },
-    simulate: async (teamId: string, scenario: Record<string, any>) => {
+    simulate: async (teamId: string, scenario: Record<string, unknown>) => {
         const response = await api.post('/risks/simulate', scenario, { params: { team_id: teamId } })
         return response.data
     },
@@ -329,7 +456,7 @@ export const riskApi = {
         const response = await api.get('/risks/scenarios', { params: { team_id: teamId } })
         return response.data
     },
-    upsertScenario: async (teamId: string, data: { scenario_type: string; data: Record<string, any> }) => {
+    upsertScenario: async (teamId: string, data: { scenario_type: string; data: Record<string, unknown> }) => {
         const response = await api.post(`/risks/scenarios?team_id=${teamId}`, data)
         return response.data
     },
@@ -379,17 +506,17 @@ export const usersApi = {
 
 // ── Activity API ────────────────────────────────────────────────────
 export const activityApi = {
-    list: async (teamId: string, params?: { limit?: number }) => {
-        const response = await api.get('/activity', { params: { team_id: teamId, ...params } })
+    list: async (teamId: string, params?: { limit?: number; skip?: number }): Promise<ActivityLogEntry[]> => {
+        const response = await api.get<ActivityLogEntry[]>('/activity', { params: { team_id: teamId, ...params } })
         return response.data
     },
     log: async (data: {
         action: string
         entity_type?: string
         entity_id?: string
-        metadata?: Record<string, any>
-    }, teamId: string) => {
-        const response = await api.post(`/activity?team_id=${teamId}`, data)
+        metadata?: Record<string, unknown>
+    }, teamId: string): Promise<ActivityLogEntry> => {
+        const response = await api.post<ActivityLogEntry>(`/activity?team_id=${teamId}`, data)
         return response.data
     },
 }
@@ -420,7 +547,12 @@ export const dailyReportsApi = {
         const response = await api.get('/daily-reports', { params })
         return response.data
     },
-    submit: async (data: any) => {
+    submit: async (data: {
+        team_id: string
+        report_date: string
+        summary?: string
+        tasks_completed?: Record<string, unknown>
+    }) => {
         const response = await api.post('/daily-reports', data)
         return response.data
     },
@@ -489,39 +621,39 @@ export const profilesApi = {
 
 // ── Teams API ───────────────────────────────────────────────────────
 export const teamsApi = {
-    list: async () => {
-        const response = await api.get('/teams')
+    list: async (): Promise<Team[]> => {
+        const response = await api.get<Team[]>('/teams')
         return response.data
     },
-    create: async (data: any) => {
-        const response = await api.post('/teams', data)
+    create: async (data: { name: string; description?: string; industry?: string }): Promise<Team> => {
+        const response = await api.post<Team>('/teams', data)
         return response.data
     },
-    getTeam: async (teamId: string) => {
-        const response = await api.get(`/teams/${teamId}`)
+    getTeam: async (teamId: string): Promise<TeamDetail> => {
+        const response = await api.get<TeamDetail>(`/teams/${teamId}`)
         return response.data
     },
-    getMembers: async (teamId: string) => {
-        const response = await api.get(`/teams/${teamId}/members`)
+    getMembers: async (teamId: string): Promise<TeamMember[]> => {
+        const response = await api.get<TeamMember[]>(`/teams/${teamId}/members`)
         return response.data
     },
-    addMember: async (teamId: string, data: { email: string; role: string }) => {
-        const response = await api.post(`/teams/${teamId}/members`, data)
+    addMember: async (teamId: string, data: { email: string; role: string }): Promise<TeamMember> => {
+        const response = await api.post<TeamMember>(`/teams/${teamId}/members`, data)
         return response.data
     },
-    getNonMembers: async (teamId: string) => {
-        const response = await api.get(`/teams/${teamId}/non-members`)
-        return response.data as { id: string; full_name: string; email: string }[]
+    getNonMembers: async (teamId: string): Promise<{ id: string; full_name: string; email: string }[]> => {
+        const response = await api.get<{ id: string; full_name: string; email: string }[]>(`/teams/${teamId}/non-members`)
+        return response.data
     },
-    removeMember: async (teamId: string, userId: string) => {
+    removeMember: async (teamId: string, userId: string): Promise<void> => {
         await api.delete(`/teams/${teamId}/members/${userId}`)
     },
-    changeMemberRole: async (teamId: string, userId: string, role: string) => {
-        const response = await api.patch(`/teams/${teamId}/members/${userId}/role`, { role })
+    changeMemberRole: async (teamId: string, userId: string, role: string): Promise<TeamMember> => {
+        const response = await api.patch<TeamMember>(`/teams/${teamId}/members/${userId}/role`, { role })
         return response.data
     },
-    update: async (teamId: string, data: { name?: string; description?: string; industry?: string }) => {
-        const response = await api.patch(`/teams/${teamId}`, data)
+    update: async (teamId: string, data: { name?: string; description?: string; industry?: string }): Promise<Team> => {
+        const response = await api.patch<Team>(`/teams/${teamId}`, data)
         return response.data
     },
 }

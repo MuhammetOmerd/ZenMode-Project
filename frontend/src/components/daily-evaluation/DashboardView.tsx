@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import Image from 'next/image';
 import {
   BarChart3,
   TrendingUp,
@@ -57,7 +58,7 @@ import {
   Pie,
   Cell
 } from 'recharts';
-import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
+import { useAppContext, Task as AppTask } from '@/components/daily-evaluation/context/AppContext';
 
 const activityData = [
   { name: 'Mon', completion: 65 },
@@ -235,7 +236,7 @@ export function DashboardView() {
     }
   };
 
-  const handleEditTask = (task: any) => {
+  const handleEditTask = (task: AppTask) => {
     setModalData(task);
     setActiveModal('task');
   };
@@ -496,7 +497,7 @@ export function DashboardView() {
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <span className={`absolute -top-1 -left-1 w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black text-white z-10 ${idx === 0 ? 'bg-amber-400' : idx === 1 ? 'bg-slate-400' : idx === 2 ? 'bg-orange-400' : 'bg-slate-300'}`}>{idx + 1}</span>
-                      <img src={person.avatar} alt={person.name} className="w-9 h-9 rounded-full object-cover border-2 border-white shadow-sm" referrerPolicy="no-referrer" />
+                      <Image src={person.avatar} alt={person.name} width={36} height={36} className="rounded-full object-cover border-2 border-white shadow-sm" unoptimized />
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-800 text-xs">{person.name}</h4>
@@ -944,7 +945,6 @@ export function DashboardView() {
                         key={i}
                         className="w-full flex flex-col items-center gap-2 group cursor-pointer"
                         onClick={() => {
-                          console.log(`Viewing detailed logs for ${data.name}`);
                           setActiveModal('log');
                         }}
                       >

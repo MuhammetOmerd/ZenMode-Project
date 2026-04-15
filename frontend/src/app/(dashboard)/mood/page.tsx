@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { moodApi } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 import {
@@ -46,7 +46,7 @@ const MOOD_OPTIONS = [
 export default function MoodPage() {
     const { user } = useAuthStore()
     const [todayMood, setTodayMood] = useState<{ submitted: boolean; entry: MoodEntry | null }>({ submitted: false, entry: null })
-    const [history, setHistory] = useState<{ entries: MoodEntry[]; stats: any }>({ entries: [], stats: {} })
+    const [history, setHistory] = useState<{ entries: MoodEntry[]; stats: Record<string, unknown> }>({ entries: [], stats: {} })
     const [trend, setTrend] = useState<{ trend: TrendPoint[]; team_wellbeing_score: number; total_responses: number }>({
         trend: [], team_wellbeing_score: 50, total_responses: 0
     })
@@ -60,9 +60,12 @@ export default function MoodPage() {
     const [activeTab, setActiveTab] = useState<'checkin' | 'trend' | 'health'>('checkin')
 
     const userId = user?.id || 'current'
+    const loadCancelledRef = useRef(false)
 
     useEffect(() => {
+        loadCancelledRef.current = false
         loadData()
+        return () => { loadCancelledRef.current = true }
     }, [userId])
 
     const loadData = async () => {
@@ -74,6 +77,7 @@ export default function MoodPage() {
                 moodApi.teamTrend(14),
                 moodApi.healthIntegration(),
             ])
+            if (loadCancelledRef.current) return
             setTodayMood(todayData)
             setHistory(historyData)
             setTrend(trendData)
@@ -86,9 +90,12 @@ export default function MoodPage() {
                 setStressLevel(todayData.entry.stress_level || 3)
             }
         } catch (err) {
-            console.error('Mood data load error:', err)
+            if (loadCancelledRef.current) return
+            if (process.env.NODE_ENV !== 'production') {
+                console.error('[Mood] Failed to load data:', err)
+            }
         } finally {
-            setLoading(false)
+            if (!loadCancelledRef.current) setLoading(false)
         }
     }
 

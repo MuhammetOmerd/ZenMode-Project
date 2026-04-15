@@ -32,7 +32,12 @@ const PRIORITY_OPTIONS = [
 ]
 
 const WS_COLORS = ['#3b82f6','#8b5cf6','#10b981','#f59e0b','#f43f5e','#06b6d4','#6366f1']
-function wsColor(name: string) { return WS_COLORS[(name.charCodeAt(0) || 0) % WS_COLORS.length] }
+function djb2(str: string): number {
+  let hash = 5381
+  for (let i = 0; i < str.length; i++) hash = (hash * 33) ^ str.charCodeAt(i)
+  return Math.abs(hash)
+}
+function wsColor(name: string) { return WS_COLORS[djb2(name) % WS_COLORS.length] }
 
 export function QuickAddTaskModal({
   open, onClose, teams, defaultTeamId, onSuccess,

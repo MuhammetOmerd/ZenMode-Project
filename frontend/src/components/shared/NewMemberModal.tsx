@@ -2,15 +2,26 @@
 import React, { useState } from 'react';
 import { X, UserPlus, CheckCircle2, AlertCircle } from 'lucide-react';
 
-export default function NewMemberModal({ isOpen, onClose, onAdd }) {
-    const [formData, setFormData] = useState({ email: '', role: 'member' });
+interface NewMemberModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    onAdd: (email: string, role: string) => Promise<void>;
+}
+
+interface FormData {
+    email: string;
+    role: string;
+}
+
+export default function NewMemberModal({ isOpen, onClose, onAdd }: NewMemberModalProps) {
+    const [formData, setFormData] = useState<FormData>({ email: '', role: 'member' });
     const [isLoading, setIsLoading] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
     const [error, setError] = useState('');
 
     if (!isOpen) return null;
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setIsLoading(true);
         setError('');
@@ -22,7 +33,7 @@ export default function NewMemberModal({ isOpen, onClose, onAdd }) {
                 setFormData({ email: '', role: 'member' });
                 onClose();
             }, 1200);
-        } catch (err) {
+        } catch (err: any) {
             setError(err?.response?.data?.detail || err?.message || 'Üye eklenirken hata oluştu.');
         } finally {
             setIsLoading(false);

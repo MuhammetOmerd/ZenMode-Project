@@ -25,11 +25,30 @@ const BACKEND_URL =
   'http://localhost:8000'
 
 const WS_BASE = BACKEND_URL.replace(/^http/, 'ws')
+const API_BASE = BACKEND_URL
 
 const INITIAL_RETRY_MS = 1_000
 const MAX_RETRY_MS = 30_000
 const HEARTBEAT_INTERVAL_MS = 25_000
 const PAGE_CHANGE_DEBOUNCE_MS = 300
+
+/**
+ * Fetch a short-lived WS ticket from the backend.
+ * The ticket is single-use and expires in 30 s — avoids putting the JWT in the URL.
+ */
+async function fetchWsTicket(token: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/ws-ticket`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!res.ok) return null
+    const data = await res.json()
+    return data.ticket ?? null
+  } catch {
+    return null
+  }
+}
 
 export class ZenSocket {
   private ws: WebSocket | null = null
@@ -52,9 +71,15 @@ export class ZenSocket {
 
   // ── Connection lifecycle ────────────────────────────────────────
 
-  private _connect() {
+  private async _connect() {
     if (this.closed) return
-    const url = `${WS_BASE}/api/ws/${this.teamId}?token=${this.token}`
+
+    // Prefer short-lived ticket; fall back to raw token if ticket fetch fails
+    const ticket = await fetchWsTicket(this.token)
+    const url = ticket
+      ? `${WS_BASE}/api/ws/${this.teamId}?ticket=${ticket}`
+      : `${WS_BASE}/api/ws/${this.teamId}?token=${this.token}`
+
     this.ws = new WebSocket(url)
 
     this.ws.onopen = () => {

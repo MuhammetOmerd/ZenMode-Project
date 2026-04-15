@@ -1,10 +1,11 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react';
+import NextImage from 'next/image';
 import {
     X, Trash2, Save, ArrowRight, Zap, Clock, AlertTriangle, Tag,
     MessageSquare, Paperclip, BrainCircuit, Loader2, CheckCircle2,
-    FileText, Send, Download, File as FileIcon, Image, Film, Music,
+    FileText, Send, Download, File as FileIcon, Image as ImageIcon, Film, Music,
 } from 'lucide-react';
 import { tasksApi, type Task, type Column } from '@/lib/tasks-api';
 import { commentsApi, attachmentsApi } from '@/lib/api';
@@ -66,7 +67,7 @@ function timeAgo(iso: string) {
 
 function fileIcon(contentType: string | null) {
     if (!contentType) return <FileIcon size={14} />;
-    if (contentType.startsWith('image/')) return <Image size={14} />;
+    if (contentType.startsWith('image/')) return <ImageIcon size={14} />;
     if (contentType.startsWith('video/')) return <Film size={14} />;
     if (contentType.startsWith('audio/')) return <Music size={14} />;
     return <FileIcon size={14} />;
@@ -337,7 +338,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                 </div>
                                 {task.assignee_avatar && (
                                     <div className="flex items-center gap-1.5 text-[12px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-lg">
-                                        <img src={task.assignee_avatar} className="w-4 h-4 rounded-full" alt="" /> Atanan kişi
+                                        <NextImage src={task.assignee_avatar} alt="" width={16} height={16} className="w-4 h-4 rounded-full" unoptimized /> Atanan kişi
                                     </div>
                                 )}
                                 <div className="flex items-center gap-1.5 text-[12px] text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-lg">

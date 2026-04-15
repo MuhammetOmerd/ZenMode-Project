@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
     MoreHorizontal, MessageSquare, Paperclip, BrainCircuit, CheckCircle2,
@@ -148,7 +149,7 @@ export default function TasksPage() {
         : displayedTasks;
 
     const tableTasks = [...filteredTasks].sort((a, b) => {
-        let av: any, bv: any;
+        let av: string | number | undefined, bv: string | number | undefined;
         if (tableSortKey === 'priority') { av = PRIORITY_ORDER[a.priority] ?? 4; bv = PRIORITY_ORDER[b.priority] ?? 4; }
         else if (tableSortKey === 'title') { av = a.title.toLowerCase(); bv = b.title.toLowerCase(); }
         else if (tableSortKey === 'points') { av = a.points; bv = b.points; }
@@ -685,7 +686,7 @@ export default function TasksPage() {
                                                     <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-200">
                                                         <div className="flex items-center gap-2">
                                                             {task.assignee_avatar
-                                                                ? <img src={task.assignee_avatar} alt="Assignee" draggable={false} className="w-6 h-6 rounded-full border border-slate-200" />
+                                                                ? <Image src={task.assignee_avatar} alt={task.assignee_name ? `${task.assignee_name} (atanan kişi)` : 'Atanan kişi'} width={24} height={24} className="w-6 h-6 rounded-full border border-slate-200" unoptimized />
                                                                 : <div className="w-6 h-6 rounded-full border border-slate-200 bg-slate-100 flex items-center justify-center"><User size={10} className="text-slate-400" /></div>
                                                             }
                                                             <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded flex items-center gap-1">

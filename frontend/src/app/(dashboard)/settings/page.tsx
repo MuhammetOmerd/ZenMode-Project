@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
     User, Lock, Bell, Shield, LogOut, Check, Loader2,
@@ -12,7 +12,7 @@ import { authApi } from '@/lib/api'
 type Section = 'profile' | 'security' | 'notifications' | 'appearance' | 'account'
 type ThemeMode = 'light' | 'dark' | 'system'
 
-const SECTIONS: { id: Section; label: string; icon: any; desc: string }[] = [
+const SECTIONS: { id: Section; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; desc: string }[] = [
     { id: 'profile',       label: 'Profil',      icon: User,    desc: 'Ad, email ve avatar' },
     { id: 'security',      label: 'Güvenlik',    icon: Lock,    desc: 'Şifre değiştir' },
     { id: 'notifications', label: 'Bildirimler', icon: Bell,    desc: 'Email ve push tercihleri' },
@@ -389,7 +389,7 @@ export default function SettingsPage() {
                                         { mode: 'light',  label: 'Açık',   icon: Sun,     preview: 'bg-white border-slate-200' },
                                         { mode: 'dark',   label: 'Koyu',   icon: Moon,    preview: 'bg-slate-900 border-slate-700' },
                                         { mode: 'system', label: 'Sistem', icon: Monitor, preview: 'bg-gradient-to-br from-white to-slate-900 border-slate-400' },
-                                    ] as { mode: ThemeMode; label: string; icon: any; preview: string }[]
+                                    ] as { mode: ThemeMode; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; preview: string }[]
                                 ).map((opt) => (
                                     <button
                                         key={opt.mode}

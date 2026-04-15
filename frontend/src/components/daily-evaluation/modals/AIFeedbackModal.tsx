@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { Modal } from './Modal';
 import { Sparkles, Target, TrendingUp, Users } from 'lucide-react';
 
-export function AIFeedbackModal({ isOpen, onClose, data }: { isOpen: boolean, onClose: () => void, data: any }) {
+interface AIFeedbackData {
+  draft?: string
+  onUpdate?: (draft: string) => void
+}
+
+export function AIFeedbackModal({ isOpen, onClose, data }: { isOpen: boolean, onClose: () => void, data: AIFeedbackData }) {
   const [draft, setDraft] = useState(data?.draft || "I worked on the Q3 Marketing Dashboard backend API today. I specifically optimized the user fetch query, reducing load time by 150ms. Collaborated with @Sarah on the schema design.");
 
   const handleUpdate = () => {

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { Users, Activity, Target, Zap, MoreVertical, TrendingUp, AlertTriangle, Trophy, Search, Bell, Download, ChevronLeft, ChevronRight, CheckCircle, Flame, Bot, Filter } from 'lucide-react';
 import { 
   BarChart, 
@@ -182,7 +183,7 @@ export function TeamPerformanceView() {
           
           <div className="space-y-4 flex-1">
             <div className="p-4 rounded-xl border border-rose-100 bg-rose-50 flex items-start gap-3">
-              <img src="https://picsum.photos/seed/salih/100/100" alt="Salih" className="w-10 h-10 rounded-full object-cover border-2 border-white" referrerPolicy="no-referrer" />
+              <Image src="https://picsum.photos/seed/salih/100/100" alt="Salih" width={40} height={40} className="rounded-full object-cover border-2 border-white" unoptimized />
               <div>
                 <h4 className="font-bold text-slate-800 text-sm">Salih Yasar</h4>
                 <p className="text-xs text-rose-600 mt-1 mb-2">Consistently vague reports flagged by AI.</p>
@@ -191,7 +192,7 @@ export function TeamPerformanceView() {
             </div>
 
             <div className="p-4 rounded-xl border border-rose-100 bg-rose-50 flex items-start gap-3">
-              <img src="https://picsum.photos/seed/rachel/100/100" alt="Rachel" className="w-10 h-10 rounded-full object-cover border-2 border-white" referrerPolicy="no-referrer" />
+              <Image src="https://picsum.photos/seed/rachel/100/100" alt="Rachel" width={40} height={40} className="rounded-full object-cover border-2 border-white" unoptimized />
               <div>
                 <h4 className="font-bold text-slate-800 text-sm">Rachel Zane</h4>
                 <p className="text-xs text-rose-600 mt-1 mb-2">Missed 2 submission deadlines this week.</p>
@@ -226,7 +227,7 @@ export function TeamPerformanceView() {
                 <tr key={member.id} className="bg-white hover:bg-slate-50 transition-colors">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <img src={member.avatar} alt={member.name} className="w-10 h-10 rounded-full object-cover border border-slate-200" referrerPolicy="no-referrer" />
+                      <Image src={member.avatar} alt={member.name} width={40} height={40} className="rounded-full object-cover border border-slate-200" unoptimized />
                       <div>
                         <div className="font-bold text-slate-800">{member.name}</div>
                         <div className="text-xs text-slate-500">{member.role}</div>
@@ -274,7 +275,14 @@ export function TeamPerformanceView() {
   );
 }
 
-function StatCard({ title, value, trend, isPositive, subtitle, icon }: any) {
+function StatCard({ title, value, trend, isPositive, subtitle, icon }: {
+  title: string
+  value: string | number
+  trend?: string
+  isPositive?: boolean
+  subtitle?: string
+  icon?: React.ReactNode
+}) {
   return (
     <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
       <div className="flex justify-between items-start mb-4">

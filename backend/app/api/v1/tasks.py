@@ -1,5 +1,6 @@
 # backend/app/api/v1/tasks.py
 """Tasks API — Kanban tasks scoped to a team."""
+from datetime import datetime, timezone
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -8,7 +9,9 @@ from sqlalchemy import select
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
+from app.api.dependencies import require_team_member
 from app.models.user import User
+from app.models.team import TeamMember
 from app.models.task import Task, TaskPriority
 from app.models.column import Column
 from app.services.event_publisher import publish_event
@@ -48,6 +51,45 @@ class BatchRequest(BaseModel):
     priority: Optional[str] = None
 
 
+class TaskOut(BaseModel):
+    """Canonical task response shape — used as response_model for task endpoints.
+
+    Defining this explicitly:
+    - Generates accurate OpenAPI schema / Swagger docs
+    - Strips any internal fields (e.g. deleted_at) from API responses
+    - Validates response shape at runtime, catching serialisation bugs early
+    """
+    id: str
+    title: str
+    description: Optional[str] = None
+    column_id: Optional[str] = None
+    points: int = 0
+    tags: list = Field(default_factory=list)
+    priority: str = "medium"
+    progress: Optional[int] = None
+    assignee_avatar: Optional[str] = None
+    assignee_name: Optional[str] = None
+    team_id: str
+    created_at: str
+    updated_at: str
+
+    class Config:
+        from_attributes = True
+
+
+async def _require_column(column_id: str, team_id: str, db: AsyncSession) -> None:
+    """Raise 404 if column_id doesn't exist or doesn't belong to team_id.
+
+    Using 404 (not 403) intentionally — never confirm whether a foreign column
+    exists to a caller who shouldn't know about it.
+    """
+    result = await db.execute(
+        select(Column).where(Column.id == column_id, Column.team_id == team_id)
+    )
+    if result.scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="Kolon bulunamadı")
+
+
 def _task_out(task: Task) -> dict:
     return {
         "id": task.id,
@@ -69,9 +111,12 @@ def _task_out(task: Task) -> dict:
 async def task_stats(
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
-    tasks_result = await db.execute(select(Task).where(Task.team_id == team_id))
+    tasks_result = await db.execute(
+        select(Task).where(Task.team_id == team_id, Task.deleted_at == None)  # noqa: E711
+    )
     tasks = tasks_result.scalars().all()
 
     cols_result = await db.execute(
@@ -90,7 +135,7 @@ async def task_stats(
     return {"total": total, "done": done, "byColumn": by_column}
 
 
-@router.get("")
+@router.get("", response_model=List[TaskOut])
 async def list_tasks(
     team_id: str,
     column_id: Optional[str] = None,
@@ -99,9 +144,10 @@ async def list_tasks(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=500, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(Task).where(Task.team_id == team_id)
+    query = select(Task).where(Task.team_id == team_id, Task.deleted_at == None)  # noqa: E711
     if column_id:
         query = query.where(Task.column_id == column_id)
     if priority:
@@ -114,11 +160,12 @@ async def list_tasks(
     return [_task_out(t) for t in result.scalars().all()]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=TaskOut)
 async def create_task(
     team_id: str,
     body: TaskCreate,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     # Cast priority string → enum (Task.priority is SQLEnum[TaskPriority])
@@ -126,6 +173,9 @@ async def create_task(
         priority_val = TaskPriority(body.priority or "medium")
     except ValueError:
         priority_val = TaskPriority.MEDIUM
+
+    if body.column_id:
+        await _require_column(body.column_id, team_id, db)
 
     task = Task(
         team_id=team_id,
@@ -145,11 +195,12 @@ async def create_task(
     return _task_out(task)
 
 
-@router.get("/{task_id}")
+@router.get("/{task_id}", response_model=TaskOut)
 async def get_task(
     task_id: str,
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -161,12 +212,13 @@ async def get_task(
     return _task_out(task)
 
 
-@router.put("/{task_id}")
+@router.put("/{task_id}", response_model=TaskOut)
 async def update_task(
     task_id: str,
     team_id: str,
     body: TaskUpdate,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -176,7 +228,11 @@ async def update_task(
     if not task:
         raise HTTPException(status_code=404, detail="Görev bulunamadı")
 
-    for field, val in body.model_dump(exclude_none=True).items():
+    updates = body.model_dump(exclude_none=True)
+    if "column_id" in updates and updates["column_id"]:
+        await _require_column(updates["column_id"], team_id, db)
+
+    for field, val in updates.items():
         setattr(task, field, val)
 
     await db.commit()
@@ -191,6 +247,7 @@ async def move_task(
     team_id: str,
     body: TaskMove,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -199,6 +256,7 @@ async def move_task(
     task = result.scalar_one_or_none()
     if not task:
         raise HTTPException(status_code=404, detail="Görev bulunamadı")
+    await _require_column(body.column_id, team_id, db)
     task.column_id = body.column_id
     await db.commit()
     await publish_event(
@@ -214,6 +272,7 @@ async def delete_task(
     task_id: str,
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -222,7 +281,8 @@ async def delete_task(
     task = result.scalar_one_or_none()
     if not task:
         raise HTTPException(status_code=404, detail="Görev bulunamadı")
-    await db.delete(task)
+    # Soft delete — preserves audit trail; row stays in DB with deleted_at set
+    task.deleted_at = datetime.now(timezone.utc)
     await db.commit()
     await publish_event(team_id, "task.deleted", {"task_id": task_id}, user_id=current_user.id)
 
@@ -232,6 +292,7 @@ async def batch_action(
     team_id: str,
     body: BatchRequest,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -243,8 +304,9 @@ async def batch_action(
         for t in tasks:
             t.column_id = body.column_id
     elif body.action == "delete":
+        _now = datetime.now(timezone.utc)
         for t in tasks:
-            await db.delete(t)
+            t.deleted_at = _now  # soft delete
     elif body.action == "update_priority" and body.priority:
         try:
             priority_val = TaskPriority(body.priority)

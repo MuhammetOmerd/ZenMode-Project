@@ -7,7 +7,7 @@ from datetime import datetime
 import enum
 
 from app.core.database import Base
-from app.models.base import UUIDMixin, TimestampMixin
+from app.models.base import UUIDMixin, TimestampMixin, SoftDeleteMixin
 
 
 class TaskStatus(str, enum.Enum):
@@ -27,7 +27,7 @@ class TaskPriority(str, enum.Enum):
     URGENT = "urgent"
 
 
-class Task(Base, UUIDMixin, TimestampMixin):
+class Task(Base, UUIDMixin, TimestampMixin, SoftDeleteMixin):
     """Task model for task assignment module."""
     
     __tablename__ = "tasks"
@@ -57,8 +57,10 @@ class Task(Base, UUIDMixin, TimestampMixin):
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Kanban board fields
+    # ondelete="SET NULL": when a column is deleted, tasks in that column stay
+    # in the DB with column_id=NULL rather than being orphaned or cascade-deleted.
     column_id: Mapped[str] = mapped_column(
-        ForeignKey("columns.id", use_alter=True, name="fk_tasks_column_id"),
+        ForeignKey("columns.id", use_alter=True, name="fk_tasks_column_id", ondelete="SET NULL"),
         nullable=True
     )
     points: Mapped[int] = mapped_column(Integer, default=0)

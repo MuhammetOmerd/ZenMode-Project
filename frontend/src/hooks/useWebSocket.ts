@@ -8,7 +8,7 @@
  *   })
  */
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useRealtimeStore } from '@/stores/realtime-store'
 
 export function useWebSocket(
@@ -17,12 +17,17 @@ export function useWebSocket(
 ) {
   const getSocket = useRealtimeStore((s) => s.getSocket)
 
+  // Keep a ref to the latest handler so the subscription never goes stale
+  // even when the caller passes an inline arrow function that changes identity
+  // on every render. The socket subscription is stable; only the ref is updated.
+  const handlerRef = useRef(handler)
+  handlerRef.current = handler
+
   useEffect(() => {
     const socket = getSocket()
     if (!socket) return
-    const unsub = socket.on(eventType, handler)
+    const unsub = socket.on(eventType, (payload, userId) => handlerRef.current(payload, userId))
     return unsub
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventType, getSocket])
 }
 

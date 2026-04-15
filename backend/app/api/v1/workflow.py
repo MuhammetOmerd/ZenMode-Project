@@ -9,6 +9,8 @@ from sqlalchemy import select, func
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 from app.models.workflow_node import WorkflowNode
 from app.services.event_publisher import publish_event
 from app.models.workflow_dependency import WorkflowDependency
@@ -73,13 +75,13 @@ def _bn_out(b: Bottleneck) -> dict:
 # ── Nodes ─────────────────────────────────────────────────────────
 
 @router.get("/nodes")
-async def list_nodes(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def list_nodes(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(WorkflowNode).where(WorkflowNode.team_id == team_id))
     return [_node_out(n) for n in r.scalars().all()]
 
 
 @router.post("/nodes", status_code=201)
-async def create_node(team_id: str, body: NodeCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def create_node(team_id: str, body: NodeCreate, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     node = WorkflowNode(team_id=team_id, **body.model_dump())
     db.add(node)
     await db.commit()
@@ -89,7 +91,7 @@ async def create_node(team_id: str, body: NodeCreate, current_user: User = Depen
 
 
 @router.put("/nodes/{node_id}")
-async def update_node(node_id: str, team_id: str, body: NodeUpdate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def update_node(node_id: str, team_id: str, body: NodeUpdate, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(WorkflowNode).where(WorkflowNode.id == node_id, WorkflowNode.team_id == team_id))
     node = r.scalar_one_or_none()
     if not node:
@@ -103,7 +105,7 @@ async def update_node(node_id: str, team_id: str, body: NodeUpdate, current_user
 
 
 @router.delete("/nodes/{node_id}", status_code=204)
-async def delete_node(node_id: str, team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def delete_node(node_id: str, team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(WorkflowNode).where(WorkflowNode.id == node_id, WorkflowNode.team_id == team_id))
     node = r.scalar_one_or_none()
     if not node:
@@ -116,13 +118,13 @@ async def delete_node(node_id: str, team_id: str, current_user: User = Depends(g
 # ── Dependencies ──────────────────────────────────────────────────
 
 @router.get("/dependencies")
-async def list_deps(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def list_deps(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(WorkflowDependency).where(WorkflowDependency.team_id == team_id))
     return [_dep_out(d) for d in r.scalars().all()]
 
 
 @router.post("/dependencies", status_code=201)
-async def create_dep(team_id: str, body: DepCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def create_dep(team_id: str, body: DepCreate, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     dep = WorkflowDependency(team_id=team_id, source_id=body.source_id, target_id=body.target_id)
     db.add(dep)
     await db.commit()
@@ -132,7 +134,7 @@ async def create_dep(team_id: str, body: DepCreate, current_user: User = Depends
 
 
 @router.delete("/dependencies/{dep_id}", status_code=204)
-async def delete_dep(dep_id: str, team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def delete_dep(dep_id: str, team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(WorkflowDependency).where(WorkflowDependency.id == dep_id, WorkflowDependency.team_id == team_id))
     dep = r.scalar_one_or_none()
     if not dep:
@@ -145,13 +147,13 @@ async def delete_dep(dep_id: str, team_id: str, current_user: User = Depends(get
 # ── Bottlenecks ───────────────────────────────────────────────────
 
 @router.get("/bottlenecks")
-async def list_bottlenecks(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def list_bottlenecks(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(Bottleneck).where(Bottleneck.team_id == team_id))
     return [_bn_out(b) for b in r.scalars().all()]
 
 
 @router.post("/bottlenecks", status_code=201)
-async def create_bottleneck(team_id: str, body: BottleneckCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def create_bottleneck(team_id: str, body: BottleneckCreate, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     bn = Bottleneck(team_id=team_id, **body.model_dump())
     db.add(bn)
     await db.commit()
@@ -160,7 +162,7 @@ async def create_bottleneck(team_id: str, body: BottleneckCreate, current_user: 
 
 
 @router.delete("/bottlenecks/{bn_id}", status_code=204)
-async def delete_bottleneck(bn_id: str, team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def delete_bottleneck(bn_id: str, team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(Bottleneck).where(Bottleneck.id == bn_id, Bottleneck.team_id == team_id))
     bn = r.scalar_one_or_none()
     if not bn:
@@ -172,7 +174,7 @@ async def delete_bottleneck(bn_id: str, team_id: str, current_user: User = Depen
 # ── Stats ─────────────────────────────────────────────────────────
 
 @router.get("/stats")
-async def workflow_stats(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def workflow_stats(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     """Return summary stat cards for the workflow dashboard."""
     node_count = (await db.execute(select(func.count(WorkflowNode.id)).where(WorkflowNode.team_id == team_id))).scalar() or 0
     dep_count = (await db.execute(select(func.count(WorkflowDependency.id)).where(WorkflowDependency.team_id == team_id))).scalar() or 0
@@ -194,7 +196,7 @@ async def workflow_stats(team_id: str, current_user: User = Depends(get_current_
 # ── Velocity ──────────────────────────────────────────────────────
 
 @router.get("/velocity")
-async def workflow_velocity(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def workflow_velocity(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     """Return project velocity data for the team."""
     r = await db.execute(
         select(ProjectVelocity)
@@ -208,7 +210,7 @@ async def workflow_velocity(team_id: str, current_user: User = Depends(get_curre
 
 @router.get("/ai-insights")
 @router.get("/ai-suggestions")
-async def workflow_ai_suggestions(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def workflow_ai_suggestions(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     """Return AI suggestions for the workflow dashboard."""
     r = await db.execute(select(AiSuggestion).where(AiSuggestion.team_id == team_id))
     return [

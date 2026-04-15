@@ -10,6 +10,8 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.notification import Notification
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 
 router = APIRouter()
 
@@ -34,6 +36,7 @@ async def list_notifications(
     team_id: str,
     unread_only: bool = False,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Notification).where(Notification.team_id == team_id)
@@ -68,6 +71,7 @@ async def create_notification(
     team_id: str,
     body: NotifCreate,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     n = Notification(team_id=team_id, **body.model_dump())
@@ -82,6 +86,7 @@ async def mark_read(
     notif_id: str,
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     r = await db.execute(
@@ -99,6 +104,7 @@ async def mark_read(
 async def mark_all_read(
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     await db.execute(
@@ -115,6 +121,7 @@ async def delete_notification(
     notif_id: str,
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Delete a single notification."""
@@ -130,6 +137,7 @@ async def delete_notification(
 async def delete_read_notifications(
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Delete all read notifications for the team."""

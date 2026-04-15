@@ -4,7 +4,15 @@ import {
     Users, AlertTriangle, CheckCircle2, UserPlus, TrendingUp,
     Filter, Loader2, RefreshCw, Crown, ShieldCheck, Folder,
 } from 'lucide-react'
-import { teamsApi, profilesApi } from '@/lib/api'
+import { teamsApi, profilesApi, TeamMember } from '@/lib/api'
+
+interface WorkloadEntry {
+    user_id: string
+    workload_status: string
+    active_tasks: number
+    completed_this_week: number
+    overdue_tasks: number
+}
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import NewMemberModal from '@/components/shared/NewMemberModal'
 
@@ -22,18 +30,24 @@ const ROLE_LABELS: Record<string, { label: string; color: string; icon?: React.R
     member: { label: 'Üye', color: 'text-slate-600 bg-slate-50 border-slate-200', icon: null },
 }
 
+function djb2(str: string): number {
+    let hash = 5381
+    for (let i = 0; i < str.length; i++) hash = (hash * 33) ^ str.charCodeAt(i)
+    return Math.abs(hash)
+}
+
 function getInitials(name: string) {
     const parts = (name || '?').split(' ')
     const initials = parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : parts[0][0]
     const AVATAR_COLORS = ['bg-blue-500', 'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-cyan-500']
-    const color = AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length]
+    const color = AVATAR_COLORS[djb2(name) % AVATAR_COLORS.length]
     return { initials: initials.toUpperCase(), color }
 }
 
 export default function WorkspaceTeamPage() {
     const { activeWorkspace } = useWorkspaceStore()
-    const [members, setMembers] = useState<any[]>([])
-    const [workload, setWorkload] = useState<any[]>([])
+    const [members, setMembers] = useState<TeamMember[]>([])
+    const [workload, setWorkload] = useState<WorkloadEntry[]>([])
     const [loading, setLoading] = useState(true)
     const [searchTerm, setSearchTerm] = useState('')
     const [filterRole, setFilterRole] = useState('All')
@@ -50,7 +64,7 @@ export default function WorkspaceTeamPage() {
                 profilesApi.workload(teamId).catch(() => ({ members: [] })),
             ])
             setMembers(membersData || [])
-            setWorkload((workloadData as any)?.members || [])
+            setWorkload((workloadData as { members?: WorkloadEntry[] })?.members || [])
         } finally {
             setLoading(false)
         }
@@ -64,8 +78,8 @@ export default function WorkspaceTeamPage() {
         await loadMembers()
     }
 
-    const enriched = members.map((m: any) => {
-        const wl = workload.find((w: any) => w.user_id === m.user_id) || {} as any
+    const enriched = members.map((m) => {
+        const wl = workload.find((w) => w.user_id === m.user_id) ?? {} as Partial<WorkloadEntry>
         const wlStatus = WORKLOAD_STATUS_MAP[wl.workload_status || 'idle']
         return {
             ...m,
@@ -78,7 +92,7 @@ export default function WorkspaceTeamPage() {
         }
     })
 
-    const filtered = enriched.filter((m: any) => {
+    const filtered = enriched.filter((m) => {
         const matchSearch =
             (m.full_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
             (m.email || '').toLowerCase().includes(searchTerm.toLowerCase())
@@ -86,9 +100,9 @@ export default function WorkspaceTeamPage() {
         return matchSearch && matchRole
     })
 
-    const totalTasks = enriched.reduce((acc: number, m: any) => acc + m.activeTasks, 0)
-    const avgWorkload = enriched.length ? Math.round(enriched.reduce((a: number, m: any) => a + m.workloadPct, 0) / enriched.length) : 0
-    const overloadedCount = enriched.filter((m: any) => m.workloadPct >= 90).length
+    const totalTasks = enriched.reduce((acc, m) => acc + m.activeTasks, 0)
+    const avgWorkload = enriched.length ? Math.round(enriched.reduce((a, m) => a + m.workloadPct, 0) / enriched.length) : 0
+    const overloadedCount = enriched.filter((m) => m.workloadPct >= 90).length
 
     if (loading) return (
         <div className="h-full flex items-center justify-center">
@@ -166,7 +180,7 @@ export default function WorkspaceTeamPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-zinc-100">
-                            {filtered.map((m: any) => {
+                            {filtered.map((m) => {
                                 const { initials, color } = getInitials(m.full_name || m.email || '?')
                                 const roleInfo = ROLE_LABELS[m.role] || ROLE_LABELS.member
                                 return (

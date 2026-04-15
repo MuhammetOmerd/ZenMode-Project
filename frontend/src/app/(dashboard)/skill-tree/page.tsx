@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { skillTreeApi } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -76,10 +76,13 @@ export default function SkillTreePage() {
     const [activeTab, setActiveTab] = useState<'tree' | 'matrix' | 'ai'>('tree')
 
     const userId = user?.id || 'current'
+    const loadCancelledRef = useRef(false)
 
     useEffect(() => {
         if (!teamId) return
+        loadCancelledRef.current = false
         loadData()
+        return () => { loadCancelledRef.current = true }
     }, [userId, teamId])
 
     // ESC key closes the add skill modal
@@ -97,13 +100,17 @@ export default function SkillTreePage() {
                 skillTreeApi.categories(),
                 skillTreeApi.aiGaps(userId, teamId),
             ])
+            if (loadCancelledRef.current) return
             setSkills(skillsData)
             setCategories(catsData)
             setGaps(gapsData)
         } catch (err) {
-            console.error('Skill data load error:', err)
+            if (loadCancelledRef.current) return
+            if (process.env.NODE_ENV !== 'production') {
+                console.error('[SkillTree] Failed to load data:', err)
+            }
         } finally {
-            setLoading(false)
+            if (!loadCancelledRef.current) setLoading(false)
         }
     }
 
@@ -145,7 +152,9 @@ export default function SkillTreePage() {
             await skillTreeApi.delete(String(skillId), teamId)
             loadData()
         } catch (err) {
-            console.error(err)
+            if (process.env.NODE_ENV !== 'production') {
+                console.error('[SkillTree] Failed to delete skill:', err)
+            }
         }
     }
 

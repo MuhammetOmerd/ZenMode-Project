@@ -6,7 +6,7 @@ import {
     AlertTriangle, X, ArrowRight, Calendar, Briefcase, User,
     Settings, UserPlus, Trash2, Save, ChevronRight,
 } from 'lucide-react'
-import { teamsApi } from '@/lib/api'
+import { teamsApi, TeamDetail, TeamMember } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 import CreateTeamWizard from '@/components/shared/CreateTeamWizard'
 
@@ -15,8 +15,13 @@ const WORKSPACE_COLORS = [
     'bg-amber-500', 'bg-rose-500', 'bg-cyan-500', 'bg-indigo-500',
 ]
 
+function djb2(str: string): number {
+    let hash = 5381
+    for (let i = 0; i < str.length; i++) hash = (hash * 33) ^ str.charCodeAt(i)
+    return Math.abs(hash)
+}
 function workspaceColor(name: string) {
-    return WORKSPACE_COLORS[(name.charCodeAt(0) || 0) % WORKSPACE_COLORS.length]
+    return WORKSPACE_COLORS[djb2(name) % WORKSPACE_COLORS.length]
 }
 
 function timeAgo(dateStr: string) {
@@ -35,10 +40,10 @@ const ROLE_LABELS: Record<string, { label: string; color: string; darkColor: str
     member: { label: 'Üye', color: 'text-slate-600 bg-slate-50 border-slate-200', darkColor: 'dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700', icon: <User size={12} /> },
 }
 
-function getUserRole(team: any, userId: string | undefined): string {
+function getUserRole(team: TeamDetail, userId: string | undefined): string {
     if (!userId) return 'member'
     if (team.owner_id === userId) return 'owner'
-    const member = team.members?.find((m: any) => m.user_id === userId)
+    const member = team.members?.find((m: TeamMember) => m.user_id === userId)
     return member?.role || 'member'
 }
 
@@ -55,11 +60,11 @@ function WorkspaceSettingsPanel({
     onEnter,
     onUpdated,
 }: {
-    team: any
+    team: TeamDetail
     userId: string | undefined
     onClose: () => void
     onEnter: () => void
-    onUpdated: (updated: any) => void
+    onUpdated: (updated: TeamDetail) => void
 }) {
     const role = getUserRole(team, userId)
     const isAdmin = role === 'owner' || role === 'admin'
@@ -67,7 +72,7 @@ function WorkspaceSettingsPanel({
     const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.member
 
     const [tab, setTab] = useState<SettingsTab>('overview')
-    const [members, setMembers] = useState<any[]>(team.members || [])
+    const [members, setMembers] = useState<TeamMember[]>(team.members || [])
     const [membersLoading, setMembersLoading] = useState(false)
     const [inviteEmail, setInviteEmail] = useState('')
     const [inviting, setInviting] = useState(false)
@@ -103,8 +108,9 @@ function WorkspaceSettingsPanel({
             await teamsApi.addMember(team.id, { email: inviteEmail, role: 'member' })
             setInviteEmail('')
             await loadMembers()
-        } catch (err: any) {
-            setInviteError(err?.response?.data?.detail || 'Davet gönderilemedi.')
+        } catch (err: unknown) {
+            const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+            setInviteError(detail || 'Davet gönderilemedi.')
         } finally {
             setInviting(false)
         }
@@ -114,7 +120,7 @@ function WorkspaceSettingsPanel({
         if (!confirm('Bu üyeyi çıkarmak istediğine emin misin?')) return
         try {
             await teamsApi.removeMember(team.id, memberId)
-            setMembers(prev => prev.filter((m: any) => m.user_id !== memberId))
+            setMembers(prev => prev.filter((m) => m.user_id !== memberId))
         } catch { }
     }
 
@@ -258,7 +264,7 @@ function WorkspaceSettingsPanel({
                                 </div>
                             ) : (
                                 <div className="space-y-2">
-                                    {members.map((m: any) => {
+                                    {members.map((m) => {
                                         const mRole = m.role || 'member'
                                         const mRoleInfo = ROLE_LABELS[mRole] || ROLE_LABELS.member
                                         const isMe = m.user_id === userId
@@ -371,11 +377,11 @@ function WorkspaceSettingsPanel({
 export default function WorkspacesPage() {
     const router = useRouter()
     const { user } = useAuthStore()
-    const [teams, setTeams] = useState<any[]>([])
+    const [teams, setTeams] = useState<TeamDetail[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [isWizardOpen, setIsWizardOpen] = useState(false)
-    const [selectedTeam, setSelectedTeam] = useState<any>(null)
+    const [selectedTeam, setSelectedTeam] = useState<TeamDetail | null>(null)
 
     const loadTeams = useCallback(async () => {
         setLoading(true)
@@ -392,12 +398,12 @@ export default function WorkspacesPage() {
 
     useEffect(() => { loadTeams() }, [loadTeams])
 
-    const handleWizardCreated = async (created: any) => {
+    const handleWizardCreated = async (_created: TeamDetail) => {
         setIsWizardOpen(false)
         await loadTeams()
     }
 
-    const handleEnterWorkspace = (team: any) => {
+    const handleEnterWorkspace = (team: TeamDetail) => {
         setSelectedTeam(null)
         router.push(`/w/${team.id}/dashboard`)
     }
@@ -458,7 +464,7 @@ export default function WorkspacesPage() {
                     return r === 'member'
                 })
 
-                const WorkspaceCard = ({ team }: { team: any }) => {
+                const WorkspaceCard = ({ team }: { team: TeamDetail }) => {
                     const color = workspaceColor(team.name)
                     const role = getUserRole(team, user?.id)
                     const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.member
@@ -574,7 +580,7 @@ export default function WorkspacesPage() {
                     onEnter={() => handleEnterWorkspace(selectedTeam)}
                     onUpdated={(updated) => {
                         setTeams(prev => prev.map(t => t.id === updated.id ? { ...t, ...updated } : t))
-                        setSelectedTeam((prev: any) => ({ ...prev, ...updated }))
+                        setSelectedTeam((prev) => prev ? { ...prev, ...updated } : updated)
                     }}
                 />
             )}

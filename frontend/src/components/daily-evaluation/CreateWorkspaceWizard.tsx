@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { ChevronLeft, UploadCloud, Bot, Activity, Target, CheckCircle, Rocket, Info, ArrowRight, AlertTriangle, Flame, Plus, Users } from 'lucide-react';
 import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
 
@@ -388,7 +389,7 @@ export function CreateWorkspaceWizard({ onClose }: CreateWorkspaceWizardProps) {
           <div className="h-32 bg-gradient-to-r from-blue-500 to-purple-500"></div>
           <div className="px-6 pb-6 relative">
             <div className="w-20 h-20 rounded-full border-4 border-white bg-orange-100 absolute -top-10 left-6 flex items-center justify-center overflow-hidden">
-              <img src="https://picsum.photos/seed/sarah/200/200" alt="Avatar" className="w-full h-full object-cover" />
+              <Image src="https://picsum.photos/seed/sarah/200/200" alt="Avatar" width={200} height={200} className="w-full h-full object-cover" unoptimized />
             </div>
             <div className="absolute top-6 left-20 bg-white px-2 py-0.5 rounded-full shadow-sm border border-slate-100 flex items-center gap-1 text-xs font-bold text-slate-700">
               <Flame size={12} className="text-orange-500" /> 12

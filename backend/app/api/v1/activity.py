@@ -1,6 +1,6 @@
 # backend/app/api/v1/activity.py
 """Activity Log API — audit trail scoped to a team."""
-from typing import Optional
+from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,8 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.activity_log import ActivityLog
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 
 router = APIRouter()
 
@@ -95,6 +97,23 @@ def _out(a: ActivityLog, user_name: Optional[str] = None) -> dict:
     }
 
 
+class ActivityOut(BaseModel):
+    id: str
+    action: str
+    label: str
+    emoji: str
+    category: str
+    entity_type: Optional[str]
+    entity_id: Optional[str]
+    metadata: Optional[dict] = None
+    user_id: Optional[str]
+    user_name: Optional[str]
+    team_id: str
+    created_at: str
+
+    model_config = {"from_attributes": True}
+
+
 class ActivityCreate(BaseModel):
     model_config = {"populate_by_name": True}
 
@@ -104,12 +123,13 @@ class ActivityCreate(BaseModel):
     metadata_:   Optional[dict] = Field(None, alias="metadata")
 
 
-@router.get("")
+@router.get("", response_model=List[ActivityOut])
 async def list_activity(
     team_id: str,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=200),
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     # ActivityLog + User JOIN
@@ -133,6 +153,7 @@ async def log_activity(
     team_id: str,
     body: ActivityCreate,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     log = ActivityLog(

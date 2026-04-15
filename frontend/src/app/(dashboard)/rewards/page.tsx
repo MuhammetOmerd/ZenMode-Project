@@ -3,9 +3,27 @@
 import { useState, useEffect } from 'react'
 import {
     Trophy, Zap, Award, Flame, Users, TrendingUp,
-    Loader2, Lock, Star, Crown, Target, Sparkles,
+    Loader2, Lock, Star, Crown, Target, Sparkles, AlertTriangle,
 } from 'lucide-react'
-import { rewardsApi, teamsApi } from '@/lib/api'
+import { rewardsApi, teamsApi, Team } from '@/lib/api'
+
+interface Reward {
+    id: string
+    badge_type: string
+    points: number
+    reason: string | null
+    awarded_at: string
+    user_id: string
+    team_id: string
+}
+
+interface LeaderboardEntry {
+    user_id: string
+    full_name: string
+    total_points: number
+    badge_count: number
+    avatar_url?: string
+}
 
 const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
@@ -109,11 +127,12 @@ type TabType = 'badges' | 'leaderboard'
 type LbPeriod = 'all' | 'monthly' | 'weekly'
 
 export default function RewardsPage() {
-    const [myRewards, setMyRewards] = useState<any[]>([])
+    const [myRewards, setMyRewards] = useState<Reward[]>([])
     const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState(false)
     const [activeTab, setActiveTab] = useState<TabType>('badges')
 
-    const [leaderboard, setLeaderboard] = useState<any[]>([])
+    const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
     const [lbLoading, setLbLoading] = useState(false)
     const [lbPeriod, setLbPeriod] = useState<LbPeriod>('all')
     const [teamId, setTeamId] = useState<string | null>(null)
@@ -122,11 +141,11 @@ export default function RewardsPage() {
         rewardsApi
             .myRewards()
             .then((r) => setMyRewards(r || []))
-            .catch(() => setMyRewards([]))
+            .catch(() => { setMyRewards([]); setLoadError(true) })
             .finally(() => setLoading(false))
 
         teamsApi.list()
-            .then((teams: any[]) => {
+            .then((teams: Team[]) => {
                 if (teams?.length > 0) setTeamId(teams[0].id)
             })
             .catch(() => {})
@@ -137,13 +156,13 @@ export default function RewardsPage() {
         setLbLoading(true)
         rewardsApi
             .leaderboard(teamId, lbPeriod)
-            .then((data: any[]) => setLeaderboard(data || []))
+            .then((data: LeaderboardEntry[]) => setLeaderboard(data || []))
             .catch(() => setLeaderboard([]))
             .finally(() => setLbLoading(false))
     }, [activeTab, teamId, lbPeriod])
 
-    const totalPoints = myRewards.reduce((s: number, r: any) => s + (r.points ?? 0), 0)
-    const earnedIds = new Set(myRewards.map((r: any) => r.badge_type))
+    const totalPoints = myRewards.reduce((s, r) => s + (r.points ?? 0), 0)
+    const earnedIds = new Set(myRewards.map((r) => r.badge_type))
     const level = getLevel(totalPoints)
     const nextLevel = LEVEL_THRESHOLDS[LEVEL_THRESHOLDS.indexOf(level) + 1]
     const levelProgress = nextLevel
@@ -153,17 +172,17 @@ export default function RewardsPage() {
     // Calculate week points from rewards awarded in the last 7 days
     const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
     const weekPoints = myRewards
-        .filter((r: any) => r.awarded_at && new Date(r.awarded_at) >= oneWeekAgo)
-        .reduce((s: number, r: any) => s + (r.points ?? 0), 0)
+        .filter((r) => r.awarded_at && new Date(r.awarded_at) >= oneWeekAgo)
+        .reduce((s, r) => s + (r.points ?? 0), 0)
 
     // Calculate streak: consecutive days with at least one reward
     const rewardDates = Array.from(
         new Set(
             myRewards
-                .filter((r: any) => r.awarded_at)
-                .map((r: any) => new Date(r.awarded_at).toISOString().slice(0, 10))
+                .filter((r) => r.awarded_at)
+                .map((r) => new Date(r.awarded_at).toISOString().slice(0, 10))
         )
-    ).sort((a: any, b: any) => b.localeCompare(a)) as string[]
+    ).sort((a, b) => b.localeCompare(a)) as string[]
 
     let streak = 0
     if (rewardDates.length > 0) {
@@ -186,6 +205,23 @@ export default function RewardsPage() {
         { label: 'Rozetler', value: `${earnedIds.size} / ${BADGE_DEFS.length}`, icon: Award, color: 'text-violet-600' },
         { label: 'Aktif Seri', value: `${streak} gün`, icon: Flame, color: 'text-orange-600' },
     ]
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center py-24">
+                <Loader2 size={28} className="animate-spin text-blue-400" />
+            </div>
+        )
+    }
+
+    if (loadError) {
+        return (
+            <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400">
+                <AlertTriangle size={28} className="text-red-400" />
+                <p className="text-sm">Ödül verileri yüklenemedi. Lütfen sayfayı yenileyin.</p>
+            </div>
+        )
+    }
 
     return (
         <div className="space-y-6">
@@ -368,7 +404,7 @@ export default function RewardsPage() {
                         </div>
                     ) : (
                         <div className="divide-y divide-border">
-                            {leaderboard.map((entry: any, i: number) => {
+                            {leaderboard.map((entry, i) => {
                                 const rank = i + 1
                                 const initials = (entry.full_name || '?')
                                     .split(' ')

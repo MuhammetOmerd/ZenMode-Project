@@ -2,10 +2,13 @@
 Auto-discovery prefix: /attachments
 Routes become: /api/attachments/{task_id}, /api/attachments/{attachment_id}/download
 """
+import logging
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+
+_logger = logging.getLogger(__name__)
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -120,8 +123,9 @@ async def delete_attachment(
     if attachment.file_path:
         try:
             Path(attachment.file_path).unlink(missing_ok=True)
-        except Exception:
-            pass
+        except OSError as exc:
+            # Non-fatal — DB record is still removed; log so ops can clean orphaned files
+            _logger.warning("Could not delete attachment file %s: %s", attachment.file_path, exc)
 
     await db.delete(attachment)
     await db.commit()

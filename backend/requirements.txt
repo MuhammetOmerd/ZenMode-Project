@@ -26,6 +26,9 @@ celery==5.3.6
 # OpenAI
 openai==1.10.0
 
+# Rate limiting
+slowapi==0.1.9
+
 # Utilities
 httpx==0.26.0
 python-dotenv==1.0.0

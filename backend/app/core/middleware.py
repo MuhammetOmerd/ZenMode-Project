@@ -1,21 +1,27 @@
 """
-İnsan Dostu HTTP Log Middleware
+HTTP Middleware stack:
 
-Her write isteğini:
-  1. Docker loglarında Türkçe insan dostu format olarak gösterir
-  2. activity_logs DB tablosuna otomatik kaydeder
+1. RequestIDMiddleware  — generates / propagates X-Request-ID on every request.
+   Sets the request_id_var ContextVar so all log lines for a request share the
+   same ID. Responds with the ID in the X-Request-ID header so the frontend can
+   include it in bug reports.
+
+2. HumanReadableLogMiddleware — logs every write operation in human-readable
+   Turkish format and persists to the activity_logs DB table.
 """
 import re
 import asyncio
 import time
 import logging
 from typing import Optional
+from uuid import uuid4
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
 from app.core.security import decode_access_token
+from app.core.logging import request_id_var
 
 logger = logging.getLogger("zenteam.activity")
 
@@ -269,3 +275,31 @@ def _log_error(method: str, path: str, status: int, user: str, ms: float = 0.0) 
 
 def _log_warn(method: str, path: str, status: int, user: str, ms: float = 0.0) -> None:
     logger.warning("⚠️  %-7s %-33s │  %-28s │  %d  │  %.0fms", method, path, user, status, ms)
+
+
+# ─────────────────────────────────────────────────────────────
+# Request ID Middleware
+# ─────────────────────────────────────────────────────────────
+
+class RequestIDMiddleware(BaseHTTPMiddleware):
+    """
+    Attaches a unique X-Request-ID to every request/response pair.
+
+    - If the incoming request already carries X-Request-ID (e.g. set by a
+      frontend tracing library or API gateway), that value is reused.
+    - Otherwise a new UUID4 is generated.
+    - The ID is stored in the request_id_var ContextVar so it is visible to
+      all log lines emitted during that request (see JSONFormatter in logging.py).
+    - The ID is echoed back in the response X-Request-ID header so the client
+      can include it in bug reports / support tickets.
+    """
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        req_id = request.headers.get("X-Request-ID") or str(uuid4())
+        token = request_id_var.set(req_id)
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_var.reset(token)
+        response.headers["X-Request-ID"] = req_id
+        return response

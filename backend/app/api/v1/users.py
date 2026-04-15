@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.team import TeamMember
+from app.api.dependencies import require_team_member
 
 router = APIRouter()
 
@@ -22,6 +23,7 @@ router = APIRouter()
 async def list_users(
     team_id: str = Query(..., description="Team UUID to scope the member list"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> List[dict]:
     """Return all team members for a given team_id with their user profile data."""
@@ -48,6 +50,7 @@ async def get_user(
     user_id: str,
     team_id: str = Query(..., description="Team UUID to scope the lookup"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Return a single team member by user_id within a team."""

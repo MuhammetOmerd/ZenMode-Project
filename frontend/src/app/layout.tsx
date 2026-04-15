@@ -8,6 +8,16 @@ const inter = Inter({ subsets: ['latin'] })
 export const metadata: Metadata = {
     title: 'ZenTeam - AI Powered Team Management',
     description: 'Oyunlaştırmalı AI Destekli Takım Yönetim Sistemi',
+    openGraph: {
+        title: 'ZenTeam - AI Powered Team Management',
+        description: 'Oyunlaştırmalı AI Destekli Takım Yönetim Sistemi',
+        type: 'website',
+    },
+    twitter: {
+        card: 'summary_large_image',
+        title: 'ZenTeam - AI Powered Team Management',
+        description: 'Oyunlaştırmalı AI Destekli Takım Yönetim Sistemi',
+    },
 }
 
 export default function RootLayout({

@@ -12,6 +12,8 @@ from sqlalchemy import select, func
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 from app.models.task import Task, TaskStatus, TaskPriority
 from app.models.risk_scenario import RiskScenario
 from app.models.ai_suggestion import AiSuggestion
@@ -24,6 +26,7 @@ router = APIRouter()
 async def list_risk_assessments(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db)
 ):
     """List risk assessments for a team."""
@@ -70,6 +73,7 @@ async def list_risk_assessments(
 async def analyze_project_risks(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db)
 ):
     """AI-powered project risk analysis."""
@@ -103,6 +107,7 @@ async def analyze_project_risks(
 async def get_critical_path(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db)
 ):
     """Get critical path analysis for project tasks."""
@@ -131,6 +136,7 @@ async def simulate_scenario(
     team_id: str,
     scenario: dict,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db)
 ):
     """Simulate a risk scenario — returns full shape expected by the frontend modal."""
@@ -232,6 +238,7 @@ class ScenarioUpsert(BaseModel):
 async def list_scenarios(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     r = await db.execute(select(RiskScenario).where(RiskScenario.team_id == team_id))
@@ -243,6 +250,7 @@ async def upsert_scenario(
     team_id: str,
     body: ScenarioUpsert,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -263,6 +271,7 @@ async def upsert_scenario(
 async def list_velocity(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     r = await db.execute(select(ProjectVelocity).where(ProjectVelocity.team_id == team_id).order_by(ProjectVelocity.created_at))
@@ -275,6 +284,7 @@ async def list_velocity(
 async def risk_stats(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Derive stat cards from real task data for the risk dashboard."""
@@ -300,6 +310,7 @@ async def risk_stats(
 async def risk_timeline(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Return an empty timeline — populated when tasks have due dates."""
@@ -310,6 +321,7 @@ async def risk_timeline(
 async def risk_heatmap(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Return an empty heatmap grid."""
@@ -320,6 +332,7 @@ async def risk_heatmap(
 async def risk_suggestions(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Return AI suggestions stored for this team."""

@@ -118,8 +118,8 @@ interface AppContextType {
   // Modals
   activeModal: string | null;
   setActiveModal: (modal: string | null) => void;
-  modalData: any;
-  setModalData: (data: any) => void;
+  modalData: unknown;
+  setModalData: (data: unknown) => void;
   isAdmin: boolean;
   setIsAdmin: React.Dispatch<React.SetStateAction<boolean>>;
   toggleRole: () => void;

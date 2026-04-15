@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
+import Image from 'next/image';
 import { ChevronLeft, Search, Plus, MoreVertical, Flame, CheckCircle, Clock, Activity, Target, Bot, AlertTriangle, FileText, Users, Send, Edit2, Hash, Video, Smile, Paperclip, Bold, Italic, Strikethrough, Link, List, Info, MessageSquare, Bell, Rocket, Check } from 'lucide-react';
-import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
+import { useAppContext, Workspace } from '@/components/daily-evaluation/context/AppContext';
 
-export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview' }: { workspace: any, onBack: () => void, initialTab?: string }) {
+export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview' }: { workspace: Workspace, onBack: () => void, initialTab?: string }) {
   const { teamMembers, tasks, updateTask, user, workspaceMessages, addWorkspaceMessage, setCurrentView, setImageToEdit, setActiveModal, updateWorkspace, activeWorkspaceChannel, setActiveWorkspaceChannel } = useAppContext();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [chatMessage, setChatMessage] = useState('');
@@ -274,7 +275,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
                   {workspaceMembers.slice(0, 2).map(member => (
                     <button key={member.id} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors">
                       <div className="relative">
-                        <img src={member.avatar} alt={member.name} className="w-6 h-6 rounded-full object-cover" />
+                        <Image src={member.avatar} alt={member.name} width={24} height={24} className="rounded-full object-cover" unoptimized />
                         <div className="absolute bottom-0 right-0 w-2 h-2 bg-green-500 rounded-full border border-white"></div>
                       </div>
                       {member.name}
@@ -312,7 +313,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
               <div className="flex items-center gap-4">
                 <div className="flex -space-x-2">
                   {workspaceMembers.slice(0, 3).map(m => (
-                    <img key={m.id} src={m.avatar} alt={m.name} className="w-8 h-8 rounded-full border-2 border-white object-cover" />
+                    <Image key={m.id} src={m.avatar} alt={m.name} width={32} height={32} className="rounded-full border-2 border-white object-cover" unoptimized />
                   ))}
                   <div className="w-8 h-8 rounded-full border-2 border-white bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-600 z-10">
                     +{Math.max(0, workspace.members - 3)}
@@ -361,11 +362,13 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
 
                 return (
                   <div key={msg.id} className={`flex gap-4 ${isCurrentUser ? 'flex-row-reverse' : ''}`}>
-                    <img
+                    <Image
                       src={sender.avatar}
                       alt={sender.name}
-                      className="w-10 h-10 rounded-full object-cover border border-slate-200 flex-shrink-0 mt-1"
-                      referrerPolicy="no-referrer"
+                      width={40}
+                      height={40}
+                      className="rounded-full object-cover border border-slate-200 flex-shrink-0 mt-1"
+                      unoptimized
                     />
                     <div className={`flex flex-col ${isCurrentUser ? 'items-end' : 'items-start'} max-w-[80%]`}>
                       <div className={`flex items-baseline gap-2 mb-1.5 ${isCurrentUser ? 'flex-row-reverse' : ''}`}>
@@ -375,7 +378,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
                       <div className={`text-[15px] leading-relaxed ${isCurrentUser ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-800'} px-5 py-3.5 rounded-2xl ${isCurrentUser ? 'rounded-tr-sm' : 'rounded-tl-sm'} shadow-sm`}>
                         {msg.imageUrl && (
                           <div className="mb-3 relative group/img inline-block">
-                            <img src={msg.imageUrl} alt="Shared" className="max-w-sm rounded-xl border border-white/20 object-contain bg-black/5" />
+                            <Image src={msg.imageUrl} alt="Shared" width={400} height={300} className="max-w-sm rounded-xl border border-white/20 object-contain bg-black/5" unoptimized />
                             <button
                               onClick={() => handleEditImage(msg.imageUrl!)}
                               className="absolute top-2 right-2 p-2 bg-white/90 backdrop-blur-sm text-slate-700 rounded-lg shadow-sm opacity-0 group-hover/img:opacity-100 transition-opacity hover:text-blue-600"
@@ -691,7 +694,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-2">
-                              <img src={task.assignee.avatar} alt="Assignee" className="w-6 h-6 rounded-full object-cover" referrerPolicy="no-referrer" />
+                              <Image src={task.assignee.avatar} alt="Assignee" width={24} height={24} className="rounded-full object-cover" unoptimized />
                               <span className="font-medium text-slate-700">{task.assignee.name}</span>
                             </div>
                           </td>
@@ -741,7 +744,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6">
                 {workspaceMembers.map(member => (
                   <div key={member.id} className="p-4 border border-slate-200 rounded-xl flex items-center gap-4 hover:border-blue-300 transition-colors cursor-pointer group">
-                    <img src={member.avatar} alt={member.name} className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm" referrerPolicy="no-referrer" />
+                    <Image src={member.avatar} alt={member.name} width={48} height={48} className="rounded-full object-cover border-2 border-white shadow-sm" unoptimized />
                     <div>
                       <h4 className="font-bold text-slate-800 group-hover:text-blue-600 transition-colors">{member.name}</h4>
                       <p className="text-xs text-slate-500 font-medium">{member.role}</p>

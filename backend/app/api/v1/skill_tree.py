@@ -13,6 +13,8 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.skill import Skill
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 
 router = APIRouter()
 
@@ -104,6 +106,7 @@ async def get_user_skills(
     user_id: str,
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Get all skills for a specific user within a team."""
@@ -120,6 +123,7 @@ async def get_user_skills(
 async def get_team_matrix(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Get full competency matrix for all users in a team."""
@@ -143,6 +147,7 @@ async def create_skill(
     body: SkillCreate,
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Add a new skill to a user's skill tree."""
@@ -180,6 +185,7 @@ async def update_skill(
     body: SkillUpdate,
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Update a skill (must belong to the given team)."""
@@ -208,6 +214,7 @@ async def delete_skill(
     skill_id: str,
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Remove a skill (must belong to the given team)."""
@@ -228,6 +235,7 @@ async def gain_xp(
     body: XPGain,
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Add XP to a skill and auto-level-up if threshold reached."""
@@ -255,6 +263,7 @@ async def ai_skill_gaps(
     user_id: str,
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """AI analysis: which skills are missing or weak for this user."""

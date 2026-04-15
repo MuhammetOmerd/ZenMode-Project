@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.team import TeamMember, TeamRole
+from app.api.dependencies import require_team_member
 from app.services.profile_service import (
     get_member_stats, analyze_performance,
     get_team_ranking, get_contribution_grid,
@@ -82,6 +83,7 @@ class PredictionRequest(BaseModel):
 async def list_team_profiles(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """List team member profiles with summary statistics."""
@@ -126,6 +128,7 @@ async def list_team_profiles(
 async def team_ranking(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Get team member ranking by composite performance score."""
@@ -137,6 +140,7 @@ async def team_ranking(
 async def leader_dashboard(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Leader dashboard — all members' performance + alerts. Owner/Admin only."""
@@ -150,6 +154,7 @@ async def leader_dashboard(
 async def workload_balance(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Analyze workload distribution across the team with rebalancing suggestions."""
@@ -162,6 +167,7 @@ async def task_recommendation(
     team_id: str,
     task_data: TaskRecommendationRequest,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Recommend the best team member to assign a task to (AI-powered)."""
@@ -262,6 +268,7 @@ async def member_comparison(
     user_id: str,
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Compare a member's stats against the team average."""
@@ -275,6 +282,7 @@ async def predict_task_completion(
     team_id: str,
     task_data: PredictionRequest,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Predict how long a member will take to complete a task based on historical data."""
@@ -287,6 +295,7 @@ async def update_member_notes(
     user_id: str,
     notes: NotesUpdate,
     current_user: Annotated[User, Depends(get_current_user)],
+    _member: TeamMember = Depends(require_team_member),
     team_id: str = None,
     db: AsyncSession = Depends(get_db),
 ):

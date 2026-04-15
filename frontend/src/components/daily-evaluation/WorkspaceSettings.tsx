@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { ChevronLeft, Search, Plus, MoreVertical, Link as LinkIcon, Copy, Shield, ShieldAlert, User, Clock, CheckCircle } from 'lucide-react';
-import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
+import { useAppContext, Workspace } from '@/components/daily-evaluation/context/AppContext';
 
-export function WorkspaceSettings({ workspace, onBack }: { workspace: any, onBack: () => void }) {
+export function WorkspaceSettings({ workspace, onBack }: { workspace: Workspace, onBack: () => void }) {
   const { teamMembers } = useAppContext();
   const [activeTab, setActiveTab] = useState('Members');
   const [searchQuery, setSearchQuery] = useState('');
@@ -85,7 +86,7 @@ export function WorkspaceSettings({ workspace, onBack }: { workspace: any, onBac
                       <tr key={member.id} className="bg-white hover:bg-slate-50 transition-colors">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <img src={member.avatar} alt={member.name} className="w-8 h-8 rounded-full object-cover border border-slate-200" referrerPolicy="no-referrer" />
+                            <Image src={member.avatar} alt={member.name} width={32} height={32} className="rounded-full object-cover border border-slate-200" unoptimized />
                             <div className="font-bold text-slate-800">{member.name}</div>
                           </div>
                         </td>

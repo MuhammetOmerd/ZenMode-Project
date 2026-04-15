@@ -1,14 +1,52 @@
 'use client'
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, TrendingUp, Zap, Loader2, X, Activity } from 'lucide-react';
 import { healthApi, dashboardApi } from '@/lib/api';
 import HealthReportModal from '@/components/shared/HealthReportModal';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
-const iconMap = {
+const iconMap: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
   Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, Zap,
 };
+
+interface HealthStat {
+  key: string;
+  title: string;
+  value: string | number;
+  sub_text: string;
+  trend: string;
+  icon: string;
+}
+
+interface HealthDepartment {
+  name: string;
+  score: number;
+  bar_color: string;
+  member_count?: number;
+  health_status?: string;
+}
+
+interface HealthBottleneckNode {
+  id: string;
+  name: string;
+  task_count: number;
+  status: string;
+  is_center: boolean;
+  delay?: string | number;
+  is_critical?: boolean;
+}
+
+interface HealthROIItem {
+  id: string;
+  name: string;
+  icon: string;
+  dev_cost: string | number;
+  adoption_rate: string | number;
+  revenue_impact: string | number;
+  health_status: string;
+  period_days?: number;
+}
 
 interface AllDepartmentsModalProps {
   isOpen: boolean;
@@ -68,18 +106,22 @@ export default function HealthMatrixPage() {
   const [showAllDepts, setShowAllDepts] = useState(false);
   const [roiFilter, setRoiFilter] = useState('30');
 
-  const [stats, setStats] = useState<any[]>([]);
-  const [departments, setDepartments] = useState<any[]>([]);
-  const [roiItems, setRoiItems] = useState<any[]>([]);
-  const [mapNodes, setMapNodes] = useState<any[]>([]);
-  const [aiInsight, setAiInsight] = useState<any>(null);
+  const [stats, setStats] = useState<HealthStat[]>([]);
+  const [departments, setDepartments] = useState<HealthDepartment[]>([]);
+  const [roiItems, setRoiItems] = useState<HealthROIItem[]>([]);
+  const [mapNodes, setMapNodes] = useState<HealthBottleneckNode[]>([]);
+  const [aiInsight, setAiInsight] = useState<Record<string, unknown> | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
-  const [summary, setSummary] = useState<any>(null);
+  const [summary, setSummary] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const loadCancelledRef = useRef(false);
+
   useEffect(() => {
     if (!teamId) return;
+    loadCancelledRef.current = false;
+
     const load = async () => {
       setLoading(true);
       setError(null);
@@ -91,15 +133,17 @@ export default function HealthMatrixPage() {
           healthApi.bottleneckMap(teamId),
           dashboardApi.summary(teamId),
         ]);
+        if (loadCancelledRef.current) return;
         setStats(statsData || []);
         setDepartments(deptsData || []);
         setRoiItems(roiData || []);
         setMapNodes(bottleneckData || []);
         setSummary(summaryData || null);
       } catch (err: any) {
+        if (loadCancelledRef.current) return;
         setError(err?.message || 'Veriler yüklenirken hata oluştu');
       } finally {
-        setLoading(false);
+        if (!loadCancelledRef.current) setLoading(false);
       }
     };
     load();
@@ -110,14 +154,17 @@ export default function HealthMatrixPage() {
       setAiLoading(true);
       try {
         const aiData = await healthApi.aiInsight(teamId);
+        if (loadCancelledRef.current) return;
         setAiInsight(aiData || null);
       } catch {
         // Silently fail, show placeholder
       } finally {
-        setAiLoading(false);
+        if (!loadCancelledRef.current) setAiLoading(false);
       }
     };
     loadAI();
+
+    return () => { loadCancelledRef.current = true; };
   }, [teamId]);
 
   if (loading) {
@@ -169,8 +216,8 @@ export default function HealthMatrixPage() {
     );
   }
 
-  const centerNode = mapNodes.find((n: any) => n.is_center);
-  const edgeNodes = mapNodes.filter((n: any) => !n.is_center);
+  const centerNode = mapNodes.find((n) => n.is_center);
+  const edgeNodes = mapNodes.filter((n) => !n.is_center);
 
   // Filter ROI items based on selection (mock filtering by hiding some items if 30 days is selected)
   const filteredRoi = roiFilter === '30' ? roiItems.slice(0, 3) : roiItems;
@@ -192,8 +239,8 @@ export default function HealthMatrixPage() {
 
       {/* Top Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        {stats.map((stat: any, idx: number) => {
-          const IconComp = (iconMap as any)[stat.icon] || Heart;
+        {stats.map((stat, idx) => {
+          const IconComp = iconMap[stat.icon] || Heart;
           return (
             <motion.div
               key={`health-stat-${idx}`}
@@ -224,7 +271,7 @@ export default function HealthMatrixPage() {
           </div>
 
           <div className="space-y-5 flex-1">
-            {departments.slice(0, 4).map((dept: any) => (
+            {departments.slice(0, 4).map((dept) => (
               <div key={dept.name} className="group">
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-[13px] font-medium text-slate-600 dark:text-slate-400">{dept.name}</span>
@@ -330,7 +377,7 @@ export default function HealthMatrixPage() {
             </div>
           ) : (
             <div className="flex-1 flex flex-col gap-3 min-h-[200px]">
-              {mapNodes.map((node: any) => {
+              {mapNodes.map((node) => {
                 const statusConfig = {
                   healthy: { bar: 'bg-emerald-500', text: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-900/20', border: 'border-emerald-200 dark:border-emerald-800', label: 'Sağlıklı' },
                   warning: { bar: 'bg-amber-400', text: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-900/20', border: 'border-amber-200 dark:border-amber-800', label: 'Uyarı' },
@@ -338,7 +385,7 @@ export default function HealthMatrixPage() {
                   empty: { bar: 'bg-slate-300', text: 'text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800', border: 'border-slate-200 dark:border-slate-700', label: 'Boş' },
                 };
                 const cfg = statusConfig[node.status as keyof typeof statusConfig] || statusConfig.empty;
-                const maxCount = Math.max(...mapNodes.map((n: any) => n.task_count), 1);
+                const maxCount = Math.max(...mapNodes.map((n) => n.task_count), 1);
                 const pct = Math.round((node.task_count / maxCount) * 100);
 
                 return (
@@ -392,8 +439,8 @@ export default function HealthMatrixPage() {
               </tr>
             </thead>
             <tbody className="text-[13px]">
-              {filteredRoi.map((item: any, i: number) => {
-                const IconComp = (iconMap as any)[item.icon] || BrainCircuit;
+              {filteredRoi.map((item, i) => {
+                const IconComp = iconMap[item.icon] || BrainCircuit;
                 const colorMap = {
                   emerald: { text: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-200/60', dot: 'bg-emerald-500/100' },
                   blue: { text: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-200/60', dot: 'bg-blue-500/100' },

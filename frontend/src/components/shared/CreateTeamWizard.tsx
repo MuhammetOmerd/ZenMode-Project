@@ -5,11 +5,11 @@ import {
     Rocket, Info, ArrowRight, AlertTriangle, Flame, Plus, Users,
     X, Trash2, ShieldCheck, User,
 } from 'lucide-react';
-import { teamsApi } from '@/lib/api';
+import { teamsApi, Team } from '@/lib/api';
 
 interface CreateTeamWizardProps {
     onClose: () => void;
-    onCreated: (team: any) => void;
+    onCreated: (team: Team) => void;
 }
 
 interface InviteRow {

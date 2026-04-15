@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.daily_report import DailyReport
+from app.models.team import TeamMember
 from app.schemas.daily_report import DailyReportCreate, DailyReportResponse
 from app.services.ai_service import analyze_report
 
@@ -56,6 +57,16 @@ async def submit_daily_report(
     Submit a daily report.
     AI analysis is performed synchronously and the result is stored with the report.
     """
+    # Verify the caller is a member of the target team before writing
+    membership = await db.execute(
+        select(TeamMember).where(
+            TeamMember.team_id == report_data.team_id,
+            TeamMember.user_id == current_user.id,
+        )
+    )
+    if membership.scalar_one_or_none() is None:
+        raise HTTPException(status_code=403, detail="Bu takıma erişim yetkiniz yok")
+
     # Check for duplicate report on the same date & team
     existing = await db.execute(
         select(DailyReport).where(

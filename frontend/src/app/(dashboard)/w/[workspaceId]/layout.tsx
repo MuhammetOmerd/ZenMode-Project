@@ -44,7 +44,10 @@ export default function WorkspaceLayout({
                     industry: team.industry,
                     member_count: team.member_count ?? team.members?.length ?? 0,
                 })
-            } catch {
+            } catch (err) {
+                if (process.env.NODE_ENV !== 'production') {
+                    console.error('[WorkspaceLayout] Failed to load workspace:', err)
+                }
                 router.replace('/workspaces')
             }
         }

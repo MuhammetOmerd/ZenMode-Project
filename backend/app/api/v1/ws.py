@@ -16,7 +16,7 @@ import asyncio
 import contextlib
 import json
 from datetime import datetime, timezone
-from typing import Dict
+from typing import Dict, Optional
 
 import redis.asyncio as aioredis
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
@@ -34,6 +34,14 @@ router = APIRouter()
 # Connection Manager
 # ---------------------------------------------------------------------------
 
+# Maximum concurrent WebSocket connections allowed per team room.
+# Prevents memory exhaustion from reconnect-storms or abnormally large teams.
+MAX_CONNECTIONS_PER_TEAM = 50
+
+# Hard cap across all teams (guards against total FD / memory exhaustion).
+MAX_CONNECTIONS_GLOBAL = 500
+
+
 class ConnectionManager:
     """In-memory registry of active WebSocket connections, keyed by team."""
 
@@ -47,17 +55,40 @@ class ConnectionManager:
 
     # -- Connection lifecycle ------------------------------------------------
 
+    def total_connections(self) -> int:
+        """Count of all open sockets across every team."""
+        return sum(
+            len(sockets)
+            for user_map in self._rooms.values()
+            for sockets in user_map.values()
+        )
+
+    def team_connections(self, team_id: str) -> int:
+        """Count of open sockets in a specific team's room."""
+        return sum(len(s) for s in self._rooms.get(team_id, {}).values())
+
     async def connect(
         self,
         ws: WebSocket,
         team_id: str,
         user_id: str,
         user_name: str,
-    ) -> None:
+    ) -> bool:
+        """
+        Accept the WebSocket and register it.
+
+        Returns True on success, False if a capacity limit was hit
+        (caller should close the socket with code 4008).
+        """
+        if self.total_connections() >= MAX_CONNECTIONS_GLOBAL:
+            return False
+        if self.team_connections(team_id) >= MAX_CONNECTIONS_PER_TEAM:
+            return False
         await ws.accept()
         self._rooms.setdefault(team_id, {}).setdefault(user_id, []).append(ws)
         self._names.setdefault(team_id, {})[user_id] = user_name
         self._pages.setdefault(team_id, {}).setdefault(user_id, "")
+        return True
 
     def disconnect(self, ws: WebSocket, team_id: str, user_id: str) -> None:
         try:
@@ -165,6 +196,29 @@ async def _user_from_token(token: str) -> User | None:
         return result.scalar_one_or_none()
 
 
+async def _user_from_ticket(ticket: str) -> User | None:
+    """Redeem a single-use ws_ticket from Redis → User.
+
+    The ticket is deleted immediately after first use so it cannot be reused.
+    Returns None if the ticket is expired, unknown, or the user no longer exists.
+    """
+    client = aioredis.from_url(
+        settings.REDIS_URL, encoding="utf-8", decode_responses=True
+    )
+    try:
+        key = f"ws_ticket:{ticket}"
+        # GETDEL: atomic fetch + delete — prevents race-condition reuse
+        user_id = await client.getdel(key)
+    finally:
+        await client.aclose()
+
+    if not user_id:
+        return None
+    async with async_session_maker() as db:
+        result = await db.execute(select(User).where(User.id == user_id))
+        return result.scalar_one_or_none()
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -189,22 +243,35 @@ def _make_presence_msg(team_id: str, actor_id: str) -> str:
 async def ws_endpoint(
     websocket: WebSocket,
     team_id: str,
-    token: str = Query(..., description="JWT access token"),
+    ticket: Optional[str] = Query(None, description="Short-lived WS ticket from /api/auth/ws-ticket"),
+    token: Optional[str] = Query(None, description="JWT access token (legacy, prefer ticket)"),
 ) -> None:
     """
     Establish a real-time WebSocket connection for *team_id*.
 
-    The client must pass a valid JWT via the ``token`` query parameter.
-    On successful auth the socket is added to the team room, a Redis
-    listener is started (or reused), and a ``presence.update`` event is
-    broadcast to everyone in the room.
+    Preferred auth: pass a short-lived ``ticket`` obtained from
+    POST /api/auth/ws-ticket. The ticket is single-use and expires in 30 s,
+    so it is never visible in server logs or browser history after the handshake.
+
+    Legacy auth: pass the JWT directly as ``token`` (still supported for
+    backwards compatibility but exposes the long-lived token in the URL).
     """
-    user = await _user_from_token(token)
+    user: User | None = None
+    if ticket:
+        user = await _user_from_ticket(ticket)
+    elif token:
+        user = await _user_from_token(token)
+
     if not user:
         await websocket.close(code=4001)
         return
 
-    await manager.connect(websocket, team_id, user.id, user.full_name)
+    connected = await manager.connect(websocket, team_id, user.id, user.full_name)
+    if not connected:
+        # 4008: capacity limit exceeded — client should show "room full" message
+        await websocket.close(code=4008)
+        return
+
     _ensure_listener(team_id)
 
     # Announce arrival

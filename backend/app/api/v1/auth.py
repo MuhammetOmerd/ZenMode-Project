@@ -3,8 +3,10 @@ Authentication Routes
 """
 from datetime import timedelta
 from typing import Annotated
+import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,9 +14,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import verify_password, get_password_hash, create_access_token, decode_access_token
 from app.core.middleware import register_user_name
+from app.core.limiter import limiter
 from app.config import settings
 from app.models.user import User
 from app.schemas.user import UserCreate, UserResponse, Token, UserUpdate, UserPasswordUpdate
+
+class WsTicketOut(BaseModel):
+    ticket: str
+
+
+# Lazy import — only needed for the ws-ticket endpoint
+def _get_redis():
+    import redis.asyncio as aioredis
+    return aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
 
 router = APIRouter()
 
@@ -40,7 +52,7 @@ async def get_current_user(
     if user_id is None:
         raise credentials_exception
     
-    result = await db.execute(select(User).where(User.id == user_id))
+    result = await db.execute(select(User).where(User.id == str(user_id)))
     user = result.scalar_one_or_none()
     
     if user is None:
@@ -53,7 +65,9 @@ async def get_current_user(
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute")
 async def register(
+    request: Request,
     user_data: UserCreate,
     db: AsyncSession = Depends(get_db)
 ):
@@ -80,7 +94,9 @@ async def register(
 
 
 @router.post("/login", response_model=Token)
+@limiter.limit("5/minute")
 async def login(
+    request: Request,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: AsyncSession = Depends(get_db)
 ):
@@ -99,9 +115,9 @@ async def login(
     # Kullanıcı adını hemen cache'e al
     register_user_name(str(user.id), user.full_name or user.email)
 
-    # Create token
+    # Create token — ensure user.id is serialised as a plain string
     access_token = create_access_token(
-        data={"sub": user.id},
+        data={"sub": str(user.id)},
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
 
@@ -152,5 +168,30 @@ async def update_password(
     current_user.hashed_password = get_password_hash(password_data.new_password)
     db.add(current_user)
     await db.commit()
-    
+
     return {"message": "Password updated successfully"}
+
+
+@router.post("/ws-ticket", response_model=WsTicketOut)
+async def issue_ws_ticket(
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    """Issue a short-lived opaque ticket for WebSocket authentication.
+
+    The client exchanges this ticket for a WS connection within 30 seconds.
+    This avoids putting the long-lived JWT in the ws:// URL where it would
+    appear in server logs, browser history, and referrer headers.
+
+    Flow:
+        1. Client calls POST /api/auth/ws-ticket (authenticated with Bearer JWT)
+        2. Server stores ticket → user_id mapping in Redis (TTL 30 s)
+        3. Client connects: ws://backend/api/ws/{team_id}?ticket=<ticket>
+        4. WS endpoint redeems ticket (single-use), deletes it from Redis
+    """
+    ticket = secrets.token_urlsafe(32)
+    redis = _get_redis()
+    try:
+        await redis.set(f"ws_ticket:{ticket}", current_user.id, ex=30)
+    finally:
+        await redis.aclose()
+    return {"ticket": ticket}

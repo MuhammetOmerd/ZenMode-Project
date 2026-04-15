@@ -7,10 +7,61 @@ import {
 } from 'lucide-react';
 import { healthApi, dashboardApi } from './lib/api';
 
-export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
+interface HealthReportModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    teamId?: string;
+}
+
+interface HealthStat {
+    key: string;
+    title: string;
+    value: string | number;
+    sub_text: string;
+    trend: string;
+}
+
+interface HealthDepartment {
+    id: string;
+    name: string;
+    score: number;
+    member_count?: number;
+    avg_mood?: number;
+    task_completion?: number;
+    health_status?: string;
+}
+
+interface HealthBottleneck {
+    id: string;
+    name: string;
+    delay: string | number;
+    is_critical: boolean;
+    is_center: boolean;
+}
+
+interface HealthROIItem {
+    id: string;
+    name: string;
+    dev_cost: string | number;
+    adoption_rate: string | number;
+    revenue_impact: string | number;
+    health_status: string;
+}
+
+interface ReportData {
+    stats: HealthStat[];
+    departments: HealthDepartment[];
+    roi: HealthROIItem[];
+    bottleneckMap: HealthBottleneck[];
+    aiInsight: Record<string, unknown>;
+    summary: Record<string, unknown>;
+    generatedAt: string;
+}
+
+export default function HealthReportModal({ isOpen, onClose, teamId = '' }: HealthReportModalProps) {
     const [loading, setLoading] = useState(true);
-    const [reportData, setReportData] = useState(null);
-    const reportRef = useRef(null);
+    const [reportData, setReportData] = useState<ReportData | null>(null);
+    const reportRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (!isOpen || !teamId) return;
@@ -93,21 +144,21 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }) {
         text += `Toplam Gecikme: ${summary?.totalDelayDays ?? '—'} İş Günü\n\n`;
 
         text += `SAĞLIK İSTATİSTİKLERİ\n${'─'.repeat(30)}\n`;
-        stats.forEach(s => { text += `  ${s.title}: ${s.value} ${s.sub_text} (${s.trend})\n`; });
+        stats.forEach((s) => { text += `  ${s.title}: ${s.value} ${s.sub_text} (${s.trend})\n`; });
         text += '\n';
 
         text += `DEPARTMAN SKORLARI\n${'─'.repeat(30)}\n`;
-        departments.forEach(d => { text += `  ${d.name}: ${d.score}/100\n`; });
+        departments.forEach((d) => { text += `  ${d.name}: ${d.score}/100\n`; });
         text += '\n';
 
         text += `DARBOĞAZ HARİTASI\n${'─'.repeat(30)}\n`;
-        bottleneckMap.forEach(n => {
+        bottleneckMap.forEach((n) => {
             text += `  ${n.name}: ${n.delay}${n.is_critical ? ' [KRİTİK]' : ''}${n.is_center ? ' [MERKEZ]' : ''}\n`;
         });
         text += '\n';
 
         text += `ROI & ETKİ İZLEYİCİ\n${'─'.repeat(30)}\n`;
-        roi.forEach(r => {
+        roi.forEach((r) => {
             text += `  ${r.name} | Maliyet: ${r.dev_cost} | Benimseme: ${r.adoption_rate} | Gelir: ${r.revenue_impact} | Durum: ${r.health_status}\n`;
         });
         text += '\n';

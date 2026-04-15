@@ -1,6 +1,6 @@
 # backend/app/api/v1/columns.py
 """Columns API — Kanban board columns scoped to a team."""
-from typing import Optional
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,12 +8,25 @@ from sqlalchemy import select, update
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user
+from app.api.dependencies import require_team_member
 from app.models.user import User
+from app.models.team import TeamMember
 from app.models.column import Column
 from app.models.task import Task
 from app.services.event_publisher import publish_event
 
 router = APIRouter()
+
+
+class ColumnOut(BaseModel):
+    id: str
+    title: str
+    position: int
+    team_id: str
+    created_at: str
+    updated_at: str
+
+    model_config = {"from_attributes": True}
 
 
 class ColumnCreate(BaseModel):
@@ -37,10 +50,11 @@ def _col_out(col: Column) -> dict:
     }
 
 
-@router.get("")
+@router.get("", response_model=List[ColumnOut])
 async def list_columns(
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -49,11 +63,12 @@ async def list_columns(
     return [_col_out(c) for c in result.scalars().all()]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=ColumnOut)
 async def create_column(
     team_id: str,
     body: ColumnCreate,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     col = Column(team_id=team_id, title=body.title, position=body.position)
@@ -64,12 +79,13 @@ async def create_column(
     return _col_out(col)
 
 
-@router.put("/{col_id}")
+@router.put("/{col_id}", response_model=ColumnOut)
 async def update_column(
     col_id: str,
     team_id: str,
     body: ColumnUpdate,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -93,6 +109,7 @@ async def delete_column(
     col_id: str,
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(

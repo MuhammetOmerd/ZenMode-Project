@@ -14,6 +14,8 @@ from app.core.database import get_db
 from app.core.redis import get_redis
 from app.api.v1.auth import get_current_user
 from app.models.user import User
+from app.api.dependencies import require_team_member
+from app.models.team import TeamMember
 from app.models.task import Task
 from app.models.column import Column
 from app.models.dashboard_stat import DashboardStat
@@ -42,6 +44,7 @@ class StatUpsert(BaseModel):
 async def get_summary(
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
     redis=Depends(get_redis),
 ):
@@ -90,6 +93,7 @@ async def upsert_stat(
     team_id: str,
     body: StatUpsert,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
 ):
     """Upsert a custom dashboard stat for a team."""
@@ -108,6 +112,7 @@ async def upsert_stat(
 async def get_my_day(
     team_id: str,
     current_user: User = Depends(get_current_user),
+    _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
     redis=Depends(get_redis),
 ):
