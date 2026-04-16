@@ -145,57 +145,49 @@ export default function DashboardPage() {
         } catch { /* ignore */ }
     }
 
-    useEffect(() => {
-        // AbortController cancels in-flight fetch when workspace changes,
-        // preventing stale responses from overwriting fresh state.
-        const controller = new AbortController()
-        let cancelled = false
+    const fetchAll = useCallback(async (isInitial = false) => {
+        if (!isInitial) setLoading(true)
+        setError(null)
 
-        const run = async () => {
-            setLoading(true)
-            setError(null)
+        const errors: DashboardData['errors'] = {}
+        let summary: Record<string, unknown> | null = null
+        let stats: TaskStats | null = null
+        let activities: ActivityLogEntry[] = []
+        let unreadCount = 0
+        const teamId = activeWorkspace?.id || ''
 
-            const errors: DashboardData['errors'] = {}
-            let summary: Record<string, unknown> | null = null
-            let stats: TaskStats | null = null
-            let activities: ActivityLogEntry[] = []
-            let unreadCount = 0
-            const teamId = activeWorkspace?.id || ''
+        try { summary = teamId ? await dashboardApi.summary(teamId) : null } catch (e: any) { errors.summary = e?.message || 'Özet yüklenemedi' }
+        try { stats = teamId ? await tasksApi.stats(teamId) : null } catch (e: any) { errors.stats = e?.message || 'Görev istatistikleri yüklenemedi' }
+        try {
+            const raw = teamId ? await activityApi.list(teamId, { limit: 6 }) : []
+            activities = Array.isArray(raw) ? raw : []
+        } catch (e: any) { errors.activities = e?.message || 'Aktiviteler yüklenemedi' }
+        try {
+            const unread = teamId ? await notificationsApi.unreadCount(teamId) : { count: 0 }
+            unreadCount = unread?.count ?? 0
+        } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
 
-            try { summary = teamId ? await dashboardApi.summary(teamId) : null } catch (e: any) { errors.summary = e?.message || 'Özet yüklenemedi' }
-            try { stats = teamId ? await tasksApi.stats(teamId) : null } catch (e: any) { errors.stats = e?.message || 'Görev istatistikleri yüklenemedi' }
-            try {
-                const raw = teamId ? await activityApi.list(teamId, { limit: 6 }) : []
-                activities = Array.isArray(raw) ? raw : []
-            } catch (e: any) { errors.activities = e?.message || 'Aktiviteler yüklenemedi' }
-            try {
-                const unread = teamId ? await notificationsApi.unreadCount(teamId) : { count: 0 }
-                unreadCount = unread?.count ?? 0
-            } catch (e: any) { errors.unreadCount = e?.message || 'Bildirimler yüklenemedi' }
+        let teamsList: TeamDetail[] = []
+        try {
+            teamsList = await teamsApi.list()
+        } catch { /* ignore */ }
 
-            let teamsList: TeamDetail[] = []
-            try {
-                teamsList = await teamsApi.list()
-            } catch { /* ignore */ }
+        setTeams(teamsList)
+        setData({ summary, stats, activities, unreadCount, errors })
 
-            if (cancelled) return  // workspace changed before this resolved
-
-            setTeams(teamsList)
-            setData({ summary, stats, activities, unreadCount, errors })
-
-            if (!summary && !stats && activities.length === 0 && unreadCount === 0 && Object.keys(errors).length === 4) {
-                setError('Tüm veriler yüklenirken hata oluştu')
-            }
-            setLoading(false)
-
-            const myDayTeamId = activeWorkspace?.id || teamsList[0]?.id
-            if (myDayTeamId && !cancelled) fetchMyDay(myDayTeamId)
+        if (!summary && !stats && activities.length === 0 && unreadCount === 0 && Object.keys(errors).length === 4) {
+            setError('Tüm veriler yüklenirken hata oluştu')
         }
+        setLoading(false)
 
-        run()
-        return () => { cancelled = true; controller.abort() }
+        const myDayTeamId = activeWorkspace?.id || teamsList[0]?.id
+        if (myDayTeamId) fetchMyDay(myDayTeamId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeWorkspace?.id])
+
+    useEffect(() => {
+        fetchAll(true)
+    }, [fetchAll])
 
     // useMemo prevents rebuilding these arrays on every parent state update
     // (data, loading, teams etc.) — only re-computes when wsPrefix or moduleOrder changes
@@ -228,29 +220,6 @@ export default function DashboardPage() {
     const today = new Date().toLocaleDateString('tr-TR', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     })
-
-    if (loading) {
-        return <DashboardSkeleton />
-    }
-
-    if (error) {
-        return (
-            <div className="h-full flex items-center justify-center">
-                <div className="text-center">
-                    <AlertTriangle size={32} className="text-red-600 dark:text-red-400 mx-auto mb-3" />
-                    <p className="text-sm text-slate-500 dark:text-slate-400">{error}</p>
-                    <button onClick={fetchAll} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500 transition-colors">
-                        Tekrar Dene
-                    </button>
-                </div>
-            </div>
-        )
-    }
-
-    const summary = data?.summary
-    const stats = data?.stats
-    const activities = data?.activities ?? []
-    const unreadCount = data?.unreadCount ?? 0
 
     const handleModuleDragStart = (idx: number) => { dragIndex.current = idx }
     const handleModuleDragOver = (e: React.DragEvent, idx: number) => {
@@ -307,6 +276,30 @@ export default function DashboardPage() {
         document.addEventListener('pointerup', onUp)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
+
+    if (loading) {
+        return <DashboardSkeleton />
+    }
+
+    if (error) {
+        return (
+            <div className="h-full flex items-center justify-center">
+                <div className="text-center">
+                    <AlertTriangle size={32} className="text-red-600 dark:text-red-400 mx-auto mb-3" />
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{error}</p>
+                    <button onClick={fetchAll} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500 transition-colors">
+                        Tekrar Dene
+                    </button>
+                </div>
+            </div>
+        )
+    }
+
+    const summary = data?.summary
+    const stats = data?.stats
+    const activities = data?.activities ?? []
+    const unreadCount = data?.unreadCount ?? 0
+
 
     const activityCategoryStyle: Record<string, { bg: string; border: string; text: string }> = {
         task:    { bg: 'bg-blue-50 dark:bg-blue-900/20',    border: 'border-blue-200 dark:border-blue-700',    text: 'text-blue-600 dark:text-blue-400' },
