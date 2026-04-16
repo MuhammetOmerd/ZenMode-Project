@@ -1,6 +1,6 @@
 # backend/app/api/v1/notifications.py
 """Notifications API — scoped to a team."""
-from typing import Optional
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +22,20 @@ class NotifCreate(BaseModel):
     user_id: Optional[str] = None
 
 
+class NotifOut(BaseModel):
+    id: str
+    message: str
+    type: str
+    is_read: int
+    user_id: Optional[str] = None
+    team_id: str
+    created_at: str
+
+
+class UnreadCountOut(BaseModel):
+    count: int
+
+
 def _out(n: Notification) -> dict:
     return {
         "id": n.id, "message": n.message, "type": n.type,
@@ -31,7 +45,7 @@ def _out(n: Notification) -> dict:
     }
 
 
-@router.get("")
+@router.get("", response_model=List[NotifOut])
 async def list_notifications(
     team_id: str,
     unread_only: bool = False,
@@ -47,7 +61,7 @@ async def list_notifications(
     return [_out(n) for n in r.scalars().all()]
 
 
-@router.get("/unread-count")
+@router.get("/unread-count", response_model=UnreadCountOut)
 async def unread_count(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -66,7 +80,7 @@ async def unread_count(
     return {"count": r.scalar() or 0}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=NotifOut)
 async def create_notification(
     team_id: str,
     body: NotifCreate,

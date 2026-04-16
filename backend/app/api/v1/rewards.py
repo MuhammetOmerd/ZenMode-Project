@@ -14,8 +14,16 @@ from app.schemas.reward import RewardResponse, RewardCreate
 from app.models.reward import Reward, BadgeType
 from app.api.dependencies import require_team_member
 from app.models.team import TeamMember
+from pydantic import BaseModel
 
 router = APIRouter()
+
+
+class LeaderboardEntryOut(BaseModel):
+    user_id: str
+    full_name: Optional[str] = None
+    total_points: int
+    total_badges: int
 
 
 @router.get("", response_model=List[RewardResponse])
@@ -34,7 +42,7 @@ async def list_rewards(
     return rewards
 
 
-@router.get("/leaderboard")
+@router.get("/leaderboard", response_model=List[LeaderboardEntryOut])
 async def get_leaderboard(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],

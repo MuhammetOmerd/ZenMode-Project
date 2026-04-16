@@ -1,6 +1,6 @@
 # backend/app/api/v1/workflow.py
 """Workflow API — nodes, dependencies, bottlenecks scoped to a team."""
-from typing import Optional
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,6 +53,33 @@ class BottleneckCreate(BaseModel):
     assigned_to: Optional[str] = None
 
 
+class WorkflowNodeOut(BaseModel):
+    id: str
+    name: str
+    department_name: Optional[str] = None
+    progress: int
+    status: str
+    x: float
+    y: float
+    team_id: str
+
+
+class WorkflowDepOut(BaseModel):
+    id: str
+    source_id: str
+    target_id: str
+    team_id: str
+
+
+class BottleneckOut(BaseModel):
+    id: str
+    name: str
+    severity: str
+    delay_days: int
+    assigned_to: Optional[str] = None
+    team_id: str
+
+
 def _node_out(n: WorkflowNode) -> dict:
     return {
         "id": n.id, "name": n.name, "department_name": n.department_name,
@@ -74,13 +101,13 @@ def _bn_out(b: Bottleneck) -> dict:
 
 # ── Nodes ─────────────────────────────────────────────────────────
 
-@router.get("/nodes")
+@router.get("/nodes", response_model=List[WorkflowNodeOut])
 async def list_nodes(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(WorkflowNode).where(WorkflowNode.team_id == team_id))
     return [_node_out(n) for n in r.scalars().all()]
 
 
-@router.post("/nodes", status_code=201)
+@router.post("/nodes", status_code=201, response_model=WorkflowNodeOut)
 async def create_node(team_id: str, body: NodeCreate, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     node = WorkflowNode(team_id=team_id, **body.model_dump())
     db.add(node)
@@ -90,7 +117,7 @@ async def create_node(team_id: str, body: NodeCreate, current_user: User = Depen
     return _node_out(node)
 
 
-@router.put("/nodes/{node_id}")
+@router.put("/nodes/{node_id}", response_model=WorkflowNodeOut)
 async def update_node(node_id: str, team_id: str, body: NodeUpdate, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(WorkflowNode).where(WorkflowNode.id == node_id, WorkflowNode.team_id == team_id))
     node = r.scalar_one_or_none()
@@ -117,13 +144,13 @@ async def delete_node(node_id: str, team_id: str, current_user: User = Depends(g
 
 # ── Dependencies ──────────────────────────────────────────────────
 
-@router.get("/dependencies")
+@router.get("/dependencies", response_model=List[WorkflowDepOut])
 async def list_deps(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(WorkflowDependency).where(WorkflowDependency.team_id == team_id))
     return [_dep_out(d) for d in r.scalars().all()]
 
 
-@router.post("/dependencies", status_code=201)
+@router.post("/dependencies", status_code=201, response_model=WorkflowDepOut)
 async def create_dep(team_id: str, body: DepCreate, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     dep = WorkflowDependency(team_id=team_id, source_id=body.source_id, target_id=body.target_id)
     db.add(dep)
@@ -146,13 +173,13 @@ async def delete_dep(dep_id: str, team_id: str, current_user: User = Depends(get
 
 # ── Bottlenecks ───────────────────────────────────────────────────
 
-@router.get("/bottlenecks")
+@router.get("/bottlenecks", response_model=List[BottleneckOut])
 async def list_bottlenecks(team_id: str, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     r = await db.execute(select(Bottleneck).where(Bottleneck.team_id == team_id))
     return [_bn_out(b) for b in r.scalars().all()]
 
 
-@router.post("/bottlenecks", status_code=201)
+@router.post("/bottlenecks", status_code=201, response_model=BottleneckOut)
 async def create_bottleneck(team_id: str, body: BottleneckCreate, current_user: User = Depends(get_current_user), _member: TeamMember = Depends(require_team_member), db: AsyncSession = Depends(get_db)):
     bn = Bottleneck(team_id=team_id, **body.model_dump())
     db.add(bn)

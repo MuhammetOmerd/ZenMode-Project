@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +29,24 @@ class MoodSubmit(BaseModel):
     energy_level: Optional[int] = Field(None, ge=1, le=5)
     stress_level: Optional[int] = Field(None, ge=1, le=5)
     team_id: Optional[str] = None
+
+
+class MoodEntryOut(BaseModel):
+    id: str
+    user_id: str
+    team_id: Optional[str] = None
+    score: int
+    note: str
+    energy_level: Optional[int] = None
+    stress_level: Optional[int] = None
+    date: str
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class TodayMoodOut(BaseModel):
+    submitted: bool
+    entry: Optional[MoodEntryOut] = None
 
 
 # ── Mood labels and emoji mapping ───────────────────────────────
@@ -94,7 +113,7 @@ async def get_mood_labels():
     return MOOD_LABELS
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=MoodEntryOut)
 async def submit_mood(
     body: MoodSubmit,
     current_user: User = Depends(get_current_user),
@@ -140,7 +159,7 @@ async def submit_mood(
     return _entry_to_dict(entry)
 
 
-@router.get("/today/{user_id}")
+@router.get("/today/{user_id}", response_model=TodayMoodOut)
 async def get_today_mood(
     user_id: str,
     current_user: User = Depends(get_current_user),
