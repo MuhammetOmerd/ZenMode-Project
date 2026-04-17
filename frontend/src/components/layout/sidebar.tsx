@@ -2,16 +2,18 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
     LayoutDashboard, CheckSquare, FileText, Users, AlertTriangle,
     Trophy, Settings, LogOut, Activity, Network, Inbox, Download,
     Folder, Sparkles, Clock, GitBranch, Smile, X,
     BarChart2,
 } from 'lucide-react'
+import { AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { notificationsApi } from '@/lib/api'
+import { WorkspaceFlyout } from '@/components/layout/WorkspaceFlyout'
 
 const globalNavItems = [
     { href: '/workspaces', icon: Folder, label: 'Çalışma Alanları' },
@@ -47,6 +49,24 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
     const { user, logout } = useAuthStore()
     const { activeWorkspace } = useWorkspaceStore()
     const [unreadCount, setUnreadCount] = useState(0)
+
+    // Workspace flyout
+    const [flyoutOpen, setFlyoutOpen] = useState(false)
+    const [flyoutAnchorY, setFlyoutAnchorY] = useState(0)
+    const flyoutTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const workspaceLinkRef = useRef<HTMLAnchorElement>(null)
+
+    const openFlyout = () => {
+        if (flyoutTimer.current) clearTimeout(flyoutTimer.current)
+        if (workspaceLinkRef.current) {
+            setFlyoutAnchorY(workspaceLinkRef.current.getBoundingClientRect().top)
+        }
+        setFlyoutOpen(true)
+    }
+
+    const closeFlyoutDelayed = () => {
+        flyoutTimer.current = setTimeout(() => setFlyoutOpen(false), 200)
+    }
 
     // pinned = sidebar kilitli mi (hover çalışmaz)
     const [pinned, setPinned] = useState(() => {
@@ -232,14 +252,20 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
             >
                 {globalNavItems.map((item) => {
                     const isActive = pathname === item.href
+                    const isWorkspaceLink = item.href === '/workspaces'
                     return (
                         <Link
                             key={item.href}
                             href={item.href}
+                            ref={(!isMobile && isWorkspaceLink) ? workspaceLinkRef : undefined}
+                            onMouseEnter={(!isMobile && isWorkspaceLink) ? openFlyout : undefined}
+                            onMouseLeave={(!isMobile && isWorkspaceLink) ? closeFlyoutDelayed : undefined}
                             title={(!isOpen && !isMobile) ? item.label : undefined}
                             aria-label={item.label}
                             aria-current={isActive ? 'page' : undefined}
-                            className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
+                            className={`relative flex items-center rounded-xl text-sm font-medium transition-all ${
+                                (!isOpen && !isMobile) ? 'justify-center gap-0 px-0 py-3' : 'gap-3 px-2.5 py-2.5'
+                            } ${isActive
                                 ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400'
                                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-slate-100'
                             }`}
@@ -248,7 +274,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                 size={18}
                                 className={`shrink-0 ${isActive ? 'text-violet-600 dark:text-violet-400' : 'text-slate-400 dark:text-slate-500'}`}
                             />
-                            <span className={`flex-1 whitespace-nowrap truncate transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>{item.label}</span>
+                            <span className={`whitespace-nowrap truncate transition-all duration-200 ${(isOpen || isMobile) ? 'opacity-100 flex-1' : 'opacity-0 w-0 overflow-hidden flex-none'}`}>{item.label}</span>
                             {item.href === '/inbox' && unreadCount > 0 && (
                                 (isOpen || isMobile) ? (
                                     <span className="px-1.5 py-0.5 bg-violet-600 text-white text-[10px] font-bold rounded-full leading-none shrink-0 transition-all duration-200">
@@ -266,13 +292,13 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                     <>
                         <div className={`pt-4 pb-2 transition-all duration-200 ${(!isOpen && !isMobile) ? 'px-0' : 'px-1'}`}>
                             <div className="h-px bg-slate-200 dark:bg-white/[0.06]" />
-                            <div className={`flex items-center gap-2 mt-3 mb-1 transition-all duration-200 ${(!isOpen && !isMobile) ? 'justify-center' : ''}`}>
-                                <div className="w-6 h-6 rounded-md bg-violet-600 flex items-center justify-center shrink-0">
-                                    <span className="text-white font-bold text-[10px]">
+                            <div className={`flex items-center mt-3 mb-1 transition-all duration-200 ${(!isOpen && !isMobile) ? 'justify-center gap-0' : 'gap-2'}`}>
+                                <div className="w-7 h-7 rounded-lg bg-violet-600 flex items-center justify-center shrink-0 shadow-sm ring-1 ring-violet-500/50">
+                                    <span className="text-white font-bold text-[11px]">
                                         {activeWorkspace.name.substring(0, 2).toUpperCase()}
                                     </span>
                                 </div>
-                                <span className={`text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider whitespace-nowrap truncate flex-1 transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>
+                                <span className={`text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider whitespace-nowrap truncate transition-all duration-200 ${(isOpen || isMobile) ? 'opacity-100 flex-1' : 'opacity-0 w-0 overflow-hidden flex-none'}`}>
                                     {activeWorkspace.name}
                                 </span>
                             </div>
@@ -287,7 +313,9 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                     title={(!isOpen && !isMobile) ? item.label : undefined}
                                     aria-label={item.label}
                                     aria-current={isActive ? 'page' : undefined}
-                                    className={`flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive
+                                    className={`relative flex items-center rounded-xl text-sm font-medium transition-all ${
+                                        (!isOpen && !isMobile) ? 'justify-center gap-0 px-0 py-3' : 'gap-3 px-2.5 py-2.5'
+                                    } ${isActive
                                         ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400'
                                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-slate-100'
                                     }`}
@@ -296,7 +324,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                         size={18}
                                         className={`shrink-0 ${isActive ? 'text-violet-600 dark:text-violet-400' : 'text-slate-400 dark:text-slate-500'}`}
                                     />
-                                    <span className={`whitespace-nowrap truncate transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>{item.label}</span>
+                                    <span className={`whitespace-nowrap truncate transition-all duration-200 ${(isOpen || isMobile) ? 'opacity-100 flex-1' : 'opacity-0 w-0 overflow-hidden flex-none'}`}>{item.label}</span>
                                 </Link>
                             )
                         })}
@@ -319,10 +347,12 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                 <button
                     onClick={handleLogout}
                     title={(!isOpen && !isMobile) ? 'Çıkış Yap' : undefined}
-                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    className={`w-full flex items-center rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all ${
+                        (!isOpen && !isMobile) ? 'justify-center gap-0 px-0 py-3' : 'gap-3 px-2.5 py-2.5'
+                    }`}
                 >
                     <LogOut size={18} className="shrink-0" />
-                    <span className={`whitespace-nowrap transition-opacity duration-200 ${(isOpen || isMobile) ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'}`}>Çıkış Yap</span>
+                    <span className={`whitespace-nowrap transition-all duration-200 ${(isOpen || isMobile) ? 'opacity-100 flex-1 text-left' : 'opacity-0 w-0 overflow-hidden flex-none'}`}>Çıkış Yap</span>
                 </button>
             </div>
         </>
@@ -330,6 +360,18 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
 
     return (
         <>
+            {/* ── Workspace flyout portal (masaüstü) ─────────────── */}
+            <AnimatePresence>
+                {flyoutOpen && (
+                    <WorkspaceFlyout
+                        anchorY={flyoutAnchorY}
+                        sidebarWidth={isOpen ? 256 : 64}
+                        onMouseEnter={openFlyout}
+                        onMouseLeave={closeFlyoutDelayed}
+                    />
+                )}
+            </AnimatePresence>
+
             {/* ── Masaüstü sidebar ──────────────────────────────── */}
             <aside
                 aria-label="Ana navigasyon"

@@ -319,6 +319,7 @@ export interface MyDayData {
   }
   time: {
     today_minutes: number
+    week_minutes?: number[]
     active_entry: {
       task_id: string
       task_title: string

@@ -45,8 +45,17 @@ async def init_ai_workflow(
     }
     
     # Run first step traversing context and potentially question or task compilation
-    new_state = await run_ai_workflow_step(state)
-    await save_state(session_id, new_state)
+    try:
+        new_state = await run_ai_workflow_step(state)
+        await save_state(session_id, new_state)
+    except ValueError as e:
+        if "OpenAI API key" in str(e):
+            raise HTTPException(status_code=400, detail="OpenAI API Anahtarı eksik veya geçersiz. Lütfen sunucu ayarlarını (.env) yapılandırın.")
+        raise
+    except Exception as e:
+        if "api_key" in str(e).lower() or "openai" in str(e).lower():
+            raise HTTPException(status_code=400, detail="OpenAI servisine bağlanılamadı. API anahtarınızı kontrol edin.")
+        raise
     
     return {
         "session_id": session_id,
@@ -72,8 +81,17 @@ async def answer_ai_workflow(
     state["messages"].append({"role": "user", "content": body.answer})
     
     # Run the graph again
-    new_state = await run_ai_workflow_step(state)
-    await save_state(session_id, new_state)
+    try:
+        new_state = await run_ai_workflow_step(state)
+        await save_state(session_id, new_state)
+    except ValueError as e:
+        if "OpenAI API key" in str(e):
+            raise HTTPException(status_code=400, detail="OpenAI API Anahtarı eksik veya geçersiz. Lütfen sunucu ayarlarını (.env) yapılandırın.")
+        raise
+    except Exception as e:
+        if "api_key" in str(e).lower() or "openai" in str(e).lower():
+            raise HTTPException(status_code=400, detail="OpenAI servisine bağlanılamadı. API anahtarınızı kontrol edin.")
+        raise
     
     return {
         "session_id": session_id,

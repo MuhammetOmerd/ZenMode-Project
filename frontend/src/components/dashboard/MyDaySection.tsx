@@ -2,11 +2,13 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   CheckSquare, SmilePlus, Timer, Trophy, Plus,
+  Zap, Calendar, BarChart2, FileText, Rocket,
+  ArrowRight, Clock, TrendingUp, Target,
 } from 'lucide-react'
 import { MyDayData, MyDayTask } from '@/lib/api'
-import { ExpandableCard } from './ExpandableCard'
 import { QuickAddTaskModal } from './QuickAddTaskModal'
 
 interface Team { id: string; name: string }
@@ -57,328 +59,340 @@ function formatElapsed(startTimeISO: string): string {
   return `${pad(h)}:${pad(m)}:${pad(s)}`
 }
 
-function moodColor(score: number | null): string {
+function moodBarColor(score: number | null): string {
   if (score === 5) return '#10b981'
   if (score === 4) return '#22c55e'
   if (score === 3) return '#eab308'
   if (score === 2) return '#f97316'
   if (score === 1) return '#ef4444'
-  return '#e2e8f0'
+  return '#cbd5e1'
 }
 
-// ── Stat Strip ───────────────────────────────────────────────────────
 
-function StatStrip({ data }: { data: MyDayData }) {
-  const taskTotal = data.tasks.total + data.tasks.completed
-  const taskPct   = taskTotal > 0 ? Math.round((data.tasks.completed / taskTotal) * 100) : 0
-  const xpPct     = Math.round((data.xp.total_points % 500) / 500 * 100)
-  const sprintPct = data.sprint
-    ? Math.round((data.sprint.completed_items / Math.max(data.sprint.total_items, 1)) * 100)
-    : null
+// ── SVG Progress Ring ────────────────────────────────────────────────
 
-  const items = [
-    {
-      icon: '✅',
-      label: 'Görevler',
-      value: `${data.tasks.completed}/${taskTotal}`,
-      valueClass: 'text-blue-700 dark:text-blue-300',
-      progress: taskPct,
-      barClass: 'bg-blue-500',
-    },
-    {
-      icon: '⏱',
-      label: 'Bugün',
-      value: formatMinutes(data.time.today_minutes),
-      valueClass: data.time.active_entry
-        ? 'text-violet-600 dark:text-violet-400 font-mono'
-        : 'text-slate-700 dark:text-slate-300',
-      progress: null,
-      barClass: '',
-    },
-    {
-      icon: data.mood.today ? (data.mood.today_emoji ?? '😐') : '😐',
-      label: 'Mood',
-      value: data.mood.today ? (MOOD_LABELS[data.mood.today]?.label ?? '—') : '—',
-      valueClass: data.mood.today
-        ? 'text-emerald-600 dark:text-emerald-400'
-        : 'text-slate-400 dark:text-slate-500',
-      progress: null,
-      barClass: '',
-    },
-    {
-      icon: '⭐',
-      label: 'XP',
-      value: `${data.xp.total_points} · Lv.${data.xp.level}`,
-      valueClass: 'text-amber-600 dark:text-amber-400',
-      progress: xpPct,
-      barClass: 'bg-amber-400',
-    },
-    {
-      icon: '🚀',
-      label: 'Sprint',
-      value: sprintPct !== null ? `%${sprintPct}` : '—',
-      valueClass: data.sprint
-        ? 'text-cyan-600 dark:text-cyan-400'
-        : 'text-slate-400 dark:text-slate-500',
-      progress: sprintPct,
-      barClass: 'bg-cyan-400',
-    },
-  ]
+function ProgressRing({ pct, size = 80, stroke = 6, children }: {
+  pct: number; size?: number; stroke?: number; children?: React.ReactNode
+}) {
+  const r = (size - stroke) / 2
+  const circ = 2 * Math.PI * r
+  const offset = circ - (pct / 100) * circ
 
   return (
-    <div className="flex border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-sm">
-      {items.map((item, i) => (
-        <div
-          key={item.label}
-          className={`flex-1 px-3 py-2.5 relative ${i < items.length - 1 ? 'border-r border-slate-100 dark:border-slate-800' : ''}`}
-        >
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">{item.icon} {item.label}</p>
-          <p className={`text-sm font-bold leading-tight mt-0.5 truncate ${item.valueClass}`}>{item.value}</p>
-          {item.progress !== null && (
-            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-slate-100 dark:bg-slate-800">
-              <div
-                className={`h-full ${item.barClass} transition-all duration-500`}
-                style={{ width: `${item.progress}%` }}
-              />
-            </div>
-          )}
-        </div>
-      ))}
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle
+          cx={size / 2} cy={size / 2} r={r}
+          fill="none" stroke="currentColor"
+          className="text-slate-200 dark:text-slate-700"
+          strokeWidth={stroke}
+        />
+        <motion.circle
+          cx={size / 2} cy={size / 2} r={r}
+          fill="none"
+          stroke="url(#xpGradient)"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          initial={{ strokeDashoffset: circ }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 1.2, ease: 'easeOut', delay: 0.3 }}
+        />
+        <defs>
+          <linearGradient id="xpGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#f59e0b" />
+            <stop offset="100%" stopColor="#ef4444" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        {children}
+      </div>
     </div>
   )
 }
 
-// ── Widget: Görevlerim ───────────────────────────────────────────────
+// ── Bento Card: XP & Seviye ──────────────────────────────────────────
 
-function TasksWidget({
-  tasks, wsPrefix, onAddClick,
-}: {
+function XPCard({ xp }: { xp: MyDayData['xp'] }) {
+  const pct = Math.round((xp.total_points % 500) / 500 * 100)
+
+  return (
+    <div className="relative overflow-hidden h-full bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/30 border border-amber-200/60 dark:border-amber-800/40 rounded-2xl p-5 flex flex-col items-center justify-center gap-2 group hover:shadow-lg hover:shadow-amber-500/10 transition-all duration-300">
+      {/* Decorative glow */}
+      <div className="absolute -top-8 -right-8 w-24 h-24 bg-amber-400/20 dark:bg-amber-500/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-500" />
+
+      <ProgressRing pct={pct} size={88} stroke={7}>
+        <div className="text-center">
+          <p className="text-2xl font-black text-amber-600 dark:text-amber-400 leading-none">{xp.level}</p>
+          <p className="text-[8px] font-bold text-amber-500/70 dark:text-amber-500/50 uppercase tracking-widest">seviye</p>
+        </div>
+      </ProgressRing>
+
+      <div className="text-center relative z-10">
+        <p className="text-xs font-bold text-slate-700 dark:text-slate-200">{xp.total_points} XP</p>
+        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+          {xp.next_level_points - xp.total_points} XP → Lv.{xp.level + 1}
+        </p>
+      </div>
+
+      {xp.today_points > 0 && (
+        <motion.span
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', delay: 0.5 }}
+          className="absolute top-3 right-3 text-[10px] font-bold px-2 py-0.5 bg-amber-500 text-white rounded-full shadow-sm"
+        >
+          +{xp.today_points}
+        </motion.span>
+      )}
+    </div>
+  )
+}
+
+// ── Bento Card: Mood Mini ─────────────────────────────────────────
+
+function MoodMiniCard({ mood, onMoodSubmit }: {
+  mood: MyDayData['mood']
+  onMoodSubmit: (score: number, note?: string) => Promise<void>
+}) {
+  const [submitting, setSubmitting] = useState(false)
+  const handleSubmit = async (score: number) => {
+    setSubmitting(true)
+    try { await onMoodSubmit(score) } finally { setSubmitting(false) }
+  }
+  const avg = mood.week.filter(Boolean).length > 0
+    ? (mood.week.filter(Boolean).reduce((a, b) => a + (b || 0), 0) / mood.week.filter(Boolean).length).toFixed(1)
+    : null
+
+  return (
+    <div className="relative overflow-hidden h-full bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/30 border border-emerald-200/60 dark:border-emerald-800/40 rounded-2xl p-5 flex flex-col items-center justify-center gap-2 group hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-300">
+      <div className="absolute -bottom-6 -left-6 w-20 h-20 bg-emerald-400/20 dark:bg-emerald-500/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-500" />
+
+      <div className="relative z-10 text-center">
+        <div className="flex items-center justify-center gap-1.5 mb-2">
+          <SmilePlus size={13} className="text-emerald-600 dark:text-emerald-400" />
+          <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Mood</p>
+        </div>
+
+        {mood.today ? (
+          <>
+            <p className="text-3xl leading-none">{mood.today_emoji ?? MOOD_LABELS[mood.today]?.emoji ?? '😐'}</p>
+            <p className="text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1">{MOOD_LABELS[mood.today]?.label}</p>
+          </>
+        ) : (
+          <div className="flex justify-center gap-1.5">
+            {[1, 2, 3, 4, 5].map((score) => (
+              <button key={score} disabled={submitting} onClick={() => handleSubmit(score)}
+                title={MOOD_LABELS[score].label}
+                className="text-lg hover:scale-125 active:scale-95 transition-transform disabled:opacity-50 leading-none"
+              >{MOOD_LABELS[score].emoji}</button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 7-day sparkline */}
+      <div className="flex items-end justify-center gap-0.5 h-5 relative z-10">
+        {mood.week.map((score, i) => (
+          <motion.div key={i} initial={{ height: 0 }} animate={{ height: score ? `${score * 4}px` : '2px' }}
+            transition={{ duration: 0.4, delay: 0.1 * i }}
+            className="w-2 rounded-full"
+            style={{ background: moodBarColor(score), opacity: score ? 0.85 : 0.25 }}
+          />
+        ))}
+      </div>
+      {avg && <p className="text-[9px] text-emerald-600/70 dark:text-emerald-400/60 font-medium relative z-10">ort: {avg}/5</p>}
+    </div>
+  )
+}
+
+// ── Bento Card: Verimlilik Skoru ─────────────────────────────────────
+
+function ProductivityCard({ tasks, time, mood }: {
+  tasks: MyDayData['tasks']; time: MyDayData['time']; mood: MyDayData['mood']
+}) {
+  if (!tasks || !time || !mood) return null
+
+  const taskScore = Math.min(tasks.completed * 10, 40)
+  const timeScore = Math.min(Math.floor(time.today_minutes / 15) * 5, 30)
+  const moodScore = mood.today ? mood.today * 6 : 0
+  const total = Math.min(taskScore + timeScore + moodScore, 100)
+
+  const getGrade = (s: number) => {
+    if (s >= 80) return { letter: 'A', color: 'text-emerald-500' }
+    if (s >= 60) return { letter: 'B', color: 'text-blue-500' }
+    if (s >= 40) return { letter: 'C', color: 'text-amber-500' }
+    if (s >= 20) return { letter: 'D', color: 'text-orange-500' }
+    return { letter: '-', color: 'text-slate-400' }
+  }
+  const grade = getGrade(total)
+
+  return (
+    <div className="relative overflow-hidden h-full bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-200/60 dark:border-blue-800/40 rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 group hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-300">
+      <div className="absolute -top-8 -left-8 w-24 h-24 bg-blue-400/15 dark:bg-blue-500/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-500" />
+
+      <div className="relative z-10 text-center">
+        <div className="flex items-center justify-center gap-1 mb-0.5">
+          <TrendingUp size={12} className="text-blue-600 dark:text-blue-400" />
+          <p className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">Verimlilik</p>
+        </div>
+        <p className="text-[7.5px] text-blue-600/60 dark:text-blue-400/60 mb-1 leading-tight tracking-wider">(Görev + Zaman + Mood)</p>
+
+        <p className={`text-3xl font-black leading-none ${grade.color}`}>{grade.letter}</p>
+        <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5">%{total} Skor</p>
+      </div>
+
+      <div className="flex gap-2 text-[9px] font-medium text-slate-400 dark:text-slate-500 relative z-10 mt-1">
+        <span className="flex items-center gap-0.5">✅ <span>{tasks.completed}</span></span>
+        <span>·</span>
+        <span className="flex items-center gap-0.5">⏱ <span>{formatMinutes(time.today_minutes)}</span></span>
+      </div>
+    </div>
+  )
+}
+
+// ── Bento Card: Haftalık Zaman ───────────────────────────────────────
+
+function WeeklyTimeCard({ time }: { time: MyDayData['time'] }) {
+  if (!time) return null
+  
+  const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
+  const weekData = time.week_minutes && time.week_minutes.length === 7 ? time.week_minutes : [0, 0, 0, 0, 0, 0, 0]
+  const maxMin = Math.max(...weekData, 1)
+  const totalWeek = weekData.reduce((a: number, b: number) => a + b, 0)
+
+  return (
+    <div className="relative overflow-hidden h-full bg-gradient-to-br from-violet-50 to-purple-50 dark:from-violet-950/40 dark:to-indigo-950/30 border border-violet-200/60 dark:border-violet-800/40 rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 group hover:shadow-lg hover:shadow-violet-500/10 transition-all duration-300">
+      <div className="absolute -bottom-6 -right-6 w-20 h-20 bg-violet-400/20 dark:bg-violet-500/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-500" />
+
+      <div className="relative z-10 text-center">
+        <div className="flex items-center justify-center gap-1.5 mb-1">
+          <Clock size={12} className="text-violet-600 dark:text-violet-400" />
+          <p className="text-[10px] font-bold text-violet-700 dark:text-violet-400 uppercase tracking-wider">Haftalık Süre</p>
+        </div>
+        <p className="text-xl font-black text-slate-700 dark:text-slate-200 leading-none">{formatMinutes(totalWeek)}</p>
+        <p className="text-[8px] text-slate-400 dark:text-slate-500 mt-0.5">toplam</p>
+      </div>
+
+      <div className="flex items-end justify-center gap-1 h-7 relative z-10">
+        {weekData.map((min: number, i: number) => (
+          <motion.div key={i}
+            initial={{ height: 0 }}
+            animate={{ height: min > 0 ? `${Math.max((min / maxMin) * 20, 3)}px` : '2px' }}
+            transition={{ duration: 0.4, delay: 0.08 * i }}
+            className="w-2 rounded-full bg-gradient-to-t from-violet-500 to-purple-400"
+            style={{ opacity: min > 0 ? 0.85 : 0.2 }}
+          />
+        ))}
+      </div>
+      <div className="flex gap-0.5 relative z-10">
+        {days.map(d => <span key={d} className="text-[7px] w-2 text-center text-slate-400 dark:text-slate-500">{d[0]}</span>)}
+      </div>
+    </div>
+  )
+}
+
+// ── Bento Card: Görevlerim ───────────────────────────────────────────
+
+function TasksCard({ tasks, wsPrefix, onAddClick }: {
   tasks: MyDayData['tasks']
   wsPrefix: string
   onAddClick: () => void
 }) {
+  const taskTotal = tasks.total + tasks.completed
+  const pct = taskTotal > 0 ? Math.round((tasks.completed / taskTotal) * 100) : 0
   const highCount = tasks.mine.filter(t => t.priority === 'high' || t.priority === 'urgent').length
-  const isEmpty   = tasks.total === 0
 
-  const collapsed = (
-    <div className="flex items-center gap-3">
-      <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-xl">
-        <CheckSquare size={16} className="text-blue-600 dark:text-blue-400" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Görevlerim</p>
-        {isEmpty ? (
-          <p className="text-xs text-indigo-500 dark:text-indigo-400 font-medium">🎉 Temiz!</p>
-        ) : (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tasks.total} aktif{highCount > 0 ? ` · ${highCount} acil` : ''}
-          </p>
-        )}
-      </div>
-      {/* Split pill button — Git (mavi) + Ekle (yeşil) */}
-      <div
-        className="shrink-0 flex items-center overflow-hidden rounded-full border border-slate-200 dark:border-slate-700 shadow-sm"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Link
-          href={wsPrefix ? `${wsPrefix}/tasks` : '/workspaces'}
-          className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold bg-blue-500 hover:bg-blue-400 text-white transition-colors"
-        >
-          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          Git
-        </Link>
-        <div className="w-px h-4 bg-white/30" />
-        <button
-          onClick={(e) => { e.stopPropagation(); onAddClick() }}
-          className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold bg-emerald-500 hover:bg-emerald-400 text-white transition-colors"
-        >
-          <Plus size={9} />
-          Ekle
-        </button>
-      </div>
-    </div>
-  )
-
-  const expanded = (
-    <div>
-      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-3">Görevlerim</h3>
-      {tasks.mine.length === 0 ? (
-        <div className="text-center py-8">
-          <p className="text-3xl mb-2">🎉</p>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Bugün için atanmış görev yok</p>
+  return (
+    <div className="relative overflow-hidden h-full bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 flex flex-col group hover:shadow-lg hover:shadow-blue-500/5 transition-all duration-300">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <div className="p-1.5 bg-blue-100 dark:bg-blue-900/40 rounded-lg">
+            <CheckSquare size={14} className="text-blue-600 dark:text-blue-400" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Görevlerim</p>
+            <p className="text-[10px] text-slate-400 dark:text-slate-500">
+              {tasks.total} aktif{highCount > 0 ? ` · ${highCount} acil` : ''}
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-1">
           <Link
             href={wsPrefix ? `${wsPrefix}/tasks` : '/workspaces'}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
+            className="text-[9px] font-bold px-2 py-1 bg-blue-500 hover:bg-blue-400 text-white rounded-full transition-colors"
           >
-            <Plus size={12} /> Görev oluştur
+            Git →
           </Link>
+          <button
+            onClick={onAddClick}
+            className="text-[9px] font-bold px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-full transition-colors"
+          >
+            <Plus size={9} className="inline" /> Ekle
+          </button>
         </div>
-      ) : (
-        <div className="space-y-1.5">
-          {tasks.mine.map((task: MyDayTask) => {
-            const ps = PRIORITY_STYLES[task.priority ?? ''] ?? { dot: 'bg-slate-300' }
-            return (
-              <Link
-                key={task.id}
-                href={`${wsPrefix}/tasks`}
-                className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors group"
-              >
-                <div className={`w-2 h-2 rounded-full shrink-0 ${ps.dot}`} />
-                <span className="flex-1 text-sm text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-slate-100 leading-snug truncate">
-                  {task.title}
-                </span>
-                <span className="text-[10px] px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 rounded-full shrink-0">
-                  {task.column_title}
-                </span>
-              </Link>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-
-  return <ExpandableCard id="tasks" collapsed={collapsed} expanded={expanded} />
-}
-
-// ── Widget: Mood ─────────────────────────────────────────────────────
-
-function MoodWidget({
-  mood,
-  onMoodSubmit,
-}: {
-  mood: MyDayData['mood']
-  onMoodSubmit: (score: number, note?: string) => Promise<void>
-}) {
-  const [note, setNote] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-
-  const handleSubmit = async (score: number) => {
-    setSubmitting(true)
-    try {
-      await onMoodSubmit(score, note || undefined)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const collapsed = (
-    <div className="flex items-center gap-3">
-      <div className="p-2 bg-green-50 dark:bg-green-900/30 rounded-xl">
-        <SmilePlus size={16} className="text-green-600 dark:text-green-400" />
       </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Mood</p>
-        {mood.today ? (
-          <div className="flex items-center gap-2">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {mood.today_emoji} {MOOD_LABELS[mood.today]?.label}
-            </p>
-            <div className="flex gap-0.5 items-end">
-              {mood.week.map((score, i) => (
-                <div
-                  key={i}
-                  style={{
-                    width: '5px',
-                    height: `${score ? score * 3 : 3}px`,
-                    borderRadius: '9999px',
-                    background: moodColor(score),
-                    opacity: score ? 0.8 : 0.2,
-                  }}
-                />
-              ))}
-            </div>
+
+      {/* Progress bar */}
+      <div className="mb-3">
+        <div className="flex justify-between text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+          <span>{tasks.completed}/{taskTotal} tamamlandı</span>
+          <span className="font-bold text-blue-600 dark:text-blue-400">%{pct}</span>
+        </div>
+        <div className="h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+          <motion.div
+            className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full"
+            initial={{ width: 0 }}
+            animate={{ width: `${pct}%` }}
+            transition={{ duration: 0.8, ease: 'easeOut', delay: 0.2 }}
+          />
+        </div>
+      </div>
+
+      {/* Task list */}
+      <div className="flex-1 min-h-0">
+        {tasks.mine.length === 0 ? (
+          <div className="text-center py-4">
+            <p className="text-lg mb-1">🎉</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500">Temiz! Tüm görevler tamamlandı.</p>
           </div>
         ) : (
-          // Quick emoji select directly in collapsed view
-          <div className="flex gap-1.5 mt-0.5" onClick={(e) => e.stopPropagation()}>
-            {[1, 2, 3, 4, 5].map((score) => (
-              <button
-                key={score}
-                disabled={submitting}
-                onClick={(e) => { e.stopPropagation(); handleSubmit(score) }}
-                title={MOOD_LABELS[score].label}
-                className="text-base hover:scale-125 transition-transform disabled:opacity-50 leading-none"
-              >
-                {MOOD_LABELS[score].emoji}
-              </button>
-            ))}
+          <div className="space-y-1">
+            {tasks.mine.slice(0, 3).map((task: MyDayTask) => {
+              const ps = PRIORITY_STYLES[task.priority ?? ''] ?? { dot: 'bg-slate-300' }
+              return (
+                <Link
+                  key={task.id}
+                  href={`${wsPrefix}/tasks`}
+                  className="flex items-center gap-2.5 py-1.5 px-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors group/task"
+                >
+                  <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${ps.dot}`} />
+                  <span className="flex-1 text-xs text-slate-600 dark:text-slate-300 truncate group-hover/task:text-slate-900 dark:group-hover/task:text-slate-100 transition-colors">
+                    {task.title}
+                  </span>
+                  <span className="text-[9px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-500 rounded-full shrink-0">
+                    {task.column_title}
+                  </span>
+                </Link>
+              )
+            })}
+            {tasks.mine.length > 3 && (
+              <p className="text-[10px] text-center text-slate-400 dark:text-slate-500 pt-1">
+                +{tasks.mine.length - 3} görev daha
+              </p>
+            )}
           </div>
         )}
       </div>
     </div>
   )
-
-  const expanded = (
-    <div>
-      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">Mood Check-in</h3>
-      {!mood.today ? (
-        <div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Bugün nasıl hissediyorsun?</p>
-          <div className="flex justify-between gap-2 mb-4">
-            {[1, 2, 3, 4, 5].map((score) => (
-              <button
-                key={score}
-                onClick={() => handleSubmit(score)}
-                disabled={submitting}
-                className="flex-1 flex flex-col items-center gap-1 p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all group disabled:opacity-50"
-              >
-                <span className="text-2xl group-hover:scale-125 transition-transform">
-                  {MOOD_LABELS[score].emoji}
-                </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight text-center">
-                  {MOOD_LABELS[score].label}
-                </span>
-              </button>
-            ))}
-          </div>
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Not ekle (isteğe bağlı)..."
-            className="w-full text-sm p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 text-slate-800 dark:text-slate-200 resize-none focus:outline-none focus:border-blue-400 dark:focus:border-blue-500"
-            rows={2}
-          />
-        </div>
-      ) : (
-        <div>
-          <div className="text-center py-4 mb-4">
-            <p className="text-4xl mb-2">{mood.today_emoji}</p>
-            <p className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              {MOOD_LABELS[mood.today]?.label}
-            </p>
-          </div>
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-3">
-            Son 7 gün
-          </p>
-          <div className="flex items-end justify-between gap-1 h-12">
-            {mood.week.map((score, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center justify-end gap-1">
-                <div
-                  className="w-full rounded-t-sm transition-all"
-                  style={{
-                    height: score ? `${score * 8}px` : '4px',
-                    background: moodColor(score),
-                    opacity: score ? 1 : 0.3,
-                  }}
-                />
-                <span className="text-[9px] text-slate-400 dark:text-slate-500">
-                  {score ? MOOD_LABELS[score]?.emoji : '—'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-
-  return <ExpandableCard id="mood" collapsed={collapsed} expanded={expanded} />
 }
 
-// ── Widget: Timer ────────────────────────────────────────────────────
+// ── Bento Card: Timer (Compact) ──────────────────────────────────────
 
-function TimerWidget({ time, wsPrefix }: { time: MyDayData['time']; wsPrefix: string }) {
+function TimerCard({ time, wsPrefix }: { time: MyDayData['time']; wsPrefix: string }) {
   const [elapsed, setElapsed] = useState('')
 
   useEffect(() => {
@@ -392,133 +406,132 @@ function TimerWidget({ time, wsPrefix }: { time: MyDayData['time']; wsPrefix: st
 
   const timeTrackerHref = wsPrefix ? `${wsPrefix}/time-tracker` : '/workspaces'
 
-  const collapsed = (
-    <div className="flex items-center gap-3">
-      <div className={`p-2 rounded-xl ${time.active_entry ? 'bg-violet-50 dark:bg-violet-900/30' : 'bg-slate-50 dark:bg-slate-900/30'}`}>
-        <Timer size={16} className={time.active_entry ? 'text-violet-600 dark:text-violet-400' : 'text-slate-500 dark:text-slate-400'} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Timer</p>
+  return (
+    <div className="relative overflow-hidden h-full bg-gradient-to-br from-violet-50 to-purple-50 dark:from-violet-950/40 dark:to-purple-950/30 border border-violet-200/60 dark:border-violet-800/40 rounded-2xl p-5 flex flex-col items-center justify-center gap-2 group hover:shadow-lg hover:shadow-violet-500/10 transition-all duration-300">
+      <div className="absolute -top-6 -right-6 w-20 h-20 bg-violet-400/20 dark:bg-violet-500/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-500" />
+
+      <div className="relative z-10 text-center">
+        <div className="flex items-center justify-center gap-1.5 mb-2">
+          <Timer size={13} className="text-violet-600 dark:text-violet-400" />
+          <p className="text-[10px] font-bold text-violet-700 dark:text-violet-400 uppercase tracking-wider">Zaman</p>
+        </div>
+
         {time.active_entry ? (
-          <p className="text-xs text-violet-600 dark:text-violet-400 font-mono truncate">{elapsed} · {time.active_entry.task_title}</p>
+          <>
+            <div className="flex items-center justify-center gap-1.5 mb-1">
+              <div className="w-1.5 h-1.5 bg-violet-500 rounded-full animate-pulse" />
+              <p className="text-xl font-mono font-black text-violet-700 dark:text-violet-300 tabular-nums">{elapsed}</p>
+            </div>
+            <p className="text-[9px] text-slate-500 dark:text-slate-400 truncate max-w-[100px] mx-auto">{time.active_entry.task_title}</p>
+          </>
         ) : (
-          <p className="text-xs text-slate-500 dark:text-slate-400">Bugün {formatMinutes(time.today_minutes)} çalışıldı</p>
+          <>
+            <p className="text-2xl font-bold text-slate-700 dark:text-slate-200">
+              {formatMinutes(time.today_minutes)}
+            </p>
+            <p className="text-[9px] text-slate-400 dark:text-slate-500">bugün çalışıldı</p>
+          </>
         )}
       </div>
-      {time.active_entry ? (
-        <div className="w-2 h-2 bg-violet-500 rounded-full animate-pulse shrink-0" />
-      ) : (
-        <Link
-          href={timeTrackerHref}
-          onClick={(e) => e.stopPropagation()}
-          className="shrink-0 text-[10px] font-semibold px-2 py-1 rounded-full bg-violet-50 dark:bg-violet-900/30 text-violet-600 dark:text-violet-400 hover:bg-violet-100 dark:hover:bg-violet-900/50 transition-colors"
-        >
-          Başlat →
-        </Link>
-      )}
+
+      <Link
+        href={timeTrackerHref}
+        className="relative z-10 flex items-center justify-center gap-1 w-full py-1.5 text-[9px] font-bold bg-violet-600/10 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 rounded-lg hover:bg-violet-600/20 dark:hover:bg-violet-500/20 transition-colors"
+      >
+        {time.active_entry ? <>Takip Et <ArrowRight size={9} /></> : <>Timer Başlat <Clock size={9} /></>}
+      </Link>
     </div>
   )
-
-  const expanded = (
-    <div>
-      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">Zaman Takibi</h3>
-      {time.active_entry ? (
-        <div className="text-center py-4">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-violet-100 dark:bg-violet-900/30 rounded-2xl mb-3">
-            <Timer size={28} className="text-violet-600 dark:text-violet-400" />
-          </div>
-          <p className="text-3xl font-mono font-bold text-slate-900 dark:text-slate-100 mb-1">{elapsed}</p>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">{time.active_entry.task_title}</p>
-          <Link
-            href={timeTrackerHref}
-            className="inline-block text-xs font-semibold px-4 py-2 bg-violet-50 dark:bg-violet-900/30 text-violet-600 dark:text-violet-400 rounded-full hover:bg-violet-100 dark:hover:bg-violet-900/50 transition-colors"
-          >
-            Zaman Takibi →
-          </Link>
-        </div>
-      ) : (
-        <div className="text-center py-6">
-          <p className="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-1">
-            {formatMinutes(time.today_minutes)}
-          </p>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">bugün çalışıldı</p>
-          <Link
-            href={timeTrackerHref}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 bg-violet-600 text-white rounded-full hover:bg-violet-500 transition-colors"
-          >
-            <Timer size={12} /> Timer Başlat
-          </Link>
-        </div>
-      )}
-    </div>
-  )
-
-  return <ExpandableCard id="timer" collapsed={collapsed} expanded={expanded} />
 }
 
-// ── Widget: XP ───────────────────────────────────────────────────────
+// ── Bento Card: Sprint / Hızlı Erişim ───────────────────────────────
 
-function XPWidget({ xp }: { xp: MyDayData['xp'] }) {
-  const pct = Math.round((xp.total_points % 500) / 500 * 100)
-
-  const collapsed = (
-    <div className="flex items-center gap-3">
-      <div className="p-2 bg-amber-50 dark:bg-amber-900/30 rounded-xl">
-        <Trophy size={16} className="text-amber-600 dark:text-amber-400" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">XP & Seviye</p>
-        <div className="flex items-center gap-2 mt-1">
-          <div className="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden">
-            <div className="bg-amber-400 h-full rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
+function SprintOrQuickAccess({ sprint, wsPrefix, onAddClick }: {
+  sprint: MyDayData['sprint'] | null
+  wsPrefix: string
+  onAddClick?: () => void
+}) {
+  if (sprint) {
+    const pct = Math.round((sprint.completed_items / Math.max(sprint.total_items, 1)) * 100)
+    return (
+      <div className="relative overflow-hidden h-full bg-gradient-to-br from-cyan-50 to-sky-50 dark:from-cyan-950/40 dark:to-sky-950/30 border border-cyan-200/60 dark:border-cyan-800/40 rounded-2xl p-5 flex flex-col justify-between group hover:shadow-lg hover:shadow-cyan-500/10 transition-all duration-300">
+        <div className="absolute -bottom-8 -right-8 w-24 h-24 bg-cyan-400/15 dark:bg-cyan-500/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-500" />
+        <div className="relative z-10">
+          <div className="flex items-center gap-2 mb-3">
+            <Rocket size={14} className="text-cyan-600 dark:text-cyan-400" />
+            <p className="text-xs font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider">Sprint</p>
           </div>
-          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold shrink-0">Lv.{xp.level}</span>
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{sprint.name}</p>
+          <div className="mt-2">
+            <div className="flex justify-between text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+              <span>{sprint.completed_items}/{sprint.total_items}</span>
+              <span className="font-bold text-cyan-600 dark:text-cyan-400">%{pct}</span>
+            </div>
+            <div className="h-1.5 bg-white/60 dark:bg-slate-700 rounded-full overflow-hidden">
+              <motion.div
+                className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full"
+                initial={{ width: 0 }}
+                animate={{ width: `${pct}%` }}
+                transition={{ duration: 0.8, delay: 0.4 }}
+              />
+            </div>
+          </div>
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-2">{sprint.days_left} gün kaldı</p>
         </div>
       </div>
-      {xp.today_points > 0 && (
-        <span className="text-xs text-amber-600 dark:text-amber-400 font-bold shrink-0 bg-amber-50 dark:bg-amber-900/30 px-2 py-0.5 rounded-full">+{xp.today_points}</span>
-      )}
+    )
+  }
+
+  // Quick access — ACTION shortcuts (not navigation)
+  const actions = [
+    { key: 'task', icon: Plus, label: 'Görev Ekle', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/30', border: 'hover:border-blue-200 dark:hover:border-blue-700' },
+    { key: 'timer', icon: Clock, label: 'Timer Başlat', color: 'text-violet-500', bg: 'bg-violet-50 dark:bg-violet-900/30', border: 'hover:border-violet-200 dark:hover:border-violet-700' },
+    { key: 'mood', icon: SmilePlus, label: 'Mood Kaydet', color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-900/30', border: 'hover:border-emerald-200 dark:hover:border-emerald-700' },
+    { key: 'log', icon: FileText, label: 'Log Ekle', color: 'text-cyan-500', bg: 'bg-cyan-50 dark:bg-cyan-900/30', border: 'hover:border-cyan-200 dark:hover:border-cyan-700' },
+    { key: 'sprint', icon: Rocket, label: 'Sprint Oluştur', color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-900/30', border: 'hover:border-orange-200 dark:hover:border-orange-700' },
+    { key: 'note', icon: FileText, label: 'Toplantı Notu', color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-900/30', border: 'hover:border-rose-200 dark:hover:border-rose-700' },
+  ]
+
+  const handleAction = (key: string) => {
+    switch (key) {
+      case 'task': onAddClick?.(); break
+      case 'timer': window.location.href = wsPrefix ? `${wsPrefix}/time-tracker` : '/workspaces'; break
+      case 'mood': {
+        const moodEl = document.querySelector('[title="Normal"]') as HTMLElement
+        moodEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        moodEl?.focus()
+        break
+      }
+      case 'log': window.location.href = wsPrefix ? `${wsPrefix}/tasks` : '/tasks'; break
+      case 'sprint': window.location.href = wsPrefix ? `${wsPrefix}/sprints` : '/workspaces'; break
+      case 'note': window.location.href = wsPrefix ? `${wsPrefix}/files` : '/workspaces'; break
+    }
+  }
+
+  return (
+    <div className="h-full bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 flex flex-col group hover:shadow-lg hover:shadow-slate-500/5 transition-all duration-300">
+      <div className="flex items-center gap-2 mb-3">
+        <Zap size={14} className="text-slate-500 dark:text-slate-400" />
+        <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Hızlı Aksiyonlar</p>
+      </div>
+      <div className="grid grid-cols-3 gap-2 flex-1">
+        {actions.map(({ key, icon: Icon, label, color, bg, border }) => (
+          <button
+            key={key}
+            onClick={() => handleAction(key)}
+            className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-xl border border-transparent ${border} hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-all group/item cursor-pointer active:scale-95`}
+          >
+            <div className={`p-2.5 ${bg} rounded-xl group-hover/item:scale-110 transition-transform`}>
+              <Icon size={16} className={color} />
+            </div>
+            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 group-hover/item:text-slate-700 dark:group-hover/item:text-slate-200 transition-colors">
+              {label}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   )
-
-  const expanded = (
-    <div>
-      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">XP & Seviye</h3>
-      <div className="text-center mb-5">
-        <div className="inline-flex items-center justify-center w-16 h-16 bg-amber-100 dark:bg-amber-900/30 rounded-2xl mb-2">
-          <span className="text-2xl font-black text-amber-600 dark:text-amber-400">{xp.level}</span>
-        </div>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Seviye {xp.level}</p>
-      </div>
-      <div className="mb-4">
-        <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
-          <span>{xp.total_points} XP</span>
-          <span>{xp.next_level_points} XP</span>
-        </div>
-        <div className="bg-slate-200 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
-          <div
-            className="bg-gradient-to-r from-amber-400 to-amber-500 h-full rounded-full transition-all duration-500"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-        <p className="text-[10px] text-center text-slate-400 dark:text-slate-500 mt-1">
-          {xp.next_level_points - xp.total_points} XP kaldı → Lv.{xp.level + 1}
-        </p>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-3 border border-slate-100 dark:border-slate-700">
-          <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-0.5">Bugün</p>
-          <p className="text-lg font-bold text-amber-600 dark:text-amber-400">+{xp.today_points}</p>
-        </div>
-        <div className="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-3 border border-slate-100 dark:border-slate-700">
-          <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-0.5">Rozetler</p>
-          <p className="text-lg font-bold text-slate-900 dark:text-slate-100">{xp.badges_count}</p>
-        </div>
-      </div>
-    </div>
-  )
-
-  return <ExpandableCard id="xp" collapsed={collapsed} expanded={expanded} />
 }
 
 // ── Skeleton ─────────────────────────────────────────────────────────
@@ -527,15 +540,11 @@ function MyDaySkeleton() {
   return (
     <div className="space-y-4 animate-pulse">
       <div className="h-5 w-32 bg-slate-100 dark:bg-slate-800 rounded-full" />
-      <div className="flex border border-slate-100 dark:border-slate-800 rounded-2xl overflow-hidden">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="flex-1 h-14 bg-slate-100 dark:bg-slate-800 border-r border-slate-50 dark:border-slate-700 last:border-r-0" />
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
-        ))}
+      <div className="grid grid-cols-12 gap-3">
+        <div className="col-span-3 h-48 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
+        <div className="col-span-3 h-48 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
+        <div className="col-span-6 h-48 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
+        <div className="col-span-12 h-24 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
       </div>
     </div>
   )
@@ -546,48 +555,34 @@ function MyDaySkeleton() {
 export function MyDaySection({ data, loading, onMoodSubmit, onTaskAdded, wsPrefix, teamId, teams = [] }: MyDaySectionProps) {
   const [showAddModal, setShowAddModal] = useState(false)
 
-  const todayStr = new Date().toLocaleDateString('tr-TR', {
-    day: 'numeric', month: 'long', weekday: 'short',
-  })
-
   if (loading) return <MyDaySkeleton />
   if (!data) return null
 
   return (
     <>
       <div className="space-y-3">
-        {/* Section header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
-            <h2 className="text-sm font-bold text-indigo-700 dark:text-indigo-400 tracking-tight">Bugün</h2>
-            <span className="text-xs text-slate-400 dark:text-slate-500 capitalize">{todayStr}</span>
+        {/* Bento Grid */}
+        <div className="grid grid-cols-12 gap-4">
+          {/* Row 1: 4 compact metric cards — sabit küçük yükseklik */}
+          <div className="col-span-6 sm:col-span-3 h-36">
+            <XPCard xp={data.xp} />
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="text-[11px] font-semibold px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-            >
-              + Görev
-            </button>
-            <Link
-              href={wsPrefix ? `${wsPrefix}/time-tracker` : '/workspaces'}
-              className="text-[11px] font-semibold px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 hover:border-violet-300 dark:hover:border-violet-600 text-slate-500 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
-            >
-              ⏱ Timer
-            </Link>
+          <div className="col-span-6 sm:col-span-3 h-36">
+            <MoodMiniCard mood={data.mood} onMoodSubmit={onMoodSubmit} />
           </div>
-        </div>
-
-        {/* Stat strip */}
-        <StatStrip data={data} />
-
-        {/* 2×2 widget grid */}
-        <div className="grid grid-cols-2 gap-3">
-          <TasksWidget tasks={data.tasks} wsPrefix={wsPrefix} onAddClick={() => setShowAddModal(true)} />
-          <MoodWidget mood={data.mood} onMoodSubmit={onMoodSubmit} />
-          <TimerWidget time={data.time} wsPrefix={wsPrefix} />
-          <XPWidget xp={data.xp} />
+          <div className="col-span-6 sm:col-span-3 h-36">
+            <ProductivityCard tasks={data.tasks} time={data.time} mood={data.mood} />
+          </div>
+          <div className="col-span-6 sm:col-span-3 h-36">
+            <WeeklyTimeCard time={data.time} />
+          </div>
+          {/* Row 2: Görevler(6) + Hızlı Aksiyonlar(6) */}
+          <div className="col-span-12 sm:col-span-6">
+            <TasksCard tasks={data.tasks} wsPrefix={wsPrefix} onAddClick={() => setShowAddModal(true)} />
+          </div>
+          <div className="col-span-12 sm:col-span-6">
+            <SprintOrQuickAccess sprint={data.sprint} wsPrefix={wsPrefix} onAddClick={() => setShowAddModal(true)} />
+          </div>
         </div>
       </div>
 

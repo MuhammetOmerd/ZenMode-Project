@@ -1,14 +1,14 @@
 'use client'
 
-import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-    CheckSquare, Activity, ShieldAlert, Network, FileText,
-    Trophy, Plus, ArrowRight, Loader2, AlertTriangle,
-    Zap, Users, Bell, X, Folder, Crown, Clock,
-    ShieldCheck, User, Calendar, Briefcase, BarChart2,
+    Plus, ArrowRight, AlertTriangle,
+    Zap, Users, Bell, X, Folder, Crown,
+    ShieldCheck, User, Calendar, Briefcase,
+    Timer, Clock,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -49,6 +49,56 @@ const ROLE_INFO: Record<string, { label: string; color: string; icon: React.Reac
     admin: { label: 'Yönetici', color: 'text-blue-600 bg-blue-50 border-blue-200', icon: <ShieldCheck size={10} /> },
     member: { label: 'Üye', color: 'text-slate-600 bg-slate-50 border-slate-200', icon: <User size={10} /> },
 }
+
+// ── Timer Pill (header widget) ───────────────────────────────────────
+function TimerPill({ time, wsPrefix }: { time: MyDayData['time'] | null; wsPrefix: string }) {
+    const [elapsed, setElapsed] = useState('')
+
+    useEffect(() => {
+        if (!time?.active_entry) { setElapsed(''); return }
+        const startTime = time.active_entry.start_time
+        const tick = () => {
+            const diff = Math.floor((Date.now() - new Date(startTime).getTime()) / 1000)
+            const h = Math.floor(diff / 3600)
+            const m = Math.floor((diff % 3600) / 60)
+            const s = diff % 60
+            const pad = (n: number) => String(n).padStart(2, '0')
+            setElapsed(`${pad(h)}:${pad(m)}:${pad(s)}`)
+        }
+        tick()
+        const id = setInterval(tick, 1000)
+        return () => clearInterval(id)
+    }, [time?.active_entry?.start_time])
+
+    if (!time) return null
+
+    const href = wsPrefix ? `${wsPrefix}/time-tracker` : '/workspaces'
+    const todayMin = time.today_minutes
+    const fmtMin = todayMin < 1 ? '0dk' : todayMin >= 60 ? `${Math.floor(todayMin / 60)}s ${Math.round(todayMin % 60)}dk` : `${Math.round(todayMin)}dk`
+
+    return (
+        <Link
+            href={href}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                time.active_entry
+                    ? 'bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 text-violet-600 dark:text-violet-400'
+                    : 'bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+            }`}
+        >
+            {time.active_entry ? (
+                <>
+                    <div className="w-1.5 h-1.5 bg-violet-500 rounded-full animate-pulse" />
+                    <span className="font-mono tabular-nums font-bold">{elapsed}</span>
+                </>
+            ) : (
+                <>
+                    <Clock size={11} />
+                    <span>{fmtMin}</span>
+                </>
+            )}
+        </Link>
+    )
+}
 function timeAgo(d: string) {
     const days = Math.floor((Date.now() - new Date(d).getTime()) / 86400000)
     if (days === 0) return 'Bugün'
@@ -66,35 +116,7 @@ interface DashboardData {
     errors: { summary?: string; stats?: string; activities?: string; unreadCount?: string }
 }
 
-// ── Memoized module card ──────────────────────────────────────────
-// React.memo skips re-render when mod, idx, onPointerDown and isDragging
-// haven't changed — saves work when parent state updates (data, teams, etc.)
-type ModuleItem = { key: string; href: string; icon: React.ComponentType<{ size?: number; className?: string }>; label: string; desc: string; iconColor: string; iconBg: string }
-const ModuleCard = memo(function ModuleCard({ mod, idx, onPointerDown, isDragging }: {
-    mod: ModuleItem
-    idx: number
-    onPointerDown: (e: React.PointerEvent, idx: number) => void
-    isDragging: React.MutableRefObject<boolean>
-}) {
-    return (
-        <div data-module={mod.key} onPointerDown={(e) => onPointerDown(e, idx)} className="cursor-grab active:cursor-grabbing select-none">
-            <Link
-                href={mod.href}
-                draggable={false}
-                onClick={(e) => { if (isDragging.current) e.preventDefault() }}
-                className="group flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-sm transition-all"
-                title={mod.desc}
-            >
-                <div className={`p-2 ${mod.iconBg} rounded-lg border border-slate-100 dark:border-slate-700 group-hover:scale-110 transition-transform`}>
-                    <mod.icon size={14} className={mod.iconColor} />
-                </div>
-                <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors text-center leading-tight">
-                    {mod.label}
-                </span>
-            </Link>
-        </div>
-    )
-})
+
 
 export default function DashboardPage() {
     const router = useRouter()
@@ -108,17 +130,6 @@ export default function DashboardPage() {
     const [selectedTeam, setSelectedTeam] = useState<TeamDetail | null>(null)
     const [myDay, setMyDay] = useState<MyDayData | null>(null)
     const [myDayLoading, setMyDayLoading] = useState(true)
-    const [moduleOrder, setModuleOrder] = useState<string[]>(() => {
-        if (typeof window === 'undefined') return []
-        try {
-            const saved = localStorage.getItem('zenteam-module-order')
-            return saved ? JSON.parse(saved) : []
-        } catch { return [] }
-    })
-    const dragIndex = useRef<number | null>(null)
-    const moduleDragging = useRef<boolean>(false)
-    const modulesContainerRef = useRef<HTMLDivElement>(null)
-    const modulesRef = useRef<ModuleItem[]>([])
 
     const fetchMyDay = async (teamId: string) => {
         if (!teamId) return
@@ -169,7 +180,17 @@ export default function DashboardPage() {
 
         let teamsList: TeamDetail[] = []
         try {
-            teamsList = await teamsApi.list()
+            teamsList = (await teamsApi.list()) as TeamDetail[]
+            // Fetch detail (with members) for the active workspace or first team
+            const detailId = activeWorkspace?.id || teamsList[0]?.id
+            if (detailId) {
+                try {
+                    const detail = await teamsApi.getTeam(detailId)
+                    // Merge detail into teamsList
+                    teamsList = teamsList.map(t => t.id === detail.id ? detail : t)
+                    if (!teamsList.find(t => t.id === detail.id)) teamsList.unshift(detail)
+                } catch { /* ignore */ }
+            }
         } catch { /* ignore */ }
 
         setTeams(teamsList)
@@ -189,93 +210,9 @@ export default function DashboardPage() {
         fetchAll(true)
     }, [fetchAll])
 
-    // useMemo prevents rebuilding these arrays on every parent state update
-    // (data, loading, teams etc.) — only re-computes when wsPrefix or moduleOrder changes
-    // IMPORTANT: must be before any early returns to satisfy Rules of Hooks
-    const allModules = useMemo(() => [
-        { key: 'tasks', href: `${wsPrefix}/tasks`, icon: CheckSquare, label: 'Görevler', desc: 'Görev yönetimi', iconColor: 'text-blue-600 dark:text-blue-400', iconBg: 'bg-blue-50 dark:bg-blue-900/30' },
-        { key: 'daily-log', href: `${wsPrefix}/daily-log`, icon: FileText, label: 'Daily Log', desc: 'Günlük kayıtlar', iconColor: 'text-violet-600 dark:text-violet-400', iconBg: 'bg-violet-50 dark:bg-violet-900/30' },
-        { key: 'workflow', href: `${wsPrefix}/workflow`, icon: Network, label: 'İş Akışı', desc: 'Bağımlılık analizi', iconColor: 'text-cyan-600 dark:text-cyan-400', iconBg: 'bg-cyan-50 dark:bg-cyan-900/30' },
-        { key: 'health-matrix', href: `${wsPrefix}/health-matrix`, icon: Activity, label: 'Sağlık', desc: 'Sağlık matrisi', iconColor: 'text-emerald-600 dark:text-emerald-400', iconBg: 'bg-emerald-50 dark:bg-emerald-900/30' },
-        { key: 'risks', href: `${wsPrefix}/risks`, icon: ShieldAlert, label: 'Risk', desc: 'Risk değerlendirme', iconColor: 'text-rose-600 dark:text-rose-400', iconBg: 'bg-rose-50 dark:bg-rose-900/30' },
-        { key: 'rewards', href: `${wsPrefix}/rewards`, icon: Trophy, label: 'Ödüller', desc: 'Rozetler & puanlar', iconColor: 'text-amber-600 dark:text-amber-400', iconBg: 'bg-amber-50 dark:bg-amber-900/30' },
-        { key: 'calendar', href: `${wsPrefix}/calendar`, icon: Calendar, label: 'Takvim', desc: 'Görev takvimi', iconColor: 'text-indigo-600 dark:text-indigo-400', iconBg: 'bg-indigo-50 dark:bg-indigo-900/30' },
-        { key: 'reports', href: `${wsPrefix}/reports`, icon: BarChart2, label: 'Raporlar', desc: 'Performans raporları', iconColor: 'text-teal-600 dark:text-teal-400', iconBg: 'bg-teal-50 dark:bg-teal-900/30' },
-    ], [wsPrefix])
-
-    const modules = useMemo(() => moduleOrder.length
-        ? [...allModules].sort((a, b) => {
-            const ai = moduleOrder.indexOf(a.key)
-            const bi = moduleOrder.indexOf(b.key)
-            if (ai === -1) return 1
-            if (bi === -1) return -1
-            return ai - bi
-          })
-        : allModules,
-    [allModules, moduleOrder])
-
-    // Keep ref in sync so pointer-event closure always sees latest order
-    modulesRef.current = modules
-
     const today = new Date().toLocaleDateString('tr-TR', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     })
-
-    const handleModuleDragStart = (idx: number) => { dragIndex.current = idx }
-    const handleModuleDragOver = (e: React.DragEvent, idx: number) => {
-        e.preventDefault()
-        if (dragIndex.current === null || dragIndex.current === idx) return
-        const reordered = [...modules]
-        const [moved] = reordered.splice(dragIndex.current, 1)
-        reordered.splice(idx, 0, moved)
-        dragIndex.current = idx
-        const newOrder = reordered.map(m => m.key)
-        setModuleOrder(newOrder)
-        localStorage.setItem('zenteam-module-order', JSON.stringify(newOrder))
-    }
-    const handleModuleDragEnd = () => { dragIndex.current = null }
-
-    // useCallback with [] is safe here: the function only reads refs and the
-    // stable setModuleOrder setter — no state values captured in the closure.
-    const handleModulePointerDown = useCallback((e: React.PointerEvent, idx: number) => {
-        if (e.button !== 0) return
-        e.preventDefault()
-        moduleDragging.current = false
-        dragIndex.current = idx
-
-        const onMove = (ev: PointerEvent) => {
-            moduleDragging.current = true
-            const container = modulesContainerRef.current
-            if (!container) return
-            // Only select the module wrapper divs (skip <p> label elements)
-            const moduleEls = container.querySelectorAll<HTMLElement>('[data-module]')
-            for (let i = 0; i < moduleEls.length; i++) {
-                const r = moduleEls[i].getBoundingClientRect()
-                if (ev.clientY >= r.top && ev.clientY <= r.bottom) {
-                    if (dragIndex.current !== null && dragIndex.current !== i) {
-                        // Use ref so we always operate on the latest order
-                        const reordered = [...modulesRef.current]
-                        const [moved] = reordered.splice(dragIndex.current, 1)
-                        reordered.splice(i, 0, moved)
-                        dragIndex.current = i
-                        const newOrder = reordered.map(m => m.key)
-                        setModuleOrder(newOrder)
-                        localStorage.setItem('zenteam-module-order', JSON.stringify(newOrder))
-                    }
-                    break
-                }
-            }
-        }
-        const onUp = () => {
-            document.removeEventListener('pointermove', onMove)
-            document.removeEventListener('pointerup', onUp)
-            dragIndex.current = null
-            setTimeout(() => { moduleDragging.current = false }, 0)
-        }
-        document.addEventListener('pointermove', onMove)
-        document.addEventListener('pointerup', onUp)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
 
     if (loading) {
         return <DashboardSkeleton />
@@ -287,7 +224,7 @@ export default function DashboardPage() {
                 <div className="text-center">
                     <AlertTriangle size={32} className="text-red-600 dark:text-red-400 mx-auto mb-3" />
                     <p className="text-sm text-slate-500 dark:text-slate-400">{error}</p>
-                    <button onClick={fetchAll} className="mt-4 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm hover:bg-violet-500 transition-colors">
+                    <button onClick={() => fetchAll()} className="mt-4 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm hover:bg-violet-500 transition-colors">
                         Tekrar Dene
                     </button>
                 </div>
@@ -295,8 +232,6 @@ export default function DashboardPage() {
         )
     }
 
-    const summary = data?.summary
-    const stats = data?.stats
     const activities = data?.activities ?? []
     const unreadCount = data?.unreadCount ?? 0
 
@@ -331,138 +266,209 @@ export default function DashboardPage() {
     }
 
     return (
-        <div className="flex gap-5 h-full">
-            {/* Sol: Ana içerik */}
-            <div className="flex-1 min-w-0 space-y-6 overflow-y-auto pb-4">
-                {/* Header */}
-                <div className="flex items-start justify-between flex-wrap gap-3">
+        <div className="pb-4">
+            <div className="space-y-6">
+                {/* Header — kompakt */}
+                <div className="flex items-center justify-between flex-wrap gap-3">
                     <div>
-                        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
                             Merhaba, {user?.full_name?.split(' ')[0] ?? 'Kullanıcı'} 👋
                         </h1>
-                        <p className="text-slate-500 dark:text-slate-400 text-sm mt-0.5 capitalize">{today}</p>
+                        <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5 capitalize">{today}</p>
                     </div>
                     <div className="flex items-center gap-2">
                         {unreadCount > 0 && (
-                            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg text-blue-600 dark:text-blue-400 text-xs font-medium">
-                                <Bell size={12} />
+                            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg text-blue-600 dark:text-blue-400 text-[11px] font-medium">
+                                <Bell size={11} />
                                 {unreadCount} bildirim
                             </div>
                         )}
+                        {/* Timer Pill */}
+                        <TimerPill time={myDay?.time ?? null} wsPrefix={wsPrefix} />
                         <Link
                             href={`${wsPrefix}/tasks`}
-                            className="flex items-center gap-1.5 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-500 transition-all"
+                            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-violet-600 text-white rounded-lg text-xs font-medium hover:bg-violet-500 transition-all shadow-sm"
                         >
-                            <Plus size={14} />
+                            <Plus size={13} />
                             Yeni Görev
                         </Link>
                     </div>
                 </div>
 
-                {/* My Day Personal Section */}
+                {/* My Day — Bento Grid */}
                 <MyDaySection
                     data={myDay}
                     loading={myDayLoading}
                     onMoodSubmit={handleMoodSubmit}
-                    onTaskAdded={fetchMyDay}
+                    onTaskAdded={() => { const tid = activeWorkspace?.id ?? teams[0]?.id; if (tid) fetchMyDay(tid) }}
                     wsPrefix={wsPrefix}
                     userId={user?.id ?? ''}
                     teamId={activeWorkspace?.id ?? teams[0]?.id ?? ''}
                     teams={teams}
                 />
 
-                {/* Workspace'ler */}
-                {teams.length > 0 && (
-                    <div>
-                        <div className="flex items-center gap-2 mb-3">
-                            <Folder size={14} className="text-slate-400 dark:text-slate-500" />
-                            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Workspace'lerim</h2>
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-full">{teams.length}</span>
-                        </div>
-                        <div className="flex gap-4 overflow-x-auto pb-2">
-                            {teams.map((team) => {
-                                const color = wsColor(team.name)
-                                const role = wsRole(team, user?.id)
-                                const isOwner = role === 'owner' || role === 'admin'
-                                return (
-                                    <motion.button
-                                        key={team.id}
-                                        layoutId={`ws-card-${team.id}`}
-                                        onClick={() => setSelectedTeam(team)}
-                                        className="flex flex-col items-center gap-2 min-w-[100px] p-4 bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl hover:shadow-md hover:border-blue-200 dark:hover:border-blue-700 transition-shadow group relative"
-                                        whileHover={{ y: -4, scale: 1.02 }}
-                                        whileTap={{ scale: 0.97 }}
-                                    >
-                                        {isOwner && (
-                                            <div className="absolute -top-1.5 -right-1.5 z-10">
-                                                <div className="w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center shadow-sm">
-                                                    <Crown size={10} className="text-white" />
-                                                </div>
-                                            </div>
-                                        )}
-                                        <motion.div
-                                            layoutId={`ws-icon-${team.id}`}
-                                            className={`w-14 h-14 rounded-xl ${color} flex items-center justify-center text-white shadow-sm`}
-                                        >
-                                            <span className="text-lg font-bold">{team.name.substring(0, 2).toUpperCase()}</span>
-                                        </motion.div>
-                                        <div className="text-center">
-                                            <motion.p layoutId={`ws-name-${team.id}`} className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[90px]">
-                                                {team.name}
-                                            </motion.p>
-                                            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{team.member_count} üye</p>
-                                        </div>
-                                    </motion.button>
-                                )
-                            })}
-                        </div>
-                    </div>
-                )}
-
-                {/* Workspace Özet Paneli */}
-                <div className="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
-                    <div className="px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-700">
-                        <div className="flex items-center gap-2.5">
-                            <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-xl border border-blue-200 dark:border-blue-800">
-                                <Folder size={15} className="text-blue-600 dark:text-blue-400" />
+                {/* Alt Bilgi Kartları — 3 sütun */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Takım Üyeleri */}
+                    <div className="bg-white dark:bg-slate-800/80 p-5 rounded-2xl border border-slate-200 dark:border-slate-700">
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-2">
+                                <Users size={14} className="text-violet-500" />
+                                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Takım</h3>
                             </div>
-                            <div className="flex-1 min-w-0">
-                                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                                    {activeWorkspace?.name ?? 'Çalışma Alanı'}
-                                </h3>
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400">Workspace özeti</p>
-                            </div>
-                            {activeWorkspace?.role === 'owner' && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-full text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                                    <Crown size={9} /> Sahip
+                            {teams[0] && (
+                                <span className="text-[10px] px-2 py-0.5 bg-violet-50 dark:bg-violet-900/20 text-violet-600 dark:text-violet-400 rounded-full font-medium">
+                                    {teams[0].member_count ?? teams[0].members?.length ?? 0} üye
                                 </span>
                             )}
                         </div>
-                    </div>
-                    <div className="grid grid-cols-4 gap-3 p-4">
-                        <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 rounded-xl p-3">
-                            <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Görev</p>
-                            <p className="text-xl font-bold text-slate-900 dark:text-slate-100">{stats?.total ?? '—'}</p>
-                            <div className="flex gap-1 mt-1">
-                                <span className="text-[9px] px-1 py-0.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded font-semibold">{stats?.['in-progress'] ?? 0}</span>
-                                <span className="text-[9px] px-1 py-0.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded font-semibold">{stats?.done ?? 0}</span>
+                        {teams[0]?.members && teams[0].members.length > 0 ? (
+                            <div className="space-y-2">
+                                {teams[0].members.slice(0, 5).map((member, i) => {
+                                    const initials = (member.full_name ?? member.email ?? '?').slice(0, 2).toUpperCase()
+                                    const colors = ['bg-blue-500', 'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500']
+                                    const roleBadge: Record<string, string> = {
+                                        owner: '👑',
+                                        admin: '⚡',
+                                        member: '',
+                                    }
+                                    return (
+                                        <div key={member.id ?? i} className="flex items-center gap-2.5">
+                                            <div className={`w-7 h-7 ${colors[i % colors.length]} rounded-full flex items-center justify-center text-white text-[9px] font-bold shrink-0`}>
+                                                {initials}
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
+                                                    {member.full_name ?? member.email ?? 'Bilinmeyen'}
+                                                </p>
+                                            </div>
+                                            {roleBadge[member.role] && (
+                                                <span className="text-[11px] shrink-0">{roleBadge[member.role]}</span>
+                                            )}
+                                        </div>
+                                    )
+                                })}
+                                {teams[0].members.length > 5 && (
+                                    <p className="text-[10px] text-center text-slate-400 dark:text-slate-500 pt-1">
+                                        +{teams[0].members.length - 5} kişi daha
+                                    </p>
+                                )}
                             </div>
+                        ) : (
+                            <div className="text-center py-4">
+                                <Users size={18} className="text-slate-300 dark:text-slate-600 mx-auto mb-1.5" />
+                                <p className="text-[11px] text-slate-400 dark:text-slate-500">Takım üyeleri yükleniyor</p>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Haftalık Mood Grafiği */}
+                    <div className="bg-white dark:bg-slate-800/80 p-5 rounded-2xl border border-slate-200 dark:border-slate-700">
+                        <div className="flex items-center gap-2 mb-4">
+                            <Calendar size={14} className="text-emerald-500" />
+                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Haftalık Mood</h3>
                         </div>
-                        <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 rounded-xl p-3">
-                            <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Sağlık</p>
-                            <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{summary?.health?.score ?? '—'}</p>
-                            <p className="text-[9px] text-slate-500 dark:text-slate-400 mt-1">{summary?.health?.trend ? `+${summary.health.trend}` : 'Stabil'}</p>
+                        {myDay?.mood?.week ? (
+                            <div className="space-y-3">
+                                <div className="flex items-end justify-between gap-2 h-24">
+                                    {['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((day, i) => {
+                                        const score = myDay.mood.week[i]
+                                        const barH = score ? score * 18 : 4
+                                        const barColor = score
+                                            ? score >= 4 ? 'bg-emerald-400' : score >= 3 ? 'bg-amber-400' : 'bg-red-400'
+                                            : 'bg-slate-200 dark:bg-slate-700'
+                                        const emoji = score ? ['', '😫', '😟', '😐', '😊', '🤩'][score] : ''
+                                        return (
+                                            <div key={day} className="flex flex-col items-center gap-1 flex-1">
+                                                {emoji && <span className="text-[10px]">{emoji}</span>}
+                                                <motion.div
+                                                    className={`w-full max-w-[24px] ${barColor} rounded-md`}
+                                                    initial={{ height: 0 }}
+                                                    animate={{ height: barH }}
+                                                    transition={{ duration: 0.5, delay: i * 0.06 }}
+                                                />
+                                                <span className="text-[9px] text-slate-400 dark:text-slate-500 font-medium">{day}</span>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                                {(() => {
+                                    const filled = myDay.mood.week.filter((s): s is number => s !== null)
+                                    if (filled.length === 0) return <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center">Henüz veri yok</p>
+                                    const avg = (filled.reduce((a, b) => a + b, 0) / filled.length).toFixed(1)
+                                    return (
+                                        <p className="text-[10px] text-center text-slate-500 dark:text-slate-400">
+                                            Ortalama: <span className="font-bold text-emerald-600 dark:text-emerald-400">{avg}/5</span> · {filled.length} gün kayıt
+                                        </p>
+                                    )
+                                })()}
+                            </div>
+                        ) : (
+                            <div className="text-center py-4">
+                                <p className="text-[11px] text-slate-400 dark:text-slate-500">Mood verisi yükleniyor</p>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Streak & Motivasyon */}
+                    <div className="bg-gradient-to-br from-orange-50 to-rose-50 dark:from-orange-950/30 dark:to-rose-950/20 p-5 rounded-2xl border border-orange-200/60 dark:border-orange-800/40">
+                        <div className="flex items-center gap-2 mb-4">
+                            <span className="text-lg">🔥</span>
+                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Streak & Motivasyon</h3>
                         </div>
-                        <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 rounded-xl p-3">
-                            <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Üye</p>
-                            <p className="text-xl font-bold text-slate-900 dark:text-slate-100">{activeWorkspace?.member_count ?? '—'}</p>
-                            <p className="text-[9px] text-slate-500 dark:text-slate-400 mt-1">aktif</p>
-                        </div>
-                        <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 rounded-xl p-3">
-                            <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Darboğaz</p>
-                            <p className="text-xl font-bold text-rose-500 dark:text-rose-400">{summary?.bottlenecks?.count ?? 0}</p>
-                            <p className="text-[9px] text-slate-500 dark:text-slate-400 mt-1">{summary?.risk?.confidence ? `%${summary.risk.confidence}` : '—'}</p>
-                        </div>
+                        {(() => {
+                            // Streak hesapla: mood.week'ten ardışık dolu günler
+                            const week = myDay?.mood?.week ?? []
+                            let streak = 0
+                            for (let i = week.length - 1; i >= 0; i--) {
+                                if (week[i] !== null) streak++
+                                else break
+                            }
+                            const todayTasks = myDay?.tasks?.completed ?? 0
+                            const todayXP = myDay?.xp?.today_points ?? 0
+                            const todayTime = myDay?.time?.today_minutes ?? 0
+
+                            const tips = [
+                                'Küçük adımlar büyük sonuçlar doğurur 🌱',
+                                'Bugün %1 daha iyi ol, yarın farkı gör 📈',
+                                'Odaklan & başar — sen yaparsın! 💪',
+                                'Her görev tamamlandığında seviye atlıyorsun 🎮',
+                                'Takım çalışması rüyaları gerçekleştirir 🤝',
+                            ]
+                            const tip = tips[new Date().getDay() % tips.length]
+
+                            return (
+                                <div className="space-y-3">
+                                    {/* Streak */}
+                                    <div className="flex items-center gap-3 bg-white/60 dark:bg-slate-800/40 rounded-xl p-3">
+                                        <span className="text-2xl">🔥</span>
+                                        <div>
+                                            <p className="text-lg font-black text-orange-600 dark:text-orange-400">{streak} gün</p>
+                                            <p className="text-[10px] text-slate-500 dark:text-slate-400">ardışık mood kaydı</p>
+                                        </div>
+                                    </div>
+
+                                    {/* Bugünkü başarılar */}
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div className="text-center bg-white/50 dark:bg-slate-800/30 rounded-lg py-2">
+                                            <p className="text-sm font-bold text-blue-600 dark:text-blue-400">{todayTasks}</p>
+                                            <p className="text-[8px] text-slate-400 dark:text-slate-500 uppercase font-bold tracking-wider">görev</p>
+                                        </div>
+                                        <div className="text-center bg-white/50 dark:bg-slate-800/30 rounded-lg py-2">
+                                            <p className="text-sm font-bold text-amber-600 dark:text-amber-400">{todayXP}</p>
+                                            <p className="text-[8px] text-slate-400 dark:text-slate-500 uppercase font-bold tracking-wider">xp</p>
+                                        </div>
+                                        <div className="text-center bg-white/50 dark:bg-slate-800/30 rounded-lg py-2">
+                                            <p className="text-sm font-bold text-violet-600 dark:text-violet-400">{todayTime}dk</p>
+                                            <p className="text-[8px] text-slate-400 dark:text-slate-500 uppercase font-bold tracking-wider">süre</p>
+                                        </div>
+                                    </div>
+
+                                    {/* Günün motivasyon mesajı */}
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center italic leading-relaxed">{tip}</p>
+                                </div>
+                            )
+                        })()}
                     </div>
                 </div>
 
@@ -481,8 +487,8 @@ export default function DashboardPage() {
                                     ?? activityCategoryStyle.other
                                 const emoji  = act.emoji  ?? '📌'
                                 const label  = act.label  ?? act.action ?? '—'
-                                const user   = act.user_name ?? null
-                                const ts     = act.created_at ?? act.timestamp
+                                const actUser = act.user_name ?? null
+                                const ts     = act.created_at ?? (act as any).timestamp
                                 return (
                                     <div key={act.id ?? i} className="flex items-start gap-3 py-1.5">
                                         {/* Emoji badge */}
@@ -492,18 +498,18 @@ export default function DashboardPage() {
                                         {/* İçerik */}
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-baseline gap-1.5 flex-wrap">
-                                                {user && (
+                                                {actUser && (
                                                     <span className="text-[12px] font-semibold text-slate-800 dark:text-slate-200 shrink-0">
-                                                        {user}
+                                                        {actUser}
                                                     </span>
                                                 )}
                                                 <span className="text-[12px] text-slate-600 dark:text-slate-300 leading-snug">
                                                     {label}
                                                 </span>
                                             </div>
-                                            {act.metadata?.title && (
+                                            {(act.metadata as Record<string, string>)?.title && (
                                                 <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 truncate">
-                                                    "{act.metadata.title}"
+                                                    "{(act.metadata as Record<string, string>).title}"
                                                 </p>
                                             )}
                                         </div>
@@ -518,28 +524,12 @@ export default function DashboardPage() {
                             })}
                         </div>
                     ) : (
-                        <div className="text-center py-8">
-                            <Zap size={22} className="text-slate-400 dark:text-slate-500 mx-auto mb-2" />
-                            <p className="text-sm text-slate-500 dark:text-slate-400">Henüz aktivite yok</p>
-                            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Görev oluşturarak başla</p>
+                        <div className="text-center py-6">
+                            <Zap size={20} className="text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+                            <p className="text-xs text-slate-400 dark:text-slate-500">Henüz aktivite yok — görev oluşturarak başla</p>
                         </div>
                     )}
                 </div>
-            </div>
-
-            {/* Sağ: Modül kısayolları — sürükle & bırak ile sıralama */}
-            <div ref={modulesContainerRef} className="hidden lg:flex flex-col w-20 shrink-0 gap-1.5 pt-1">
-                <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-center mb-1">Modüller</p>
-                <p className="text-[8px] text-slate-300 dark:text-slate-600 text-center leading-tight mb-1">sürükle to reorder</p>
-                {modules.map((mod, idx) => (
-                    <ModuleCard
-                        key={mod.key}
-                        mod={mod}
-                        idx={idx}
-                        onPointerDown={handleModulePointerDown}
-                        isDragging={moduleDragging}
-                    />
-                ))}
             </div>
 
             {/* Workspace Popup — Framer Motion */}
