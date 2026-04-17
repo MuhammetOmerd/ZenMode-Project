@@ -276,10 +276,10 @@ export function DashboardView() {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <div className="p-1.5 bg-blue-600 text-white rounded-lg">
+              <div className="p-1.5 bg-violet-600 text-white rounded-lg">
                 <Shield size={14} />
               </div>
-              <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Admin Panel</span>
+              <span className="text-[10px] font-bold text-violet-600 uppercase tracking-wider">Admin Panel</span>
             </div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Company Overview</h1>
             <p className="text-slate-500 font-medium text-sm mt-0.5">Real-time performance and health metrics across all teams.</p>
@@ -289,7 +289,7 @@ export function DashboardView() {
               <Download size={14} />
               Export
             </button>
-            <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition-colors shadow-sm">
+            <button className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-xl text-xs font-bold hover:bg-violet-700 transition-colors shadow-sm">
               <UserPlus size={14} />
               Invite Member
             </button>
@@ -698,7 +698,7 @@ export function DashboardView() {
                 <div className={`
                   w-7 h-7 flex items-center justify-center rounded-full text-xs font-medium
                   ${!d.currentMonth ? 'text-slate-300' : 'text-slate-700'}
-                  ${d.status === 'active' ? 'bg-blue-600 text-white font-bold shadow-sm shadow-blue-200' : 'hover:bg-slate-50 cursor-pointer'}
+                  ${d.status === 'active' ? 'bg-violet-600 text-white font-bold shadow-sm shadow-violet-200' : 'hover:bg-slate-50 cursor-pointer'}
                 `}>
                   {d.date}
                 </div>
@@ -985,7 +985,7 @@ export function DashboardView() {
               key={index}
               onClick={() => scrollToSlide(index)}
               className={`relative h-2 rounded-full transition-all duration-300 ease-out ${activeSlide === index
-                ? 'w-7 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.5)]'
+                ? 'w-7 bg-violet-600 shadow-[0_0_8px_rgba(124,58,237,0.5)]'
                 : 'w-2 bg-slate-300 hover:bg-slate-400 hover:scale-110'
                 }`}
               aria-label={`Go to slide ${index + 1}`}
@@ -1149,7 +1149,7 @@ export function DashboardView() {
                 <button className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
                   <Bot size={14} /> Smart Fill
                 </button>
-                <button onClick={() => setShowAIFeedback(false)} className="px-4 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 flex items-center gap-1.5 shadow-sm">
+                <button onClick={() => setShowAIFeedback(false)} className="px-4 py-1.5 bg-violet-600 text-white rounded-xl text-xs font-bold hover:bg-violet-700 flex items-center gap-1.5 shadow-sm">
                   <CheckCircle2 size={14} /> Update Report
                 </button>
               </div>

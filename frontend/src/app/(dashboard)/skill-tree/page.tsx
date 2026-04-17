@@ -187,7 +187,7 @@ export default function SkillTreePage() {
                 </div>
                 <button
                     onClick={() => setShowAddModal(true)}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition flex items-center gap-2"
+                    className="px-4 py-2 bg-violet-600 text-white rounded-xl hover:bg-violet-700 transition flex items-center gap-2"
                 >
                     <Plus size={16} />
                     Yeni Yetenek
@@ -497,7 +497,7 @@ export default function SkillTreePage() {
                             </button>
                             <button
                                 onClick={handleAddSkill}
-                                className="flex-1 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition"
+                                className="flex-1 py-2 bg-violet-600 text-white rounded-xl hover:bg-violet-700 transition"
                             >
                                 Ekle
                             </button>

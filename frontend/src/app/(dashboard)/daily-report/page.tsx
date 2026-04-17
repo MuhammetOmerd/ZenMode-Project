@@ -225,7 +225,7 @@ export default function DailyReportPage() {
                                         key={task.id}
                                         className={`flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-all text-sm ${
                                             task.selected
-                                                ? 'bg-blue-500/15 border border-blue-500/30 text-white'
+                                                ? 'bg-violet-500/15 border border-violet-500/30 text-white'
                                                 : 'bg-white/5 border border-white/10 text-zinc-400 hover:bg-white/8 hover:text-zinc-300'
                                         } ${submitted ? 'pointer-events-none opacity-60' : ''}`}
                                     >
@@ -256,7 +256,7 @@ export default function DailyReportPage() {
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-500 disabled:opacity-60 transition-all"
+                            className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 text-white rounded-xl text-sm font-medium hover:bg-violet-500 disabled:opacity-60 transition-all"
                         >
                             {submitting ? (
                                 <>

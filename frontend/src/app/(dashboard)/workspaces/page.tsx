@@ -36,7 +36,7 @@ function timeAgo(dateStr: string) {
 
 const ROLE_LABELS: Record<string, { label: string; color: string; darkColor: string; icon: React.ReactNode }> = {
     owner: { label: 'Sahip', color: 'text-amber-600 bg-amber-50 border-amber-200', darkColor: 'dark:text-amber-400 dark:bg-amber-900/20 dark:border-amber-800', icon: <Crown size={12} /> },
-    admin: { label: 'Yönetici', color: 'text-blue-600 bg-blue-50 border-blue-200', darkColor: 'dark:text-blue-400 dark:bg-blue-900/20 dark:border-blue-800', icon: <ShieldCheck size={12} /> },
+    admin: { label: 'Yönetici', color: 'text-violet-600 bg-violet-50 border-violet-200', darkColor: 'dark:text-violet-400 dark:bg-violet-900/20 dark:border-violet-800', icon: <ShieldCheck size={12} /> },
     member: { label: 'Üye', color: 'text-slate-600 bg-slate-50 border-slate-200', darkColor: 'dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700', icon: <User size={12} /> },
 }
 
@@ -249,7 +249,7 @@ function WorkspaceSettingsPanel({
                                     <button
                                         type="submit"
                                         disabled={inviting}
-                                        className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-60 transition-colors"
+                                        className="flex items-center gap-1.5 px-3 py-2 bg-violet-600 text-white text-sm font-medium rounded-lg hover:bg-violet-700 disabled:opacity-60 transition-colors"
                                     >
                                         {inviting ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
                                         Davet Et
@@ -344,7 +344,7 @@ function WorkspaceSettingsPanel({
                                 <button
                                     type="submit"
                                     disabled={saving}
-                                    className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-60 transition-colors"
+                                    className="flex items-center gap-1.5 px-4 py-2 bg-violet-600 text-white text-sm font-medium rounded-lg hover:bg-violet-700 disabled:opacity-60 transition-colors"
                                 >
                                     {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                                     Kaydet
@@ -363,7 +363,7 @@ function WorkspaceSettingsPanel({
                 <div className="p-6 pt-0 border-t border-slate-100 dark:border-slate-700">
                     <button
                         onClick={onEnter}
-                        className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm group"
+                        className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm group"
                     >
                         Workspace'e Gir
                         <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
@@ -418,7 +418,7 @@ export default function WorkspacesPage() {
         <div className="h-full flex flex-col items-center justify-center gap-4 text-slate-500 dark:text-slate-400">
             <AlertTriangle size={40} className="text-amber-400" />
             <p className="text-sm font-medium">{error}</p>
-            <button onClick={loadTeams} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+            <button onClick={loadTeams} className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700">
                 <RefreshCw size={14} /> Tekrar Dene
             </button>
         </div>
@@ -436,7 +436,7 @@ export default function WorkspacesPage() {
                     <button onClick={loadTeams} className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                         <RefreshCw size={15} />
                     </button>
-                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
+                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
                         <Plus size={16} /> Yeni Workspace
                     </button>
                 </div>
@@ -450,7 +450,7 @@ export default function WorkspacesPage() {
                     </div>
                     <p className="text-sm font-medium">Henüz workspace yok</p>
                     <p className="text-xs text-slate-400 dark:text-slate-500 max-w-sm text-center">İlk workspace'ini oluşturarak ekibinle birlikte çalışmaya başla.</p>
-                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700">
                         <Plus size={15} /> İlk Workspace'i Oluştur
                     </button>
                 </div>

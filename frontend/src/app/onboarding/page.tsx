@@ -52,16 +52,16 @@ function StepBar({ current }: { current: number }) {
                 <div key={i} className="flex items-center gap-2 flex-1">
                     <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-all duration-300 ${
                         i < current
-                            ? 'bg-blue-600 text-white'
+                            ? 'bg-violet-600 text-white'
                             : i === current
-                            ? 'bg-blue-600 text-white ring-4 ring-blue-100 dark:ring-blue-900/40'
+                            ? 'bg-violet-600 text-white ring-4 ring-violet-100 dark:ring-violet-900/40'
                             : 'bg-slate-200 dark:bg-slate-700 text-slate-400'
                     }`}>
                         {i < current ? <Check size={12} /> : i + 1}
                     </div>
                     {i < TOTAL_STEPS - 1 && (
                         <div className={`h-0.5 flex-1 rounded transition-all duration-300 ${
-                            i < current ? 'bg-blue-600' : 'bg-slate-200 dark:bg-slate-700'
+                            i < current ? 'bg-violet-600' : 'bg-slate-200 dark:bg-slate-700'
                         }`} />
                     )}
                 </div>
@@ -192,7 +192,7 @@ export default function OnboardingPage() {
 
                 {/* Logo */}
                 <div className="flex items-center gap-3 mb-8 justify-center">
-                    <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow">
+                    <div className="w-9 h-9 rounded-xl bg-violet-600 flex items-center justify-center shadow">
                         <span className="text-white font-bold text-base">Z</span>
                     </div>
                     <span className="font-bold text-xl text-slate-800 dark:text-slate-100">ZenTeam</span>
@@ -280,7 +280,7 @@ export default function OnboardingPage() {
                             <button
                                 onClick={handleStep0Next}
                                 disabled={loading}
-                                className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition disabled:opacity-50"
+                                className="w-full flex items-center justify-center gap-2 py-3 bg-violet-600 hover:bg-violet-700 text-white rounded-xl font-semibold transition disabled:opacity-50"
                             >
                                 {loading ? <Loader2 size={18} className="animate-spin" /> : (
                                     <><span>Devam Et</span><ArrowRight size={18} /></>
@@ -372,7 +372,7 @@ export default function OnboardingPage() {
                                 <button
                                     onClick={handleStep1Next}
                                     disabled={loading}
-                                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition disabled:opacity-50"
+                                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-violet-600 hover:bg-violet-700 text-white rounded-xl font-semibold transition disabled:opacity-50"
                                 >
                                     {loading ? <Loader2 size={18} className="animate-spin" /> : (
                                         <><span>Oluştur</span><ArrowRight size={18} /></>
@@ -420,7 +420,7 @@ export default function OnboardingPage() {
                                 <button
                                     onClick={handleStep2Next}
                                     disabled={loading}
-                                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition disabled:opacity-50"
+                                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-violet-600 hover:bg-violet-700 text-white rounded-xl font-semibold transition disabled:opacity-50"
                                 >
                                     {loading ? <Loader2 size={18} className="animate-spin" /> : (
                                         <><UserPlus size={18} /><span>Davet Gönder</span></>
@@ -481,7 +481,7 @@ export default function OnboardingPage() {
                             <button
                                 onClick={handleFinish}
                                 disabled={loading}
-                                className="w-full flex items-center justify-center gap-2 py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition disabled:opacity-50 text-base"
+                                className="w-full flex items-center justify-center gap-2 py-3.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl font-semibold transition disabled:opacity-50 text-base"
                             >
                                 {loading ? <Loader2 size={18} className="animate-spin" /> : (
                                     <><Zap size={18} /><span>Dashboard'a Git</span></>

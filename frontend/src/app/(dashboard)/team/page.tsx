@@ -188,7 +188,7 @@ export default function TeamPage() {
         <div className="h-full flex flex-col items-center justify-center gap-4 text-slate-500">
             <AlertTriangle size={40} className="text-amber-400" />
             <p className="text-sm font-medium">{error}</p>
-            <button onClick={loadTeams} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+            <button onClick={loadTeams} className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700">
                 <RefreshCw size={14} /> Tekrar Dene
             </button>
         </div>
@@ -216,7 +216,7 @@ export default function TeamPage() {
                     <button onClick={() => loadMembers(selectedTeam)} className="flex items-center gap-2 px-3 py-2 bg-secondary/50 border border-slate-200 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-100 transition-colors">
                         <RefreshCw size={14} />
                     </button>
-                    <button onClick={() => setIsAddModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
+                    <button onClick={() => setIsAddModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
                         <UserPlus size={15} /> Üye Ekle
                     </button>
                 </div>
@@ -347,7 +347,7 @@ export default function TeamPage() {
                                     <button
                                         onClick={() => handleQuickAdd(u)}
                                         disabled={addingUserId === u.id}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-[12px] font-semibold rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 text-white text-[12px] font-semibold rounded-lg hover:bg-violet-700 transition-colors disabled:opacity-50"
                                     >
                                         {addingUserId === u.id
                                             ? <Loader2 size={12} className="animate-spin" />
@@ -380,7 +380,7 @@ export default function TeamPage() {
                     <button onClick={loadTeams} className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 transition-colors">
                         <RefreshCw size={15} />
                     </button>
-                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
+                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
                         <Plus size={16} /> Yeni Takım
                     </button>
                 </div>
@@ -393,7 +393,7 @@ export default function TeamPage() {
                         <Folder size={36} className="text-slate-300" />
                     </div>
                     <p className="text-sm font-medium">Henüz takım yok</p>
-                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+                    <button onClick={() => setIsWizardOpen(true)} className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700">
                         <Plus size={15} /> İlk Takımı Oluştur
                     </button>
                 </div>

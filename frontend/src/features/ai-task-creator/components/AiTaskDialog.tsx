@@ -53,9 +53,9 @@ export function AiTaskDialog({ isOpen, onClose, onTasksCreated }: AiTaskDialogPr
             <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden m-4 relative animate-scaleIn">
                 
                 {/* Header */}
-                <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-gradient-to-r from-blue-50 to-indigo-50/50">
+                <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-gradient-to-r from-violet-50 to-purple-50/50">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-blue-600/10 text-blue-600 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full bg-violet-600/10 text-violet-600 flex items-center justify-center">
                             <Sparkles size={20} strokeWidth={2.5} />
                         </div>
                         <div>
@@ -89,11 +89,11 @@ export function AiTaskDialog({ isOpen, onClose, onTasksCreated }: AiTaskDialogPr
                                         type="checkbox" 
                                         checked={withContext}
                                         onChange={(e) => setWithContext(e.target.checked)}
-                                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                        className="w-4 h-4 rounded text-violet-600 focus:ring-blue-500 cursor-pointer"
                                     />
                                     <div>
                                         <p className="font-semibold text-sm text-blue-900 flex items-center gap-1.5"><LibraryBig size={16} /> Panodaki mevcut görevleri incele</p>
-                                        <p className="text-xs text-blue-600/70 mt-0.5">Sistemdeki son 50 görevi okuyup eksiklikleri tespit etmesine izin verin.</p>
+                                        <p className="text-xs text-violet-600/70 mt-0.5">Sistemdeki son 50 görevi okuyup eksiklikleri tespit etmesine izin verin.</p>
                                     </div>
                                 </label>
                             </div>
@@ -101,7 +101,7 @@ export function AiTaskDialog({ isOpen, onClose, onTasksCreated }: AiTaskDialogPr
                             <button
                                 onClick={handleStart}
                                 disabled={!initialPrompt.trim()}
-                                className="w-full py-3.5 bg-blue-600 font-semibold text-white rounded-xl shadow-md hover:bg-blue-500 transition-all hover:shadow-lg disabled:opacity-50 disabled:shadow-none flex justify-center items-center gap-2"
+                                className="w-full py-3.5 bg-violet-600 font-semibold text-white rounded-xl shadow-md hover:bg-violet-500 transition-all hover:shadow-lg disabled:opacity-50 disabled:shadow-none flex justify-center items-center gap-2"
                             >
                                 <Wand2 size={18} /> Asistanı Başlat
                             </button>
@@ -137,7 +137,7 @@ export function AiTaskDialog({ isOpen, onClose, onTasksCreated }: AiTaskDialogPr
                                 <button onClick={() => submitAnswer("Bence bu yeterli değil, farklı şeyler de sormalısın.")} className="px-5 py-2.5 rounded-xl font-medium text-slate-600 hover:bg-slate-200 transition-colors border border-slate-200 bg-white shadow-sm">
                                     Değişiklik İste
                                 </button>
-                                <button onClick={handleCommit} className="px-6 py-2.5 rounded-xl font-semibold text-white bg-blue-600 hover:bg-blue-500 shadow-md transition-all flex items-center gap-2">
+                                <button onClick={handleCommit} className="px-6 py-2.5 rounded-xl font-semibold text-white bg-violet-600 hover:bg-violet-500 shadow-md transition-all flex items-center gap-2">
                                     <Sparkles size={16} /> Görevleri Ekle
                                 </button>
                             </div>

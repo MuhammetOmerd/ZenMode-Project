@@ -189,7 +189,7 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }: Heal
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700/50 shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="bg-blue-600 p-2 rounded-lg text-white">
+                        <div className="bg-violet-600 p-2 rounded-lg text-white">
                             <FileText size={16} />
                         </div>
                         <div>
@@ -211,7 +211,7 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }: Heal
                         <button
                             onClick={handleDownloadText}
                             disabled={loading}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-all disabled:opacity-50"
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-white bg-violet-600 hover:bg-violet-700 rounded-lg shadow-sm transition-all disabled:opacity-50"
                         >
                             <Download size={13} />
                             İndir (.txt)
@@ -294,7 +294,7 @@ export default function HealthReportModal({ isOpen, onClose, teamId = '' }: Heal
                                             <td className="py-3">
                                                 <div className="flex items-center gap-2">
                                                     <div className="w-24 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                                                        <div className="h-full bg-blue-600 rounded-full" style={{ width: `${dept.score}%` }} />
+                                                        <div className="h-full bg-violet-600 rounded-full" style={{ width: `${dept.score}%` }} />
                                                     </div>
                                                     <span className={`text-[11px] font-medium ${dept.score >= 80 ? 'text-emerald-600' : dept.score >= 60 ? 'text-amber-500' : 'text-red-500'}`}>
                                                         {dept.score >= 80 ? 'İyi' : dept.score >= 60 ? 'Orta' : 'Düşük'}

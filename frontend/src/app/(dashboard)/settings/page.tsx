@@ -151,7 +151,7 @@ export default function SettingsPage() {
         <button
             type="submit"
             disabled={saving || disabled}
-            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-500 disabled:opacity-60 transition-all"
+            className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 text-white rounded-xl text-sm font-medium hover:bg-violet-500 disabled:opacity-60 transition-all"
         >
             {saving ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -355,7 +355,7 @@ export default function SettingsPage() {
                                                 setNotifs((p) => ({ ...p, [item.key]: !p[item.key] }))
                                             }
                                             className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ${
-                                                notifs[item.key] ? 'bg-blue-600' : 'bg-slate-100'
+                                                notifs[item.key] ? 'bg-violet-600' : 'bg-slate-100'
                                             }`}
                                         >
                                             <div
@@ -370,7 +370,7 @@ export default function SettingsPage() {
 
                             <button
                                 onClick={handleSaveNotifs}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-500 transition-all"
+                                className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 text-white rounded-xl text-sm font-medium hover:bg-violet-500 transition-all"
                             >
                                 {notifSaved ? <><Check size={14} /> Kaydedildi</> : 'Tercihleri Kaydet'}
                             </button>

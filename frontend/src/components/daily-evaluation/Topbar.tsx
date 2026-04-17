@@ -93,7 +93,7 @@ export function Topbar({ currentView, setCurrentView }: TopbarProps) {
 
         <button 
           onClick={() => setActiveModal('task')}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-colors shadow-sm shadow-blue-200"
+          className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-colors shadow-sm shadow-violet-200"
         >
           <Plus size={18} />
           <span className="hidden sm:inline">New Task</span>
@@ -288,7 +288,7 @@ export function Topbar({ currentView, setCurrentView }: TopbarProps) {
             <div className="p-6 border-t border-slate-100 bg-slate-50/50">
               <button 
                 onClick={() => setSelectedNotification(null)}
-                className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm"
+                className="w-full py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm"
               >
                 Got it
               </button>

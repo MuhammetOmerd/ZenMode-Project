@@ -617,7 +617,7 @@ export default function SprintsPage() {
                                     )}
                                     {selected.status === 'active' && (
                                         <button onClick={() => handleStatus('completed')} disabled={statusLoading}
-                                            className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-[12px] font-semibold hover:bg-blue-700 transition disabled:opacity-60">
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-violet-600 text-white rounded-xl text-[12px] font-semibold hover:bg-violet-700 transition disabled:opacity-60">
                                             {statusLoading ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />} Tamamla
                                         </button>
                                     )}
@@ -757,7 +757,7 @@ export default function SprintsPage() {
                                                                         </div>
                                                                         <div className="flex gap-1.5">
                                                                             <button onClick={() => handleSaveEdit(item.id)}
-                                                                                className="flex-1 py-1 bg-blue-600 text-white text-[11px] font-bold rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-1">
+                                                                                className="flex-1 py-1 bg-violet-600 text-white text-[11px] font-bold rounded-lg hover:bg-violet-700 transition flex items-center justify-center gap-1">
                                                                                 <Check size={11} /> Kaydet
                                                                             </button>
                                                                             <button onClick={() => setEditingItemId(null)}

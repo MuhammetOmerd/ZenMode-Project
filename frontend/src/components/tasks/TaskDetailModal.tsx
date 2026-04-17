@@ -311,7 +311,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                         <div className="space-y-5">
                             {isEditing ? (
                                 <input type="text" value={title} onChange={e => setTitle(e.target.value)}
-                                    className="w-full text-xl font-semibold text-slate-900 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all"
+                                    className="w-full text-xl font-semibold text-slate-900 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 transition-all"
                                     autoFocus />
                             ) : (
                                 <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
@@ -324,7 +324,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                 {isEditing ? (
                                     <textarea value={description} onChange={e => setDescription(e.target.value)}
                                         placeholder="Görev hakkında detaylı açıklama ekleyin..." rows={4}
-                                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all resize-none" />
+                                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 transition-all resize-none" />
                                 ) : description ? (
                                     <p className="text-[13px] text-slate-700 leading-relaxed whitespace-pre-wrap bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">{description}</p>
                                 ) : (
@@ -389,7 +389,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                             <button key={col.id} onClick={() => col.id !== columnId && handleMove(col.id)}
                                                 className={`px-3.5 py-2 rounded-xl text-[12px] font-semibold border transition-all ${
                                                     col.id === columnId
-                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                                        ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                                                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
                                                 }`}>
                                                 {col.title}
@@ -404,7 +404,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                     <div>
                                         <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5 block">Kolon</label>
                                         <select value={columnId} onChange={e => setColumnId(e.target.value)}
-                                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400">
+                                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400">
                                             {columns.map(col => <option key={col.id} value={col.id}>{col.title}</option>)}
                                         </select>
                                     </div>
@@ -423,7 +423,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                         <div>
                                             <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-1.5 block">Puan</label>
                                             <input type="number" value={points} onChange={e => setPoints(Math.max(0, Number(e.target.value)))} min={0}
-                                                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400" />
+                                                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400" />
                                         </div>
                                     </div>
                                     <div>
@@ -435,7 +435,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                                 <button key={tag} onClick={() => toggleTag(tag)}
                                                     className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all ${
                                                         selectedTags.includes(tag)
-                                                            ? 'bg-blue-600 text-white border-blue-600'
+                                                            ? 'bg-violet-600 text-white border-violet-600'
                                                             : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                                                     }`}>
                                                     {tag}
@@ -493,11 +493,11 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                                             value={editingContent}
                                                             onChange={e => setEditingContent(e.target.value)}
                                                             rows={3}
-                                                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 resize-none"
+                                                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 resize-none"
                                                         />
                                                         <div className="flex gap-2">
                                                             <button onClick={() => handleUpdateComment(comment.id)}
-                                                                className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-[11px] font-semibold hover:bg-blue-500">
+                                                                className="px-3 py-1.5 bg-violet-600 text-white rounded-lg text-[11px] font-semibold hover:bg-violet-500">
                                                                 Kaydet
                                                             </button>
                                                             <button onClick={() => setEditingCommentId(null)}
@@ -534,7 +534,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
 
                             {/* New comment */}
                             <div className="flex gap-2 pt-2 border-t border-slate-100">
-                                <div className="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center text-white text-[10px] font-bold shrink-0">
+                                <div className="w-7 h-7 rounded-full bg-violet-600 flex items-center justify-center text-white text-[10px] font-bold shrink-0">
                                     {user?.full_name?.charAt(0)?.toUpperCase() || '?'}
                                 </div>
                                 <div className="flex-1 flex gap-2">
@@ -544,10 +544,10 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                         onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleSendComment(); }}
                                         placeholder="Yorum yazın... (Ctrl+Enter ile gönder)"
                                         rows={2}
-                                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 resize-none"
+                                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400 resize-none"
                                     />
                                     <button onClick={handleSendComment} disabled={sendingComment || !newComment.trim()}
-                                        className="self-end px-3 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-500 disabled:opacity-50 transition-colors">
+                                        className="self-end px-3 py-2 bg-violet-600 text-white rounded-xl hover:bg-violet-500 disabled:opacity-50 transition-colors">
                                         {sendingComment ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                                     </button>
                                 </div>
@@ -563,7 +563,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                                 <button
                                     onClick={() => fileInputRef.current?.click()}
                                     disabled={uploading}
-                                    className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-xl text-[12px] font-semibold hover:bg-blue-500 disabled:opacity-60 transition-colors">
+                                    className="flex items-center gap-1.5 px-3 py-2 bg-violet-600 text-white rounded-xl text-[12px] font-semibold hover:bg-violet-500 disabled:opacity-60 transition-colors">
                                     {uploading ? <Loader2 size={13} className="animate-spin" /> : <Paperclip size={13} />}
                                     Dosya Yükle
                                 </button>
@@ -626,7 +626,7 @@ export default function TaskDetailModal({ task, isOpen, onClose, onUpdated, colu
                     <div className="flex gap-3">
                         {isEditing && (
                             <button onClick={handleSave} disabled={saving || !title.trim()}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-[13px] font-medium hover:bg-blue-500 transition-all shadow-sm disabled:opacity-50">
+                                className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 text-white rounded-xl text-[13px] font-medium hover:bg-violet-500 transition-all shadow-sm disabled:opacity-50">
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                                 Kaydet
                             </button>

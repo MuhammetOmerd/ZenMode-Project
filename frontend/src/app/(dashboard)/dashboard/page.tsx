@@ -287,7 +287,7 @@ export default function DashboardPage() {
                 <div className="text-center">
                     <AlertTriangle size={32} className="text-red-600 dark:text-red-400 mx-auto mb-3" />
                     <p className="text-sm text-slate-500 dark:text-slate-400">{error}</p>
-                    <button onClick={fetchAll} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500 transition-colors">
+                    <button onClick={fetchAll} className="mt-4 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm hover:bg-violet-500 transition-colors">
                         Tekrar Dene
                     </button>
                 </div>
@@ -351,7 +351,7 @@ export default function DashboardPage() {
                         )}
                         <Link
                             href={`${wsPrefix}/tasks`}
-                            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-500 transition-all"
+                            className="flex items-center gap-1.5 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-500 transition-all"
                         >
                             <Plus size={14} />
                             Yeni Görev
@@ -662,7 +662,7 @@ export default function DashboardPage() {
                                 <Link
                                     href={`/w/${selectedTeam.id}/dashboard`}
                                     onClick={() => setSelectedTeam(null)}
-                                    className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm"
+                                    className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm dark:shadow-violet-900/30"
                                 >
                                     Workspace'e Gir <ArrowRight size={16} />
                                 </Link>

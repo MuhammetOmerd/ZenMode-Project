@@ -62,14 +62,14 @@ export default function DashboardLayout({
     <ErrorBoundary>
       <WorkspaceContextGuard>
         <RealtimeProvider>
-          <div className="flex h-screen bg-[#f4f5f7] dark:bg-[#0b1120] overflow-hidden">
+          <div className="flex h-screen bg-[#f4f5f7] dark:bg-[#09090b] overflow-hidden">
             <Sidebar
               mobileOpen={mobileMenuOpen}
               onCloseMobile={() => setMobileMenuOpen(false)}
             />
             <div className="flex-1 flex flex-col overflow-hidden min-w-0">
               {/* Top bar */}
-              <header className="h-12 shrink-0 bg-white dark:bg-[#0f1629] border-b border-slate-200 dark:border-slate-800 flex items-center px-4 gap-3">
+              <header className="h-12 shrink-0 bg-white dark:bg-[#0c0c0f] border-b border-slate-200 dark:border-white/[0.05] flex items-center px-4 gap-3">
                 {/* Hamburger — sadece mobilde görünür */}
                 <button
                   onClick={() => setMobileMenuOpen(true)}
@@ -85,7 +85,7 @@ export default function DashboardLayout({
                   <NotificationBell />
                 </div>
               </header>
-              <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-[#f4f5f7] dark:bg-[#0b1120]">
+              <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-[#f4f5f7] dark:bg-[#09090b]">
                 {children}
               </main>
             </div>

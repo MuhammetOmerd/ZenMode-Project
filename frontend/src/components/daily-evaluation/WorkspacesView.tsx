@@ -68,7 +68,7 @@ export function WorkspacesView() {
           {isAdmin && (
             <button 
               onClick={handleCreate}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm whitespace-nowrap"
             >
               <Plus size={16} />
               New Workspace

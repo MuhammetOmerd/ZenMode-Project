@@ -475,7 +475,7 @@ export default function TimeTrackingPage() {
                         </div>
                         <div className="flex gap-3 mt-6">
                             <button onClick={() => setShowManual(false)} className="flex-1 py-2 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition">İptal</button>
-                            <button onClick={handleManualAdd} className="flex-1 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition">Kaydet</button>
+                            <button onClick={handleManualAdd} className="flex-1 py-2 bg-violet-600 text-white rounded-xl hover:bg-violet-700 transition">Kaydet</button>
                         </div>
                     </div>
                 </div>

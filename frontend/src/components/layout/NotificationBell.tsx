@@ -193,7 +193,7 @@ export default function NotificationBell() {
                         <div className="flex items-center gap-2">
                             <span className="text-sm font-bold text-slate-800 tracking-tight">Bildirimler</span>
                             {unreadCount > 0 && (
-                                <span className="px-1.5 py-[1px] bg-blue-600 text-white text-[9px] font-bold rounded-full leading-none">
+                                <span className="px-1.5 py-[1px] bg-violet-600 text-white text-[9px] font-bold rounded-full leading-none">
                                     {unreadCount}
                                 </span>
                             )}

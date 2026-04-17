@@ -75,7 +75,7 @@ export default function CreateTeamWizard({ onClose, onCreated }: CreateTeamWizar
         }
     };
 
-    const toggleStyle = (on: boolean) => `w-12 h-6 rounded-full transition-colors relative shrink-0 ${on ? 'bg-blue-600' : 'bg-slate-200'}`;
+    const toggleStyle = (on: boolean) => `w-12 h-6 rounded-full transition-colors relative shrink-0 ${on ? 'bg-violet-600' : 'bg-slate-200'}`;
     const toggleKnob = (on: boolean) => `w-5 h-5 bg-white rounded-full absolute top-0.5 transition-transform ${on ? 'translate-x-6' : 'translate-x-0.5'}`;
 
     return (
@@ -97,7 +97,7 @@ export default function CreateTeamWizard({ onClose, onCreated }: CreateTeamWizar
                         <span className="text-sm text-slate-500">{STEP_TITLES[step - 1]}</span>
                     </div>
                     <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="bg-blue-600 h-full transition-all duration-300" style={{ width: `${(step / 5) * 100}%` }} />
+                        <div className="bg-violet-600 h-full transition-all duration-300" style={{ width: `${(step / 5) * 100}%` }} />
                     </div>
                 </div>
 
@@ -148,7 +148,7 @@ export default function CreateTeamWizard({ onClose, onCreated }: CreateTeamWizar
                                     <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">CANLI ÖNİZLEME</h3>
                                     <div className="bg-[#111827] rounded-2xl p-5 shadow-xl border border-slate-800 h-[240px] flex flex-col relative overflow-hidden">
                                         <div className="flex items-center gap-3 mb-6 relative z-10">
-                                            <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-sm">
+                                            <div className="w-10 h-10 bg-violet-500 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-sm">
                                                 {name ? name.substring(0, 2).toUpperCase() : 'TK'}
                                             </div>
                                             <div className="flex-1">
@@ -262,11 +262,11 @@ export default function CreateTeamWizard({ onClose, onCreated }: CreateTeamWizar
                                             </div>
                                             <div className="relative pt-2 pb-6">
                                                 <div className="h-2 bg-slate-100 rounded-full w-full" />
-                                                <div className="absolute top-2 left-0 h-2 bg-blue-500 rounded-full transition-all" style={{ width: strictness === 'Friendly' ? '0%' : strictness === 'Balanced' ? '50%' : '100%' }} />
+                                                <div className="absolute top-2 left-0 h-2 bg-violet-500 rounded-full transition-all" style={{ width: strictness === 'Friendly' ? '0%' : strictness === 'Balanced' ? '50%' : '100%' }} />
                                                 <div className="absolute top-0 w-full flex justify-between px-1">
                                                     {(['Friendly', 'Balanced', 'Strict'] as const).map((s, i) => (
                                                         <button key={s} onClick={() => setStrictness(s)}
-                                                            className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${strictness === s ? 'bg-blue-600 shadow-md' : 'bg-slate-200'} ${i === 0 ? '-ml-3' : i === 2 ? '-mr-3' : ''}`}>
+                                                            className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${strictness === s ? 'bg-violet-600 shadow-md' : 'bg-slate-200'} ${i === 0 ? '-ml-3' : i === 2 ? '-mr-3' : ''}`}>
                                                             {strictness === s && <div className="w-2 h-2 bg-white rounded-full" />}
                                                         </button>
                                                     ))}
@@ -488,12 +488,12 @@ export default function CreateTeamWizard({ onClose, onCreated }: CreateTeamWizar
                         </button>
                         {step < 5 ? (
                             <button onClick={handleNext} disabled={step === 1 && !name.trim()}
-                                className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                                className="px-6 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg font-bold transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                                 Devam Et <ArrowRight size={18} />
                             </button>
                         ) : (
                             <button onClick={handleLaunch} disabled={isLaunching}
-                                className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-colors shadow-sm flex items-center gap-2 disabled:opacity-70">
+                                className="px-6 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg font-bold transition-colors shadow-sm flex items-center gap-2 disabled:opacity-70">
                                 {isLaunching
                                     ? <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Başlatılıyor...</>
                                     : <><Rocket size={18} /> Takımı Başlat</>}

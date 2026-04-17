@@ -335,7 +335,7 @@ export default function TasksPage() {
                 <AlertTriangle size={32} className="text-red-600 mx-auto mb-2" />
                 <p className="text-slate-500 text-sm">Veriler yüklenirken hata oluştu</p>
                 <p className="text-slate-500 text-xs mt-1">{error}</p>
-                <button onClick={() => refetch()} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500 transition-colors">Tekrar Dene</button>
+                <button onClick={() => refetch()} className="mt-4 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm hover:bg-violet-500 transition-colors">Tekrar Dene</button>
             </div>
         </div>
     );
@@ -675,7 +675,7 @@ export default function TasksPage() {
                                                                     placeholder="Alt görev ekle..."
                                                                     className="flex-1 text-[11px] px-2 py-1 border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-blue-400 placeholder:text-slate-300"
                                                                 />
-                                                                <button onClick={() => addSubtask(task.id)} className="p-1 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors">
+                                                                <button onClick={() => addSubtask(task.id)} className="p-1 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors">
                                                                     <Plus size={11} />
                                                                 </button>
                                                             </div>
@@ -741,9 +741,9 @@ export default function TasksPage() {
                                                     if (e.key === 'Escape') { setInlineAddColId(null); setInlineAddTitle(''); }
                                                 }}
                                                 placeholder="Görev başlığı..."
-                                                className="flex-1 text-[12px] px-2.5 py-1.5 rounded-xl border border-blue-400 bg-white focus:outline-none focus:ring-2 focus:ring-blue-400/30 placeholder:text-slate-300"
+                                                className="flex-1 text-[12px] px-2.5 py-1.5 rounded-xl border border-violet-400 bg-white focus:outline-none focus:ring-2 focus:ring-violet-400/30 placeholder:text-slate-300"
                                             />
-                                            <button onClick={() => handleInlineAdd(col.id)} disabled={inlineAddLoading || !inlineAddTitle.trim()} className="p-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50">
+                                            <button onClick={() => handleInlineAdd(col.id)} disabled={inlineAddLoading || !inlineAddTitle.trim()} className="p-1.5 bg-violet-600 text-white rounded-lg hover:bg-violet-700 transition-colors disabled:opacity-50">
                                                 {inlineAddLoading ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                                             </button>
                                             <button onClick={() => { setInlineAddColId(null); setInlineAddTitle(''); }} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors">
@@ -769,9 +769,9 @@ export default function TasksPage() {
                                 <input ref={newColumnInputRef} type="text" value={newColumnTitle} onChange={e => setNewColumnTitle(e.target.value)}
                                     onKeyDown={e => { if (e.key === 'Enter') handleAddColumn(); if (e.key === 'Escape') { setIsAddingColumn(false); setNewColumnTitle(''); } }}
                                     placeholder="Örn. İncelemede, Test..."
-                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400/30 mb-2" />
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-400/30 mb-2" />
                                 <div className="flex gap-2">
-                                    <button onClick={handleAddColumn} disabled={addingColumnLoading || !newColumnTitle.trim()} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-blue-600 text-white text-[12px] font-semibold hover:bg-blue-500 transition-all disabled:opacity-50">
+                                    <button onClick={handleAddColumn} disabled={addingColumnLoading || !newColumnTitle.trim()} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-violet-600 text-white text-[12px] font-semibold hover:bg-violet-500 transition-all disabled:opacity-50">
                                         {addingColumnLoading ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Oluştur
                                     </button>
                                     <button onClick={() => { setIsAddingColumn(false); setNewColumnTitle(''); }} className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors"><X size={14} /></button>

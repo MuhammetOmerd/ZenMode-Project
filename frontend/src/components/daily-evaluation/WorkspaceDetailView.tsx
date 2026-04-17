@@ -255,7 +255,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
                         key={channel}
                         onClick={() => setActiveWorkspaceChannel(channel)}
                         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${channel === activeChannel
-                          ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 translate-x-1'
+                          ? 'bg-violet-600 text-white shadow-md shadow-violet-500/20 translate-x-1'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 hover:translate-x-0.5'
                           }`}
                       >
@@ -287,7 +287,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
             <div className="p-4 border-t border-slate-200">
               <button
                 onClick={handleAddChannel}
-                className="w-full py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
+                className="w-full py-2 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
               >
                 <Plus size={16} /> New Channel
               </button>
@@ -375,7 +375,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
                         <span className="font-bold text-slate-800">{sender.name}</span>
                         <span className="text-xs text-slate-400 font-medium">{msg.time}</span>
                       </div>
-                      <div className={`text-[15px] leading-relaxed ${isCurrentUser ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-800'} px-5 py-3.5 rounded-2xl ${isCurrentUser ? 'rounded-tr-sm' : 'rounded-tl-sm'} shadow-sm`}>
+                      <div className={`text-[15px] leading-relaxed ${isCurrentUser ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-800'} px-5 py-3.5 rounded-2xl ${isCurrentUser ? 'rounded-tr-sm' : 'rounded-tl-sm'} shadow-sm`}>
                         {msg.imageUrl && (
                           <div className="mb-3 relative group/img inline-block">
                             <Image src={msg.imageUrl} alt="Shared" width={400} height={300} className="max-w-sm rounded-xl border border-white/20 object-contain bg-black/5" unoptimized />
@@ -437,7 +437,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
                     <button
                       type="submit"
                       disabled={!chatMessage.trim()}
-                      className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                      className="p-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
                     >
                       <Send size={16} />
                     </button>
@@ -637,7 +637,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
                     <option value="priority">Priority</option>
                     <option value="status">Status</option>
                   </select>
-                  <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm">
+                  <button className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm">
                     <Plus size={16} />
                     New Task
                   </button>

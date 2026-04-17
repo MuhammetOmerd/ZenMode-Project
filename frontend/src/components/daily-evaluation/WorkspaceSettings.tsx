@@ -59,10 +59,10 @@ export function WorkspaceSettings({ workspace, onBack }: { workspace: Workspace,
                     placeholder="Search members..." 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500 transition-all"
                   />
                 </div>
-                <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm whitespace-nowrap">
+                <button className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm whitespace-nowrap">
                   <Plus size={16} />
                   Add Member
                 </button>
@@ -92,7 +92,7 @@ export function WorkspaceSettings({ workspace, onBack }: { workspace: Workspace,
                         </td>
                         <td className="px-6 py-4">
                           <select 
-                            className="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2 font-medium"
+                            className="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-violet-500 focus:border-violet-500 block p-2 font-medium"
                             defaultValue={idx === 0 ? 'Admin' : idx === 1 ? 'Staff' : 'Member'}
                           >
                             <option value="Admin">Admin</option>
@@ -141,7 +141,7 @@ export function WorkspaceSettings({ workspace, onBack }: { workspace: Workspace,
                   <Copy size={18} />
                 </button>
               </div>
-              <button className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm">
+              <button className="mt-4 px-4 py-2 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm">
                 Save URL
               </button>
             </div>

@@ -7,13 +7,19 @@ module.exports = {
         './src/app/**/*.{js,ts,jsx,tsx,mdx}',
     ],
     safelist: [
-        { pattern: /bg-(emerald|amber|red|slate)-500\/(10|20|30|40|50)/ },
-        { pattern: /border-(emerald|amber|red|slate)-500\/(20|30|40|50)/ },
+        { pattern: /bg-(emerald|amber|red|slate|violet)-500\/(10|20|30|40|50)/ },
+        { pattern: /border-(emerald|amber|red|slate|violet)-500\/(20|30|40|50)/ },
+        { pattern: /text-(violet|purple)-(300|400|500|600)/ },
+        { pattern: /bg-violet-(50|100|500|600|700|900)\/(10|20)/ },
         'text-emerald-300', 'text-emerald-400',
         'text-amber-200', 'text-amber-300', 'text-amber-400',
         'text-red-400', 'text-red-500',
         'text-slate-400', 'text-slate-500',
-        'bg-slate-800'
+        'bg-slate-800',
+        // Violet active/hover states used in sidebar
+        'bg-violet-50', 'text-violet-700',
+        'dark:bg-violet-500/10', 'dark:text-violet-400',
+        'text-violet-600', 'dark:text-violet-400',
     ],
     theme: {
         extend: {

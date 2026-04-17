@@ -231,7 +231,7 @@ export default function HealthMatrixPage() {
           <span className="bg-emerald-500/10 text-emerald-400 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-emerald-200/60 uppercase tracking-widest">Operasyonel: Yüksek</span>
         </div>
         <div className="flex gap-3">
-          <button onClick={() => setReportOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-[13px] font-medium hover:bg-blue-700 transition-all shadow-sm ring-1 ring-blue-500/30">
+          <button onClick={() => setReportOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-[13px] font-medium hover:bg-violet-700 transition-all shadow-sm ring-1 ring-violet-500/30">
             Rapor Oluştur
           </button>
         </div>

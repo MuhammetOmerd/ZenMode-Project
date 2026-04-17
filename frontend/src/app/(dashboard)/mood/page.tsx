@@ -255,7 +255,7 @@ export default function MoodPage() {
                         <button
                             onClick={handleSubmit}
                             disabled={selectedScore === 0 || submitting}
-                            className="w-full py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                            className="w-full py-3 bg-violet-600 text-white rounded-xl hover:bg-violet-700 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium"
                         >
                             {submitting ? 'Gönderiliyor...' : todayMood.submitted ? 'Güncelle' : 'Gönder'}
                         </button>

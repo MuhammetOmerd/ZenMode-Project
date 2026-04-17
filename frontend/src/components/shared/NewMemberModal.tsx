@@ -46,7 +46,7 @@ export default function NewMemberModal({ isOpen, onClose, onAdd }: NewMemberModa
             <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                 <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
                     <div className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                        <div className="p-1.5 bg-blue-500/10 text-blue-600 rounded-lg">
+                        <div className="p-1.5 bg-violet-500/10 text-violet-600 rounded-lg">
                             <UserPlus size={18} strokeWidth={2.5} />
                         </div>
                         Yeni Üye Ekle
@@ -99,7 +99,7 @@ export default function NewMemberModal({ isOpen, onClose, onAdd }: NewMemberModa
                             <button type="button" onClick={onClose} disabled={isLoading} className="flex-1 px-4 py-2 border border-slate-300 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors disabled:opacity-50">
                                 İptal
                             </button>
-                            <button type="submit" disabled={isLoading} className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-all shadow-sm disabled:opacity-70">
+                            <button type="submit" disabled={isLoading} className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition-all shadow-sm disabled:opacity-70">
                                 {isLoading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Ekle'}
                             </button>
                         </div>

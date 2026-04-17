@@ -38,7 +38,7 @@ export function AiChatInterface({ messages, isLoading, onSubmit }: AiChatInterfa
                         </div>
                         <div className={`px-4 py-2.5 rounded-2xl text-sm ${
                             msg.role === 'user' 
-                            ? 'bg-blue-600 text-white rounded-tr-none' 
+                            ? 'bg-violet-600 text-white rounded-tr-none' 
                             : 'bg-white border border-slate-200 text-slate-800 rounded-tl-none shadow-sm'
                         }`}>
                             <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
@@ -74,7 +74,7 @@ export function AiChatInterface({ messages, isLoading, onSubmit }: AiChatInterfa
                 <button
                     onClick={handleSend}
                     disabled={!input.trim() || isLoading}
-                    className="p-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50"
+                    className="p-2.5 bg-violet-600 text-white rounded-xl hover:bg-violet-500 transition-colors disabled:opacity-50"
                 >
                     <Send size={18} />
                 </button>
