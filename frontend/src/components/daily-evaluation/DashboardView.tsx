@@ -770,7 +770,7 @@ export function DashboardView() {
             </button>
             <button
               onClick={() => setShowAIFeedback(true)}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
             >
               <Edit2 size={13} />
               Edit Report
@@ -1000,8 +1000,8 @@ export function DashboardView() {
 
       {/* Right Column */}
       <div className="w-full xl:w-72 flex-shrink-0 space-y-5">
-        <div className="bg-white rounded-2xl shadow-sm border border-blue-100 overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-blue-500"></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-violet-100 overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-violet-500"></div>
 
           <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
             <Sparkles className="text-blue-500" size={17} />

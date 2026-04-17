@@ -144,7 +144,7 @@ function SimulationResultModal({ result, onClose }) {
         <div className="sticky bottom-0 bg-secondary/50 backdrop-blur-sm border-t border-border p-4 rounded-b-2xl">
           <button
             onClick={onClose}
-            className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-[13px] font-medium hover:bg-blue-700 transition-all"
+            className="w-full py-2.5 bg-violet-600 text-white rounded-lg text-[13px] font-medium hover:bg-violet-700 transition-all"
           >
             Kapat
           </button>

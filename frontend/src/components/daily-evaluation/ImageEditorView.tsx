@@ -354,7 +354,7 @@ export function ImageEditorView() {
               <button 
                 onClick={handleExportToChat}
                 disabled={selectedWorkspaceId === ''}
-                className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                className="px-4 py-2 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 <Send size={16} />
                 Send to Chat
@@ -417,7 +417,7 @@ export function ImageEditorView() {
               </button>
               <button 
                 onClick={() => setShowExportModal(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm"
+                className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm"
               >
                 <Send size={16} />
                 Export to Chat
@@ -659,7 +659,7 @@ export function ImageEditorView() {
           <p className="text-slate-500 max-w-md mb-6">Upload an image from your computer to start editing. You can resize, rotate, and apply various filters.</p>
           <button 
             onClick={() => fileInputRef.current?.click()}
-            className="px-6 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-colors shadow-sm"
+            className="px-6 py-3 bg-violet-600 text-white rounded-xl font-bold hover:bg-violet-700 transition-colors shadow-sm"
           >
             Select Image
           </button>

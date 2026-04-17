@@ -205,9 +205,9 @@ export default function CalendarPage() {
                                 >
                                     <div className={`w-6 h-6 flex items-center justify-center rounded-full text-[12px] font-semibold mb-1 ${
                                         isToday
-                                            ? 'bg-blue-600 text-white'
+                                            ? 'bg-violet-600 text-white'
                                             : isSelected
-                                            ? 'bg-blue-100 text-blue-700'
+                                            ? 'bg-violet-100 text-violet-700'
                                             : 'text-slate-700 dark:text-slate-300'
                                     }`}>
                                         {day}

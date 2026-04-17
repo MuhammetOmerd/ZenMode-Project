@@ -69,7 +69,7 @@ export function AIFeedbackModal({ isOpen, onClose, data }: { isOpen: boolean, on
             <button className="px-4 py-2 bg-indigo-50 text-indigo-700 rounded-xl text-sm font-semibold hover:bg-indigo-100 transition-colors flex items-center gap-2">
               <Sparkles size={16} /> Smart Fill
             </button>
-            <button onClick={handleUpdate} className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm">
+            <button onClick={handleUpdate} className="px-6 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm">
               Update Report
             </button>
           </div>

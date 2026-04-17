@@ -60,14 +60,14 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
       <div className="p-6 flex items-center justify-between">
         {isOpen && (
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xl">
+            <div className="w-8 h-8 rounded-lg bg-violet-600 flex items-center justify-center text-white font-bold text-xl">
               P
             </div>
             <span className="font-bold text-xl text-slate-800 tracking-tight">ProTrack</span>
           </div>
         )}
         {!isOpen && (
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xl mx-auto">
+          <div className="w-8 h-8 rounded-lg bg-violet-600 flex items-center justify-center text-white font-bold text-xl mx-auto">
             P
           </div>
         )}
@@ -108,7 +108,7 @@ export function Sidebar({ currentView, setCurrentView, isCollapsed, setIsCollaps
               />
               {isOpen && <span>{item.label}</span>}
               {isActive && isOpen && (
-                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600" />
+                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-violet-600" />
               )}
             </button>
           );

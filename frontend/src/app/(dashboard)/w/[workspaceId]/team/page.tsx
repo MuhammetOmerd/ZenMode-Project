@@ -107,7 +107,7 @@ export default function WorkspaceTeamPage() {
             {/* Header */}
             <div className="flex justify-between items-center mb-6 px-1">
                 <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500 flex items-center justify-center text-white shadow-sm">
+                    <div className="w-10 h-10 rounded-xl bg-violet-500 flex items-center justify-center text-white shadow-sm">
                         <Users size={18} />
                     </div>
                     <div>
@@ -119,7 +119,7 @@ export default function WorkspaceTeamPage() {
                     <button onClick={loadMembers} className="flex items-center gap-2 px-3 py-2 bg-secondary/50 border border-slate-200 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-100 transition-colors">
                         <RefreshCw size={14} />
                     </button>
-                    <button onClick={() => setIsAddModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm ring-1 ring-blue-500/30">
+                    <button onClick={() => setIsAddModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition-colors shadow-sm ring-1 ring-violet-500/30">
                         <UserPlus size={15} /> Üye Ekle
                     </button>
                 </div>

@@ -438,14 +438,14 @@ export default function WorkflowPage() {
       <div className="absolute top-4 left-4 flex items-center gap-1 z-20 bg-slate-50 border border-slate-200 rounded-xl shadow-lg p-1">
         <button
           onClick={() => { setArrowMode(false); setArrowSource(null); }}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${!arrowMode ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${!arrowMode ? 'bg-violet-600 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
           title="Seç & Taşı"
         >
           <MousePointer size={14} />
         </button>
         <button
           onClick={() => setArrowMode(!arrowMode)}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${arrowMode ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${arrowMode ? 'bg-violet-600 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
           title="Ok Çiz"
         >
           <Link2 size={14} />
@@ -462,10 +462,10 @@ export default function WorkflowPage() {
 
       {/* Arrow mode indicator */}
       {arrowMode && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-blue-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2">
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-violet-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2">
           <Link2 size={12} />
           {arrowSource ? 'Hedef node\'a tıklayın' : 'Kaynak node\'a tıklayın'}
-          <button onClick={() => { setArrowMode(false); setArrowSource(null); }} className="ml-1 hover:bg-blue-700 rounded p-0.5"><X size={12} /></button>
+          <button onClick={() => { setArrowMode(false); setArrowSource(null); }} className="ml-1 hover:bg-violet-700 rounded p-0.5"><X size={12} /></button>
         </div>
       )}
 
@@ -564,7 +564,7 @@ export default function WorkflowPage() {
                   </div>
                   <textarea value={editForm.note} onChange={e => setEditForm(p => ({ ...p, note: e.target.value }))} className="w-full text-[11px] text-slate-500 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" rows={2} placeholder="Not ekle..." />
                   <div className="flex gap-1">
-                    <button onClick={saveEditing} className="flex-1 py-1 bg-blue-600 text-white text-[10px] font-semibold rounded-lg hover:bg-blue-700 flex items-center justify-center gap-1"><Save size={10} /> Kaydet</button>
+                    <button onClick={saveEditing} className="flex-1 py-1 bg-violet-600 text-white text-[10px] font-semibold rounded-lg hover:bg-violet-700 flex items-center justify-center gap-1"><Save size={10} /> Kaydet</button>
                     <button onClick={() => setEditingNodeId(null)} className="px-2 py-1 bg-slate-100 text-slate-500 text-[10px] font-semibold rounded-lg hover:bg-slate-700"><X size={10} /></button>
                   </div>
                 </div>
@@ -625,7 +625,7 @@ export default function WorkflowPage() {
                 <option value={1}>Faz 1</option><option value={2}>Faz 2</option><option value={3}>Faz 3</option><option value={4}>Faz 4</option>
               </select>
               <div className="flex gap-2 pt-1">
-                <button onClick={createNode} className="flex-1 py-2 bg-blue-600 text-white text-[12px] font-semibold rounded-lg hover:bg-blue-700">Oluştur</button>
+                <button onClick={createNode} className="flex-1 py-2 bg-violet-600 text-white text-[12px] font-semibold rounded-lg hover:bg-violet-700">Oluştur</button>
                 <button onClick={() => setShowNewNodeDialog(false)} className="px-4 py-2 bg-slate-100 text-slate-500 text-[12px] font-semibold rounded-lg hover:bg-slate-700">İptal</button>
               </div>
             </div>
@@ -842,7 +842,7 @@ export default function WorkflowPage() {
               </div>
 
               <div className="flex gap-3">
-                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-slate-50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
+                <button className={`flex-1 py-2.5 ${bn.severity === 'critical' ? 'bg-violet-600 text-white hover:bg-violet-700' : 'bg-slate-50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-xl text-[12px] font-semibold transition-colors shadow-sm`}>
                   {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
                 </button>
                 <button className="px-4 py-2.5 bg-slate-50 border border-slate-700 rounded-xl text-[12px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors shadow-sm">
@@ -1023,7 +1023,7 @@ export default function WorkflowPage() {
                   <p className="text-[11px] text-slate-500 mb-4">{bn.assigned_to}'a Atandı</p>
                   <button
                     onClick={() => setActiveTab('bottleneck-list')}
-                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-slate-50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
+                    className={`w-full py-2 ${bn.severity === 'critical' ? 'bg-violet-600 text-white hover:bg-violet-700' : 'bg-slate-50 border border-slate-700 text-slate-600 hover:bg-slate-100'} rounded-lg text-[12px] font-semibold transition-colors shadow-sm`}
                   >
                     {bn.severity === 'critical' ? 'Kaynakları Yeniden Ata' : 'Azaltma Planını Gör'}
                   </button>
@@ -1046,7 +1046,7 @@ export default function WorkflowPage() {
             <button
               onClick={runSimulation}
               disabled={simulationRunning}
-              className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-xl text-[13px] font-semibold hover:bg-blue-700 transition-all shadow-sm shadow-blue-600/20 disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-2 py-3 bg-violet-600 text-white rounded-xl text-[13px] font-semibold hover:bg-violet-700 transition-all shadow-sm shadow-violet-600/20 disabled:opacity-60"
             >
               {simulationRunning ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -1178,7 +1178,7 @@ export default function WorkflowPage() {
                       title={rightCollapsed ? tab.label : undefined}
                       className={`flex items-center gap-2 px-2.5 py-2.5 rounded-xl text-[12px] font-semibold border transition-all ${
                         isActive
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20'
+                          ? 'bg-violet-600 text-white border-violet-600 shadow-md shadow-violet-500/20'
                           : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800 hover:border-slate-300 hover:bg-slate-50'
                       } ${rightCollapsed ? 'justify-center' : ''}`}
                     >

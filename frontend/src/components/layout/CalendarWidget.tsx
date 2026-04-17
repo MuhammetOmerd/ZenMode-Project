@@ -293,7 +293,7 @@ export default function CalendarWidget() {
                                                     isSel
                                                         ? 'bg-blue-100'
                                                         : isToday
-                                                        ? 'bg-blue-600 hover:bg-blue-700'
+                                                        ? 'bg-violet-600 hover:bg-violet-700'
                                                         : 'hover:bg-slate-100'
                                                 }`}
                                             >
