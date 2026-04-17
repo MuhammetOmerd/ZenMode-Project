@@ -1,0 +1,145 @@
+{
+  "total": 27,
+  "entries": [
+    {
+      "url": "http://localhost:8000/api/auth/login",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/columns",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 201,
+      "body": "{\"title\":\"[BOT-1] Playwright Görev — Todo Düşük Öncelik\",\"column_id\":\"todo\",\"priority\":\"low\",\"points\":10,\"tags\":[\"bot\",\"qa\"]}"
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821458",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 201,
+      "body": "{\"title\":\"[BOT-2] Playwright Görev — In Progress Yüksek Öncelik\",\"column_id\":\"in-progress\",\"priority\":\"high\",\"points\":50,\"tags\":[\"bot\",\"qa\"]}"
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821465",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 201,
+      "body": "{\"title\":\"[BOT-3] Playwright Görev — Done Orta Öncelik\",\"column_id\":\"done\",\"priority\":\"medium\",\"points\":30,\"tags\":[\"bot\",\"qa\"]}"
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821471",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 201,
+      "body": "{\"title\":\"[BOT-4] Playwright Görev — Review Yüksek Öncelik\",\"column_id\":\"review\",\"priority\":\"high\",\"points\":40,\"tags\":[\"bot\",\"qa\"]}"
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821478",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 201,
+      "body": "{\"title\":\"[BOT-5] Playwright Görev — Done Düşük Öncelik\",\"column_id\":\"done\",\"priority\":\"low\",\"points\":20,\"tags\":[\"bot\",\"qa\"]}"
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821483",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:3000/api/auth/me",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:3000/api/auth/me",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:3000/api/columns",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:3000/api/dashboard/summary",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:3000/api/tasks",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks?column_id=done",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 422
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/NONEXISTENT-BOT-99999",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 400
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821458",
+      "method": "DELETE",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821465",
+      "method": "DELETE",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821471",
+      "method": "DELETE",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821478",
+      "method": "DELETE",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:8000/api/tasks/TSK-1776468821483",
+      "method": "DELETE",
+      "status": 200
+    }
+  ]
+}

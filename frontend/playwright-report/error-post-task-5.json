@@ -1,0 +1,26 @@
+{
+  "test": "Görev 5 POST hatası",
+  "expectedStatus": 201,
+  "actualStatus": 401,
+  "body": "{\"detail\":\"Not authenticated\"}",
+  "payload": {
+    "title": "[BOT-5] Playwright Görev — Done Düşük Öncelik",
+    "column_id": "done",
+    "priority": "low",
+    "points": 20,
+    "tags": [
+      "bot",
+      "qa",
+      "done-2"
+    ]
+  },
+  "networkLog": [
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 401,
+      "body": "{\"title\":\"[BOT-5] Playwright Görev — Done Düşük Öncelik\",\"column_id\":\"done\",\"priority\":\"low\",\"points\":20,\"tags\":[\"bot\",\"qa\",\"done-2\"]}"
+    }
+  ],
+  "timestamp": "2026-04-17T22:56:48.250Z"
+}

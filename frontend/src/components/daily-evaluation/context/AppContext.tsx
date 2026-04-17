@@ -189,7 +189,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             id: t.id,
             title: t.title,
             project: t.description || 'General', // map description back to project
-            status: t.status === 'todo' ? 'Planning' : t.status === 'completed' ? 'Completed' : 'In Progress', // rudimentary mapping
+            status: (t.status === 'todo' ? 'Planning' : t.status === 'completed' ? 'Completed' : 'In Progress') as 'In Progress' | 'Completed' | 'High Priority' | 'Planning',
             dueDate: t.due_date ? new Date(t.due_date).toLocaleString() : 'No date',
             color: 'bg-indigo-500'
           }));

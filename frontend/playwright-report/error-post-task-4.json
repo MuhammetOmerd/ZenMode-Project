@@ -1,0 +1,26 @@
+{
+  "test": "Görev 4 POST hatası",
+  "expectedStatus": 201,
+  "actualStatus": 422,
+  "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"query\",\"team_id\"],\"msg\":\"Field required\",\"input\":null,\"url\":\"https://errors.pydantic.dev/2.5/v/missing\"},{\"type\":\"missing\",\"loc\":[\"query\",\"team_id\"],\"msg\":\"Field required\",\"input\":null,\"url\":\"https://errors.pydantic.dev/2.5/v/missing\"}]}",
+  "payload": {
+    "title": "[BOT-4] Playwright Görev — Review Yüksek Öncelik",
+    "column_id": "review",
+    "priority": "high",
+    "points": 40,
+    "tags": [
+      "bot",
+      "qa",
+      "review"
+    ]
+  },
+  "networkLog": [
+    {
+      "url": "http://localhost:8000/api/tasks",
+      "method": "POST",
+      "status": 422,
+      "body": "{\"title\":\"[BOT-4] Playwright Görev — Review Yüksek Öncelik\",\"column_id\":\"review\",\"priority\":\"high\",\"points\":40,\"tags\":[\"bot\",\"qa\",\"review\"]}"
+    }
+  ],
+  "timestamp": "2026-04-17T23:09:38.068Z"
+}

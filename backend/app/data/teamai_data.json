@@ -1,1 +1,251 @@
-{}
+{
+  "columns": [
+    {
+      "id": "todo",
+      "title": "Yapılacaklar",
+      "position": 1
+    },
+    {
+      "id": "in-progress",
+      "title": "Devam Edenler",
+      "position": 2
+    },
+    {
+      "id": "review",
+      "title": "İnceleme",
+      "position": 3
+    },
+    {
+      "id": "done",
+      "title": "Tamamlananlar",
+      "position": 4
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TSK-1776468349576",
+      "title": "[BOT-1] Playwright Görev — Todo Düşük Öncelik",
+      "column_id": "todo",
+      "points": 10,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "low",
+      "created_at": "2026-04-17T23:25:49.576853+00:00",
+      "updated_at": "2026-04-17T23:25:49.576860+00:00"
+    },
+    {
+      "id": "TSK-1776468349584",
+      "title": "[BOT-2] Playwright Görev — In Progress Yüksek Öncelik",
+      "column_id": "in-progress",
+      "points": 50,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "high",
+      "created_at": "2026-04-17T23:25:49.584694+00:00",
+      "updated_at": "2026-04-17T23:25:49.584700+00:00"
+    },
+    {
+      "id": "TSK-1776468349592",
+      "title": "[BOT-3] Playwright Görev — Done Orta Öncelik",
+      "column_id": "done",
+      "points": 30,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "medium",
+      "created_at": "2026-04-17T23:25:49.592271+00:00",
+      "updated_at": "2026-04-17T23:25:49.592278+00:00"
+    },
+    {
+      "id": "TSK-1776468349599",
+      "title": "[BOT-4] Playwright Görev — Review Yüksek Öncelik",
+      "column_id": "review",
+      "points": 40,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "high",
+      "created_at": "2026-04-17T23:25:49.599525+00:00",
+      "updated_at": "2026-04-17T23:25:49.599531+00:00"
+    },
+    {
+      "id": "TSK-1776468349604",
+      "title": "[BOT-5] Playwright Görev — Done Düşük Öncelik",
+      "column_id": "done",
+      "points": 20,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "low",
+      "created_at": "2026-04-17T23:25:49.604757+00:00",
+      "updated_at": "2026-04-17T23:25:49.604763+00:00"
+    },
+    {
+      "id": "TSK-1776468456985",
+      "title": "[BOT-1] Playwright Görev — Todo Düşük Öncelik",
+      "column_id": "todo",
+      "points": 10,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "low",
+      "created_at": "2026-04-17T23:27:36.985583+00:00",
+      "updated_at": "2026-04-17T23:27:36.985593+00:00"
+    },
+    {
+      "id": "TSK-1776468456991",
+      "title": "[BOT-2] Playwright Görev — In Progress Yüksek Öncelik",
+      "column_id": "in-progress",
+      "points": 50,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "high",
+      "created_at": "2026-04-17T23:27:36.991774+00:00",
+      "updated_at": "2026-04-17T23:27:36.991780+00:00"
+    },
+    {
+      "id": "TSK-1776468456997",
+      "title": "[BOT-3] Playwright Görev — Done Orta Öncelik",
+      "column_id": "done",
+      "points": 30,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "medium",
+      "created_at": "2026-04-17T23:27:36.997763+00:00",
+      "updated_at": "2026-04-17T23:27:36.997769+00:00"
+    },
+    {
+      "id": "TSK-1776468457005",
+      "title": "[BOT-4] Playwright Görev — Review Yüksek Öncelik",
+      "column_id": "review",
+      "points": 40,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "high",
+      "created_at": "2026-04-17T23:27:37.005907+00:00",
+      "updated_at": "2026-04-17T23:27:37.005914+00:00"
+    },
+    {
+      "id": "TSK-1776468457011",
+      "title": "[BOT-5] Playwright Görev — Done Düşük Öncelik",
+      "column_id": "done",
+      "points": 20,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "low",
+      "created_at": "2026-04-17T23:27:37.011739+00:00",
+      "updated_at": "2026-04-17T23:27:37.011745+00:00"
+    },
+    {
+      "id": "TSK-1776468500111",
+      "title": "[BOT-1] Playwright Görev — Todo Düşük Öncelik",
+      "column_id": "todo",
+      "points": 10,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "low",
+      "created_at": "2026-04-17T23:28:20.111132+00:00",
+      "updated_at": "2026-04-17T23:28:20.111138+00:00"
+    },
+    {
+      "id": "TSK-1776468500120",
+      "title": "[BOT-2] Playwright Görev — In Progress Yüksek Öncelik",
+      "column_id": "in-progress",
+      "points": 50,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "high",
+      "created_at": "2026-04-17T23:28:20.120331+00:00",
+      "updated_at": "2026-04-17T23:28:20.120338+00:00"
+    },
+    {
+      "id": "TSK-1776468500127",
+      "title": "[BOT-3] Playwright Görev — Done Orta Öncelik",
+      "column_id": "done",
+      "points": 30,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "medium",
+      "created_at": "2026-04-17T23:28:20.127840+00:00",
+      "updated_at": "2026-04-17T23:28:20.127845+00:00"
+    },
+    {
+      "id": "TSK-1776468500133",
+      "title": "[BOT-4] Playwright Görev — Review Yüksek Öncelik",
+      "column_id": "review",
+      "points": 40,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "high",
+      "created_at": "2026-04-17T23:28:20.133231+00:00",
+      "updated_at": "2026-04-17T23:28:20.133236+00:00"
+    },
+    {
+      "id": "TSK-1776468500137",
+      "title": "[BOT-5] Playwright Görev — Done Düşük Öncelik",
+      "column_id": "done",
+      "points": 20,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "low",
+      "created_at": "2026-04-17T23:28:20.137696+00:00",
+      "updated_at": "2026-04-17T23:28:20.137702+00:00"
+    },
+    {
+      "id": "TSK-1776468610518",
+      "title": "[BOT-1] Playwright Görev — Todo Düşük Öncelik",
+      "column_id": "todo",
+      "points": 10,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "low",
+      "created_at": "2026-04-17T23:30:10.518204+00:00",
+      "updated_at": "2026-04-17T23:30:10.518211+00:00"
+    },
+    {
+      "id": "TSK-1776468610523",
+      "title": "[BOT-2] Playwright Görev — In Progress Yüksek Öncelik",
+      "column_id": "in-progress",
+      "points": 50,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "high",
+      "created_at": "2026-04-17T23:30:10.523826+00:00",
+      "updated_at": "2026-04-17T23:30:10.523832+00:00"
+    },
+    {
+      "id": "TSK-1776468610529",
+      "title": "[BOT-3] Playwright Görev — Done Orta Öncelik",
+      "column_id": "done",
+      "points": 30,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "medium",
+      "created_at": "2026-04-17T23:30:10.529678+00:00",
+      "updated_at": "2026-04-17T23:30:10.529684+00:00"
+    },
+    {
+      "id": "TSK-1776468610537",
+      "title": "[BOT-4] Playwright Görev — Review Yüksek Öncelik",
+      "column_id": "review",
+      "points": 40,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "high",
+      "created_at": "2026-04-17T23:30:10.537225+00:00",
+      "updated_at": "2026-04-17T23:30:10.537231+00:00"
+    },
+    {
+      "id": "TSK-1776468610542",
+      "title": "[BOT-5] Playwright Görev — Done Düşük Öncelik",
+      "column_id": "done",
+      "points": 20,
+      "tags": "[\"bot\", \"qa\"]",
+      "assignee_avatar": null,
+      "priority": "low",
+      "created_at": "2026-04-17T23:30:10.542451+00:00",
+      "updated_at": "2026-04-17T23:30:10.542456+00:00"
+    }
+  ],
+  "health_stats": [],
+  "bottlenecks": [],
+  "risk_stats": [],
+  "app_config": [],
+  "notifications": []
+}
