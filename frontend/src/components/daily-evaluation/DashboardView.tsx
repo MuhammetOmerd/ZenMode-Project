@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import Image from 'next/image';
 import {
   BarChart3,
   TrendingUp,
@@ -58,7 +57,7 @@ import {
   Pie,
   Cell
 } from 'recharts';
-import { useAppContext, Task as AppTask } from '@/components/daily-evaluation/context/AppContext';
+import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
 
 const activityData = [
   { name: 'Mon', completion: 65 },
@@ -130,8 +129,50 @@ const healthDistribution = [
 export function DashboardView() {
   const { user, tasks, setActiveModal, setModalData, isAdmin, logs } = useAppContext();
   const [showAIFeedback, setShowAIFeedback] = useState(false);
+  const [draftReport, setDraftReport] = useState("I worked on the Q3 Marketing Dashboard backend API today. I specifically optimized the user fetch query, reducing load time by 150ms. Collaborated with @Sarah on the schema design.");
+  const [isSmartFilling, setIsSmartFilling] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [chartFilter, setChartFilter] = useState('Weekly');
+
+  const handleSmartFill = async () => {
+    setIsSmartFilling(true);
+    try {
+      const response = await fetch('http://localhost:8000/api/daily-reports/smart-fill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: draftReport })
+      });
+      const data = await response.json();
+      if (data.enhanced_draft) {
+        setDraftReport(data.enhanced_draft);
+      }
+    } catch (err) {
+      console.error("Smart fill failed", err);
+    } finally {
+      setIsSmartFilling(false);
+    }
+  };
+
+  const handleUpdateReport = async () => {
+    try {
+      const payload = {
+        report_date: new Date().toISOString().split('T')[0],
+        summary: draftReport,
+        team_id: "default_team",
+        tasks_completed: {}
+      };
+      const response = await fetch('http://localhost:8000/api/daily-reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (response.ok) {
+        setShowAIFeedback(false);
+      }
+    } catch (err) {
+      console.error("Update report failed", err);
+    }
+  };
   const carouselRef = useRef<HTMLDivElement>(null);
 
   const [isDragging, setIsDragging] = useState(false);
@@ -236,7 +277,7 @@ export function DashboardView() {
     }
   };
 
-  const handleEditTask = (task: AppTask) => {
+  const handleEditTask = (task: any) => {
     setModalData(task);
     setActiveModal('task');
   };
@@ -276,10 +317,10 @@ export function DashboardView() {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <div className="p-1.5 bg-violet-600 text-white rounded-lg">
+              <div className="p-1.5 bg-blue-600 text-white rounded-lg">
                 <Shield size={14} />
               </div>
-              <span className="text-[10px] font-bold text-violet-600 uppercase tracking-wider">Admin Panel</span>
+              <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Admin Panel</span>
             </div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Company Overview</h1>
             <p className="text-slate-500 font-medium text-sm mt-0.5">Real-time performance and health metrics across all teams.</p>
@@ -289,7 +330,7 @@ export function DashboardView() {
               <Download size={14} />
               Export
             </button>
-            <button className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-xl text-xs font-bold hover:bg-violet-700 transition-colors shadow-sm">
+            <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition-colors shadow-sm">
               <UserPlus size={14} />
               Invite Member
             </button>
@@ -497,7 +538,7 @@ export function DashboardView() {
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <span className={`absolute -top-1 -left-1 w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black text-white z-10 ${idx === 0 ? 'bg-amber-400' : idx === 1 ? 'bg-slate-400' : idx === 2 ? 'bg-orange-400' : 'bg-slate-300'}`}>{idx + 1}</span>
-                      <Image src={person.avatar} alt={person.name} width={36} height={36} className="rounded-full object-cover border-2 border-white shadow-sm" unoptimized />
+                      <img src={person.avatar} alt={person.name} className="w-9 h-9 rounded-full object-cover border-2 border-white shadow-sm" referrerPolicy="no-referrer" />
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-800 text-xs">{person.name}</h4>
@@ -698,7 +739,7 @@ export function DashboardView() {
                 <div className={`
                   w-7 h-7 flex items-center justify-center rounded-full text-xs font-medium
                   ${!d.currentMonth ? 'text-slate-300' : 'text-slate-700'}
-                  ${d.status === 'active' ? 'bg-violet-600 text-white font-bold shadow-sm shadow-violet-200' : 'hover:bg-slate-50 cursor-pointer'}
+                  ${d.status === 'active' ? 'bg-blue-600 text-white font-bold shadow-sm shadow-blue-200' : 'hover:bg-slate-50 cursor-pointer'}
                 `}>
                   {d.date}
                 </div>
@@ -770,7 +811,7 @@ export function DashboardView() {
             </button>
             <button
               onClick={() => setShowAIFeedback(true)}
-              className="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
             >
               <Edit2 size={13} />
               Edit Report
@@ -945,6 +986,7 @@ export function DashboardView() {
                         key={i}
                         className="w-full flex flex-col items-center gap-2 group cursor-pointer"
                         onClick={() => {
+                          console.log(`Viewing detailed logs for ${data.name}`);
                           setActiveModal('log');
                         }}
                       >
@@ -985,7 +1027,7 @@ export function DashboardView() {
               key={index}
               onClick={() => scrollToSlide(index)}
               className={`relative h-2 rounded-full transition-all duration-300 ease-out ${activeSlide === index
-                ? 'w-7 bg-violet-600 shadow-[0_0_8px_rgba(124,58,237,0.5)]'
+                ? 'w-7 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.5)]'
                 : 'w-2 bg-slate-300 hover:bg-slate-400 hover:scale-110'
                 }`}
               aria-label={`Go to slide ${index + 1}`}
@@ -1000,8 +1042,8 @@ export function DashboardView() {
 
       {/* Right Column */}
       <div className="w-full xl:w-72 flex-shrink-0 space-y-5">
-        <div className="bg-white rounded-2xl shadow-sm border border-violet-100 overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-violet-500"></div>
+        <div className="bg-white rounded-2xl shadow-sm border border-blue-100 overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-blue-500"></div>
 
           <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
             <Sparkles className="text-blue-500" size={17} />
@@ -1136,7 +1178,8 @@ export function DashboardView() {
                 </div>
                 <textarea
                   className="w-full p-3.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none h-28"
-                  defaultValue="I worked on the Q3 Marketing Dashboard backend API today. I specifically optimized the user fetch query, reducing load time by 150ms. Collaborated with @Sarah on the schema design."
+                  value={draftReport}
+                  onChange={(e) => setDraftReport(e.target.value)}
                 ></textarea>
               </div>
             </div>
@@ -1146,10 +1189,10 @@ export function DashboardView() {
                 Skip and submit anyway
               </button>
               <div className="flex gap-2">
-                <button className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
-                  <Bot size={14} /> Smart Fill
+                <button onClick={handleSmartFill} disabled={isSmartFilling} className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 disabled:opacity-50 transition-opacity">
+                  <Bot size={14} /> {isSmartFilling ? 'Filling...' : 'Smart Fill'}
                 </button>
-                <button onClick={() => setShowAIFeedback(false)} className="px-4 py-1.5 bg-violet-600 text-white rounded-xl text-xs font-bold hover:bg-violet-700 flex items-center gap-1.5 shadow-sm">
+                <button onClick={handleUpdateReport} className="px-4 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 flex items-center gap-1.5 shadow-sm">
                   <CheckCircle2 size={14} /> Update Report
                 </button>
               </div>

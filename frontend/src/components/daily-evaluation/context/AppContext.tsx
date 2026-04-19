@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
 // --- Types ---
 export type User = {
@@ -97,10 +97,10 @@ interface AppContextType {
   deleteTask: (id: number) => void;
   teamMembers: TeamMember[];
   setTeamMembers: React.Dispatch<React.SetStateAction<TeamMember[]>>;
-  
+
   workspaceMessages: Record<number, ChatMessage[]>;
   addWorkspaceMessage: (workspaceId: number, message: Omit<ChatMessage, 'id'>) => void;
-  
+
   // UI State
   currentView: string;
   setCurrentView: (view: string) => void;
@@ -114,7 +114,7 @@ interface AppContextType {
   setActiveWorkspaceTab: (tab: string) => void;
   activeWorkspaceChannel: string;
   setActiveWorkspaceChannel: (channel: string) => void;
-  
+
   // Modals
   activeModal: string | null;
   setActiveModal: (modal: string | null) => void;
@@ -143,43 +143,15 @@ const initialNotifications: Notification[] = [
   { id: 5, type: 'reminder', sender: 'System', content: 'Daily Report Pending. Due in 2 hours.', time: '2 hours ago', read: false, action: 'Submit Now' },
 ];
 
-const initialLogs: Log[] = [
-  { id: 1, title: 'Morning Standup', project: 'Internal', time: '09:00 AM - 09:30 AM', duration: '30m', durationMs: 1800000, status: 'completed', type: 'meeting' },
-  { id: 2, title: 'Design System Review', project: 'Website Redesign', time: '09:30 AM - 11:00 AM', duration: '1h 30m', durationMs: 5400000, status: 'completed', type: 'work' },
-  { id: 3, title: 'Client Feedback Implementation', project: 'Mobile App', time: '11:15 AM - 01:00 PM', duration: '1h 45m', durationMs: 6300000, status: 'in-progress', type: 'work' },
-  { id: 4, title: 'Lunch Break', project: 'Personal', time: '01:00 PM - 02:00 PM', duration: '1h', durationMs: 3600000, status: 'pending', type: 'break' },
-];
+const initialLogs: Log[] = [];
 
-const initialWorkspaces: Workspace[] = [
-  { id: 1, name: 'Marketing Team', color: 'bg-blue-500', members: 15, lastActive: 'Created 2 months ago', tasks: 24, health: 92, healthStatus: 'Excellent', memberAvatars: ['https://picsum.photos/seed/sarah/100/100', 'https://picsum.photos/seed/david/100/100', 'https://picsum.photos/seed/emily/100/100'], channels: ['general', 'daily-updates', 'project-alpha', 'announcements'] },
-  { id: 2, name: 'Dev Squad Alpha', color: 'bg-purple-500', members: 11, lastActive: 'Updated 2 hours ago', tasks: 45, health: 83, healthStatus: 'Good', memberAvatars: ['https://picsum.photos/seed/michael/100/100', 'https://picsum.photos/seed/jessica/100/100', 'https://picsum.photos/seed/alex/100/100'], channels: ['general', 'daily-updates', 'project-alpha', 'announcements'] },
-  { id: 3, name: 'Sales Dept', color: 'bg-blue-600', members: 18, lastActive: 'Active now', tasks: 12, health: 76, healthStatus: 'Needs Focus', memberAvatars: ['https://picsum.photos/seed/john/100/100', 'https://picsum.photos/seed/jane/100/100', 'https://picsum.photos/seed/bob/100/100'], channels: ['general', 'daily-updates', 'project-alpha', 'announcements'] },
-  { id: 4, name: 'Design Team', color: 'bg-rose-500', members: 9, lastActive: 'Created 5 days ago', tasks: 8, health: 95, healthStatus: 'Excellent', memberAvatars: ['https://picsum.photos/seed/alice/100/100', 'https://picsum.photos/seed/charlie/100/100', 'https://picsum.photos/seed/dave/100/100'], channels: ['general', 'daily-updates', 'project-alpha', 'announcements'] },
-  { id: 5, name: 'HR & Culture', color: 'bg-emerald-500', members: 8, lastActive: 'Updated today', tasks: 5, health: 98, healthStatus: 'Excellent', memberAvatars: ['https://picsum.photos/seed/eve/100/100', 'https://picsum.photos/seed/frank/100/100', 'https://picsum.photos/seed/grace/100/100'], channels: ['general', 'daily-updates', 'project-alpha', 'announcements'] },
-  { id: 6, name: 'Customer Support', color: 'bg-indigo-500', members: 23, lastActive: 'Updated 1 hour ago', tasks: 30, health: 82, healthStatus: 'Good', memberAvatars: ['https://picsum.photos/seed/heidi/100/100', 'https://picsum.photos/seed/ivan/100/100', 'https://picsum.photos/seed/judy/100/100'], channels: ['general', 'daily-updates', 'project-alpha', 'announcements'] },
-];
+const initialWorkspaces: Workspace[] = [];
 
-const initialTasks: Task[] = [
-  { id: 1, title: 'Design System Updates', project: 'Website Redesign', status: 'In Progress', dueDate: 'Today, 5:00 PM', color: 'bg-indigo-500' },
-  { id: 2, title: 'Client Presentation Deck', project: 'Q3 Marketing Plan', status: 'Completed', dueDate: 'Yesterday', color: 'bg-emerald-500' },
-  { id: 3, title: 'Fix Navigation Bug', project: 'Mobile App Launch', status: 'High Priority', dueDate: 'Tomorrow', color: 'bg-rose-500' },
-];
+const initialTasks: Task[] = [];
 
-const initialTeamMembers: TeamMember[] = [
-  { id: 't1', name: 'Sarah Jenkins', role: 'Senior Developer', department: 'Engineering', avatar: 'https://picsum.photos/seed/sarah/100/100', status: 'online' },
-  { id: 't2', name: 'David Chen', role: 'Marketing Lead', department: 'Marketing', avatar: 'https://picsum.photos/seed/david/100/100', status: 'in-meeting' },
-  { id: 't3', name: 'Emily Carter', role: 'Project Manager', department: 'Product', avatar: 'https://picsum.photos/seed/emily/100/100', status: 'online' },
-  { id: 't4', name: 'Michael Ross', role: 'Frontend Engineer', department: 'Engineering', avatar: 'https://picsum.photos/seed/michael/100/100', status: 'offline' },
-  { id: 't5', name: 'Jessica Wong', role: 'UX Researcher', department: 'Design', avatar: 'https://picsum.photos/seed/jessica/100/100', status: 'online' },
-];
+const initialTeamMembers: TeamMember[] = [];
 
-const initialWorkspaceMessages: Record<number, ChatMessage[]> = {
-  1: [
-    { id: 1, senderId: 't1', text: 'Hey team, how is the new feature coming along?', time: '10:00 AM' },
-    { id: 2, senderId: 't2', text: 'Almost done! Just finishing up the tests.', time: '10:05 AM' },
-    { id: 3, senderId: 't3', text: 'Great, let me know when it is ready for review.', time: '10:15 AM' }
-  ]
-};
+const initialWorkspaceMessages: Record<number, ChatMessage[]> = {};
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -191,7 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>(initialTeamMembers);
   const [workspaceMessages, setWorkspaceMessages] = useState<Record<number, ChatMessage[]>>(initialWorkspaceMessages);
-  
+
   const [currentView, setCurrentView] = useState('dashboard');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [imageToEdit, setImageToEdit] = useState<string | null>(null);
@@ -202,60 +174,307 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [modalData, setModalData] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
+  // Fetch tasks from API on mount
+  useEffect(() => {
+    fetch('http://localhost:8000/api/tasks', {
+      headers: {
+        'Authorization': `Bearer temp_token_${user.id}` // Temporary fake auth token for user ID
+      }
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+          // Map backend TaskResponse format to frontend Task format
+          const mappedTasks = data.map((t: any) => ({
+            id: t.id,
+            title: t.title,
+            project: t.description || 'General', // map description back to project
+            status: (t.status === 'todo' ? 'Planning' : t.status === 'completed' ? 'Completed' : 'In Progress') as 'In Progress' | 'Completed' | 'High Priority' | 'Planning',
+            dueDate: t.due_date ? new Date(t.due_date).toLocaleString() : 'No date',
+            color: 'bg-indigo-500'
+          }));
+          setTasks(mappedTasks);
+        }
+      })
+      .catch(err => console.error("Failed to fetch tasks:", err));
+  }, [user.id]);
+
+  // Fetch workspaces (teams) from API when auth or admin state changes
+  useEffect(() => {
+    fetch(`http://localhost:8000/api/teams?is_admin=${isAdmin}`, {
+      headers: {
+        'Authorization': `Bearer temp_token_${user.id}` // Temporary fake auth token for user ID
+      }
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+          setWorkspaces(data);
+        }
+      })
+      .catch(err => console.error("Failed to fetch teams:", err));
+  }, [user.id, isAdmin]);
+
+  // Fetch daily logs from API on mount
+  useEffect(() => {
+    fetch('http://localhost:8000/api/daily-logs', {
+      headers: {
+        'Authorization': `Bearer temp_token_${user.id}`
+      }
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+          setLogs(data);
+        }
+      })
+      .catch(err => console.error("Failed to fetch logs:", err));
+  }, [user.id]);
+
+  // Fetch team members from API on mount
+  useEffect(() => {
+    fetch('http://localhost:8000/api/profiles', {
+      headers: { 'Authorization': `Bearer temp_token_${user.id}` }
+    })
+      .then(res => res.json())
+      .then(data => { if (Array.isArray(data)) setTeamMembers(data); })
+      .catch(err => console.error("Failed to fetch team members:", err));
+  }, [user.id]);
+
+  // Fetch notifications from API on mount
+  useEffect(() => {
+    fetch('http://localhost:8000/api/notifications', {
+      headers: { 'Authorization': `Bearer temp_token_${user.id}` }
+    })
+      .then(res => res.json())
+      .then(data => { if (Array.isArray(data)) setNotifications(data); })
+      .catch(err => console.error("Failed to fetch notifications:", err));
+  }, [user.id]);
+
+  // Fetch workspace messages from API on mount
+  useEffect(() => {
+    fetch('http://localhost:8000/api/messages', {
+      headers: { 'Authorization': `Bearer temp_token_${user.id}` }
+    })
+      .then(res => res.json())
+      .then((data: Record<string, any[]>) => {
+        // Backend keys are strings, convert to number
+        const converted: Record<number, any[]> = {};
+        Object.keys(data).forEach(k => { converted[Number(k)] = data[k]; });
+        setWorkspaceMessages(converted);
+      })
+      .catch(err => console.error("Failed to fetch workspace messages:", err));
+  }, [user.id]);
+
   const toggleRole = () => setIsAdmin(!isAdmin);
 
-  const markAllNotificationsRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+  const markAllNotificationsRead = async () => {
+    try {
+      await fetch('http://localhost:8000/api/notifications/read-all', {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer temp_token_${user.id}` }
+      });
+    } catch (err) { console.error(err); }
+    setNotifications((prev: Notification[]) => prev.map(n => ({ ...n, read: true })));
   };
 
-  const markNotificationRead = (id: number) => {
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+  const markNotificationRead = async (id: number) => {
+    try {
+      await fetch(`http://localhost:8000/api/notifications/${id}/read`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer temp_token_${user.id}` }
+      });
+    } catch (err) { console.error(err); }
+    setNotifications((prev: Notification[]) => prev.map(n => n.id === id ? { ...n, read: true } : n));
   };
 
-  const addLog = (log: Omit<Log, 'id'>) => {
-    setLogs(prev => [...prev, { ...log, id: Date.now() }]);
+  const addLog = async (log: Omit<Log, 'id'>) => {
+    try {
+      const response = await fetch('http://localhost:8000/api/daily-logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(log)
+      });
+      if (response.ok) {
+        const newLog = await response.json();
+        setLogs(prev => [...prev, newLog]);
+      }
+    } catch (err) {
+      console.error("Failed to add log:", err);
+    }
   };
 
-  const updateLog = (id: number, updatedLog: Partial<Log>) => {
-    setLogs(prev => prev.map(log => log.id === id ? { ...log, ...updatedLog } : log));
+  const updateLog = async (id: number, updatedLog: Partial<Log>) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/daily-logs/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedLog)
+      });
+      if (response.ok) {
+        setLogs(prev => prev.map(log => log.id === id ? { ...log, ...updatedLog } : log));
+      }
+    } catch (err) {
+      console.error("Failed to update log:", err);
+    }
   };
 
-  const deleteLog = (id: number) => {
-    setLogs(prev => prev.filter(log => log.id !== id));
+  const deleteLog = async (id: number) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/daily-logs/${id}`, {
+        method: 'DELETE'
+      });
+      if (response.ok) {
+        setLogs(prev => prev.filter(log => log.id !== id));
+      }
+    } catch (err) {
+      console.error("Failed to delete log:", err);
+    }
   };
 
-  const addWorkspace = (ws: Omit<Workspace, 'id'>) => {
-    setWorkspaces(prev => [...prev, { ...ws, id: Date.now() }]);
+  const addWorkspace = async (ws: Omit<Workspace, 'id'>) => {
+    try {
+      const response = await fetch('http://localhost:8000/api/teams', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ws)
+      });
+      if (response.ok) {
+        const newWs = await response.json();
+        setWorkspaces(prev => [...prev, newWs]);
+      }
+    } catch (err) {
+      console.error("Failed to add workspace", err);
+    }
   };
 
-  const updateWorkspace = (id: number, updatedWs: Partial<Workspace>) => {
-    setWorkspaces(prev => prev.map(ws => ws.id === id ? { ...ws, ...updatedWs } : ws));
+  const updateWorkspace = async (id: number, updatedWs: Partial<Workspace>) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/teams/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedWs)
+      });
+      if (response.ok) {
+        setWorkspaces(prev => prev.map(ws => ws.id === id ? { ...ws, ...updatedWs } : ws));
+      }
+    } catch (err) {
+      console.error("Failed to update workspace", err);
+    }
   };
 
-  const deleteWorkspace = (id: number) => {
-    setWorkspaces(prev => prev.filter(ws => ws.id !== id));
+  const deleteWorkspace = async (id: number) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/teams/${id}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        setWorkspaces(prev => prev.filter(ws => ws.id !== id));
+      }
+    } catch (err) {
+      console.error("Failed to delete workspace", err);
+    }
   };
 
-  const addTask = (task: Omit<Task, 'id'>) => {
-    setTasks(prev => [...prev, { ...task, id: Date.now() }]);
-  };
-
-  const updateTask = (id: number, updatedTask: Partial<Task>) => {
-    setTasks(prev => prev.map(task => task.id === id ? { ...task, ...updatedTask } : task));
-  };
-
-  const deleteTask = (id: number) => {
-    setTasks(prev => prev.filter(task => task.id !== id));
-  };
-
-  const addWorkspaceMessage = (workspaceId: number, message: Omit<ChatMessage, 'id'>) => {
-    setWorkspaceMessages(prev => {
-      const currentMessages = prev[workspaceId] || [];
-      return {
-        ...prev,
-        [workspaceId]: [...currentMessages, { ...message, id: Date.now() }]
+  const addTask = async (task: Omit<Task, 'id'>) => {
+    try {
+      // Map frontend Task format to backend TaskCreate format
+      const payload = {
+        title: task.title,
+        description: task.project,
+        priority: task.status === 'High Priority' ? 'high' : 'medium',
+        difficulty_level: 5,
+        due_date: null,
+        team_id: "default_team"
       };
-    });
+
+      const response = await fetch('http://localhost:8000/api/tasks', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer temp_token_${user.id}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error('API Error');
+
+      const newBackendTask = await response.json();
+
+      const newFrontendTask: Task = {
+        id: newBackendTask.id, // Store uuid string despite TS complaining about number, it usually works in JS until types are strict
+        title: newBackendTask.title,
+        project: newBackendTask.description || 'General',
+        status: task.status,
+        dueDate: task.dueDate,
+        color: task.color
+      };
+
+      setTasks(prev => [...prev, newFrontendTask]);
+    } catch (err) {
+      console.error("Failed to add task:", err);
+      // Fallback update UI anyway in case backend is down
+      setTasks(prev => [...prev, { ...task, id: Date.now() as any }]);
+    }
+  };
+
+  const updateTask = async (id: number, updatedTask: Partial<Task>) => {
+    try {
+      const payload: any = {};
+      if (updatedTask.title) payload.title = updatedTask.title;
+      if (updatedTask.project) payload.description = updatedTask.project;
+      if (updatedTask.status === 'Completed') payload.status = 'completed';
+      else if (updatedTask.status) payload.status = 'in_progress';
+
+      const response = await fetch(`http://localhost:8000/api/tasks/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer temp_token_${user.id}`
+        },
+        body: JSON.stringify(payload)
+      });
+      if (response.ok) {
+        setTasks(prev => prev.map(task => task.id === id ? { ...task, ...updatedTask } : task));
+      }
+    } catch (err) {
+      console.error("Failed to update task:", err);
+      setTasks(prev => prev.map(task => task.id === id ? { ...task, ...updatedTask } : task));
+    }
+  };
+
+  const deleteTask = async (id: number) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/tasks/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer temp_token_${user.id}`
+        }
+      });
+      if (response.ok) {
+        setTasks(prev => prev.filter(task => task.id !== id));
+      }
+    } catch (err) {
+      console.error("Failed to delete task:", err);
+      setTasks(prev => prev.filter(task => task.id !== id));
+    }
+  };
+
+  const addWorkspaceMessage = async (workspaceId: number, message: Omit<ChatMessage, 'id'>) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/messages/${workspaceId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(message)
+      });
+      const newMsg = await response.json();
+      setWorkspaceMessages((prev: Record<number, ChatMessage[]>) => {
+        const currentMessages = prev[workspaceId] || [];
+        return { ...prev, [workspaceId]: [...currentMessages, newMsg] };
+      });
+    } catch (err) {
+      console.error("Failed to add workspace message", err);
+    }
   };
 
   return (

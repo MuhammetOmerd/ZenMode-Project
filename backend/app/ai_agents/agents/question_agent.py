@@ -8,8 +8,9 @@ from app.services.ai_logger import log_ai_interaction
 
 class QuestionDecision(BaseModel):
     """Output schema for the Question Agent."""
-    is_ready: bool = Field(description="True if there is enough information to generate tasks. False if we must ask a clarifying question.")
-    question: Optional[str] = Field(default=None, description="The clarifying question to ask in Turkish. None if is_ready is True.")
+    thought_process: str = Field(description="Kullanıcının yazdıklarını analiz et, nelerin eksik olduğunu ve hangi detayları sorman gerektiğini adım adım düşün (İç sesin).")
+    is_ready: bool = Field(description="Eğer eldeki bilgilerle mantıklı bir görev listesi oluşturulabiliyorsa (veya bir taslak çıkarılabiliyorsa) True dön. Kesinlikle ekstra detaya ihtiyaç varsa False dön.")
+    question: str = Field(description="Eğer is_ready False ise kullanıcıya sorulacak zeki ve detaylı soru. Eğer is_ready True ise boş string (\"\") dön.")
 
 async def question_node(state: AiTaskState) -> dict:
     """
@@ -30,11 +31,11 @@ async def question_node(state: AiTaskState) -> dict:
              "Sen uzman bir Senior Yazılım Mimarı ve Ürün Yöneticisisin.\n"
              "Görevin, kullanıcının vizyonunu anlamak ve bunu uygulanabilir, küçük parçalara (atomik görevlere) dönüştürmek için gereken bilgiyi toplamak.\n\n"
              "STRATEJİ:\n"
-             "1. Kullanıcının isteğini derinlemesine analiz et (Frontend, Backend, Veritabanı, Güvenlik, UX).\n"
-             "2. Eksik veya belirsiz noktalar varsa, 'question' alanına önce kısa bir 'Analiz:' özeti yaz (örneğin: 'Anladığım kadarıyla bir auth sistemi istiyorsun ama mail altyapısı belirsiz...'), ardından kritik sorularını sor.\n"
-             "3. Sadece bir soruyla sınırlı kalma, konuyu aydınlatacak kritik noktaları (teknoloji seçimi, kullanıcı akışı vb.) sorgula.\n"
-             "4. Eğer eldeki bilgilerle profesyonel bir iş listesi oluşturulabiliyorsa is_ready=True dön.\n"
-             "5. ÖNEMLİ: Eğer is_ready=False ise 'question' alanı ASLA boş kalmamalıdır.\n\n"
+             "1. ÖNCE DÜŞÜN ('thought_process'): Kullanıcının ne istediğini analiz et. Eksik detaylar varsa neler olduğunu belirle.\n"
+             "2. KARAR VER ('is_ready'): Eğer kullanıcı genel bir konsept söylüyorsa (örneğin e-ticaret lansmanı) ve sen bu genel konseptten bile bir TASLAK GÖREV LİSTESİ çıkarabileceksen is_ready=True dön.\n"
+             "   - Her detayı bilmene gerek yok. Çok eksik varsa is_ready=False de ve soru sor.\n"
+             "3. SORU SOR ('question'): is_ready=False dediysen, 'question' alanına önce kısa bir 'Analiz:' özeti yaz, ardından sorularını sor.\n\n"
+             "ÖNEMLİ: Asla 'question' alanını boş bırakarak is_ready=False dönme!\n\n"
              "MEVCUT PROJE GÖREVLERİ (CONTEXT): {context}"
             ),
             ("human", "Kullanıcının İlk İsteği: {initial_prompt}\n\nGelişen Diyalog:\n{dialog_history}")
@@ -65,6 +66,7 @@ async def question_node(state: AiTaskState) -> dict:
         # Ensure we can access fields whether it's a dict or an object
         is_ready = result.is_ready if hasattr(result, 'is_ready') else result.get('is_ready', False)
         question = result.question if hasattr(result, 'question') else result.get('question')
+        thought_process = result.thought_process if hasattr(result, 'thought_process') else result.get('thought_process')
         
         await log_ai_interaction(
             session_id=session_id,
@@ -72,7 +74,7 @@ async def question_node(state: AiTaskState) -> dict:
             user_id=user_id,
             agent_name="question_agent",
             input_data=input_payload,
-            output_data={"is_ready": is_ready, "question": question},
+            output_data={"thought_process": thought_process, "is_ready": is_ready, "question": question},
             latency_ms=latency_ms,
             status="success"
         )

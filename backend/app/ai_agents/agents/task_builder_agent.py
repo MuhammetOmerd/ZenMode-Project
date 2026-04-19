@@ -14,7 +14,8 @@ class TaskRecommendation(BaseModel):
     tags: List[str] = Field(default_factory=list, description="İlişkili etiketler (Örn: ['Backend', 'Auth'])")
 
 class TaskList(BaseModel):
-    tasks: List[TaskRecommendation] = Field(..., description="Oluşturulması gereken tasks (görev) listesi")
+    thought_process: str = Field(..., description="Kullanıcının isteklerini analiz et ve hangi görevleri oluşturman gerektiğini adım adım planla (iç sesin).")
+    tasks: List[TaskRecommendation] = Field(..., description="Oluşturulması gereken tasks (görev) listesi. Asla boş liste dönme, en azından bir taslak görev listesi oluştur.")
 
 async def task_builder_node(state: AiTaskState) -> dict:
     """"
@@ -31,15 +32,15 @@ async def task_builder_node(state: AiTaskState) -> dict:
         
         prompt = ChatPromptTemplate.from_messages([
             ("system", 
-             "Sen uzman bir Teknik Proje Yöneticisi ve Sistem Mimarsın. Görevin, karmaşık istekleri atomik ve uygulanabilir görevlere (Task) dönüştürmek.\n\n"
+             "Sen uzman bir Proje Yöneticisisin. Görevin, karmaşık istekleri (Yazılım, Pazarlama, Finans vb.) atomik ve uygulanabilir görevlere (Task) dönüştürmek.\n\n"
              "İŞ AKIŞIN (ZİHİNSEL SÜREÇ):\n"
-             "1. ANALİZ: Kullanıcının vizyonunu ve diyalog geçmişini derinlemesine oku.\n"
-             "2. PARÇALAMA (BREAKDOWN): İşi mantıksal katmanlara ayır (Frontend, Backend, Database, DevOps, Testing, Security).\n"
-             "3. ATOMİK GÖREVLER: Her katman için bağımsız olarak tamamlanabilecek, net başarı kriterleri olan görevler üret.\n\n"
+             "1. ANALİZ: Kullanıcının vizyonunu ve diyalog geçmişini oku. Ne başarmaya çalıştıklarını anla.\n"
+             "2. PARÇALAMA (BREAKDOWN): İşi mantıksal aşamalara (Fazlara) ayır. Projenin türüne (Yazılım ise Frontend/Backend; Pazarlama ise Sosyal Medya/İçerik vb.) göre parçala.\n"
+             "3. ATOMİK GÖREVLER: Her aşama için bağımsız olarak tamamlanabilecek somut görevler üret. Asla boş liste dönme.\n\n"
              "KURALLAR:\n"
              "- Mevcut görevleri (Context) inceleyerek çakışan veya tekrarlanan işler üretme: {context}\n"
-             "- Görev başlıkları eylem odaklı olmalı (Örn: 'X sayfasının tasarlanması' değil, 'X sayfasının Responsive UI bileşenlerinin kodlanması').\n"
-             "- Açıklama kısmında mutlaka teknik detaylar veya kabul kriterleri (AC) belirt."
+             "- Görev başlıkları eylem odaklı olmalı (Örn: 'X Raporunun hazırlanması').\n"
+             "- Açıklama kısmında alt başlıklar, detaylar veya kabul kriterleri belirt."
             ),
             ("human", "Başlangıç İsteği: {initial_prompt}\n\nDiyalog Geçmişi:\n{dialog_history}\n\n"
              "Bu konuşmalara göre projeye eklenecek görev paketlerini JSON olarak oluştur."
@@ -70,13 +71,15 @@ async def task_builder_node(state: AiTaskState) -> dict:
         # Dictionary transformation - handle both object and dict formats
         tasks_source = result.tasks if hasattr(result, 'tasks') else result.get('tasks', [])
         
+        thought_process = result.thought_process if hasattr(result, 'thought_process') else result.get('thought_process', '')
+        
         await log_ai_interaction(
             session_id=session_id,
             team_id=team_id,
             user_id=user_id,
             agent_name="task_builder_agent",
             input_data=input_payload,
-            output_data={"task_count": len(tasks_source)},
+            output_data={"thought_process": thought_process, "task_count": len(tasks_source)},
             latency_ms=latency_ms,
             status="success"
         )
