@@ -3,24 +3,33 @@
   "configurations": [
     {
       "name": "frontend",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["node_modules/next/dist/bin/next", "dev"],
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "npm", "run", "dev"],
       "port": 3000,
+      "autoPort": true,
       "cwd": "frontend"
     },
     {
+      "name": "teamai-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["index.js"],
+      "port": 3001,
+      "cwd": "frontend/teamai-server"
+    },
+    {
       "name": "backend",
-      "runtimeExecutable": "uvicorn",
-      "runtimeArgs": ["app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
       "port": 8000,
+      "autoPort": true,
       "cwd": "backend"
     },
     {
-      "name": "teamai-backend",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["tsx", "server/index.ts"],
-      "port": 3001,
-      "cwd": "/Users/doruk/Desktop/oburmodul-master"
+      "name": "frontend-docker",
+      "runtimeExecutable": "docker-compose",
+      "runtimeArgs": ["up", "--remove-orphans", "--force-recreate", "frontend"],
+      "port": 3002,
+      "autoPort": true
     }
   ]
 }

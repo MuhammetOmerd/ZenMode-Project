@@ -1,11 +1,18 @@
 """
-Search API — migrated from teamai-server/routes/search.js
+Search API — PostgreSQL version using SQLAlchemy 2.0 async ORM
 """
-from typing import Optional
+from typing import Optional, Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
-from app.data.data_store import get_table, parse_tags
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.task import Task
+from app.models.team import TeamMember
 
 router = APIRouter()
 
@@ -20,54 +27,74 @@ _PAGES = [
 
 
 @router.get("")
-async def global_search(q: Optional[str] = None, type: Optional[str] = "all"):
+async def global_search(
+    team_id: str,
+    q: Optional[str] = None,
+    type: Optional[str] = "all",
+    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[User, Depends(get_current_user)] = None,
+):
     if not q or len(q.strip()) < 1:
         return {"tasks": [], "pages": [], "users": [], "total": 0}
 
     query = q.lower().strip()
-    results = {"tasks": [], "pages": [], "users": [], "total": 0}
+    results: dict = {"tasks": [], "pages": [], "users": [], "total": 0}
 
-    # Search tasks
+    # Search tasks — title ilike match, scoped to team
     if type in ("all", "tasks"):
-        tasks = get_table("tasks")
-        matched = []
-        for t in tasks:
-            title = (t.get("title") or "").lower()
-            tag_str = " ".join(parse_tags(t.get("tags"))).lower()
-            if query in title or query in tag_str:
-                matched.append({
-                    "id": t["id"],
-                    "title": t.get("title"),
-                    "column_id": t.get("column_id"),
-                    "priority": t.get("priority"),
-                    "type": "task",
-                })
-        results["tasks"] = matched[:8]
+        stmt = (
+            select(Task)
+            .where(Task.team_id == team_id, Task.title.ilike(f"%{query}%"))
+            .limit(8)
+        )
+        task_rows = (await db.execute(stmt)).scalars().all()
+        results["tasks"] = [
+            {
+                "id": t.id,
+                "title": t.title,
+                "column_id": t.column_id,
+                "priority": t.priority.value if t.priority else None,
+                "type": "task",
+            }
+            for t in task_rows
+        ]
 
-    # Search pages
+    # Search pages (static list, no DB needed)
     if type in ("all", "pages"):
         results["pages"] = [
             {"id": p["id"], "name": p["name"], "description": p["description"], "type": "page"}
             for p in _PAGES
-            if query in p["name"].lower() or query in p["description"].lower() or query in p["keywords"]
+            if query in p["name"].lower()
+            or query in p["description"].lower()
+            or query in p["keywords"]
         ]
 
-    # Search users
+    # Search users via TeamMember joined with User
     if type in ("all", "users"):
-        users = get_table("users")
+        stmt = (
+            select(TeamMember)
+            .where(TeamMember.team_id == team_id)
+            .options(selectinload(TeamMember.user))
+        )
+        members = (await db.execute(stmt)).scalars().all()
         matched = []
-        for u in users:
-            name = (u.get("name") or "").lower()
-            role = (u.get("role") or "").lower()
-            if query in name or query in role:
-                matched.append({
-                    "id": u["id"],
-                    "name": u.get("name"),
-                    "role": u.get("role"),
-                    "avatar": u.get("avatar_url"),
-                    "type": "user",
-                })
+        for member in members:
+            if member.user is None:
+                continue
+            full_name = (member.user.full_name or "").lower()
+            role = (member.role.value if member.role else "").lower()
+            if query in full_name or query in role:
+                matched.append(
+                    {
+                        "id": member.user.id,
+                        "name": member.user.full_name,
+                        "role": member.role.value if member.role else None,
+                        "type": "user",
+                    }
+                )
         results["users"] = matched[:5]
 
-    results["total"] = len(results["tasks"]) + len(results["pages"]) + len(results["users"])
+    results["total"] = (
+        len(results["tasks"]) + len(results["pages"]) + len(results["users"])
+    )
     return results

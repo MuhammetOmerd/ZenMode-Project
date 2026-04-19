@@ -25,7 +25,7 @@ export default function LoginPage() {
     // Redirect authenticated users immediately
     useEffect(() => {
         if (_hasHydrated && isAuthenticated) {
-            router.replace('/dashboard')
+            router.replace('/workspaces')
         }
     }, [_hasHydrated, isAuthenticated, router])
 
@@ -45,15 +45,15 @@ export default function LoginPage() {
             // Login and get token
             const tokenResponse = await authApi.login(data.email, data.password)
 
-            // Temporarily set token for the /me call
-            localStorage.setItem('token', tokenResponse.access_token)
-            const user = await authApi.me()
+            // Pass token directly — avoids writing to localStorage before setAuth
+            const user = await authApi.me(tokenResponse.access_token)
 
             // Save to store (also persists to localStorage)
             setAuth(tokenResponse.access_token, user)
 
-            // Redirect to dashboard (replace so back button doesn't return to login)
-            router.replace('/dashboard')
+            // Redirect: if onboarding not done, send there first
+            const onboardingDone = user.preferences?.onboarding_completed
+            router.replace(onboardingDone ? '/workspaces' : '/onboarding')
         } catch (err: any) {
             if (err.response?.status === 401) {
                 setError('Email veya şifre hatalı')

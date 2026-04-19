@@ -7,6 +7,12 @@ interface User {
     full_name: string
     is_active?: boolean
     created_at?: string
+    preferences?: {
+        avatarColor?: string
+        role?: string
+        onboarding_completed?: boolean
+        [key: string]: unknown
+    }
 }
 
 interface AuthState {
@@ -39,6 +45,7 @@ export const useAuthStore = create<AuthState>()(
                 if (typeof window !== 'undefined') {
                     localStorage.removeItem('token')
                     localStorage.removeItem('zenteam-auth')
+                    localStorage.removeItem('zenteam-onboarding-done')
                 }
                 set({ token: null, user: null, isAuthenticated: false })
             },

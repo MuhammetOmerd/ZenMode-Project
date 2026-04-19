@@ -16,24 +16,17 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-    networks:
-      - zenteam-network
 
   # Redis Cache & Queue Broker
-  redis:
+  redis_broker:
     image: redis:7-alpine
-    container_name: zenteam-redis
     volumes:
       - redis_data:/data
-    ports:
-      - "6379:6379"
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
       timeout: 5s
       retries: 5
-    networks:
-      - zenteam-network
 
   # FastAPI Backend
   backend:
@@ -45,19 +38,16 @@ services:
       - ./backend:/app
     environment:
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-zenteam}:${DB_PASSWORD:-zenteam123}@db:5432/${DB_NAME:-zenteam}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://redis_broker:6379/0
       SECRET_KEY: ${SECRET_KEY:-super-secret-key-change-in-production}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       DEBUG: ${DEBUG:-true}
     depends_on:
       db:
         condition: service_healthy
-      redis:
+      redis_broker:
         condition: service_healthy
     ports:
       - "8000:8000"
-    networks:
-      - zenteam-network
     command: bash -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
   # Celery Worker
@@ -70,13 +60,12 @@ services:
       - ./backend:/app
     environment:
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-zenteam}:${DB_PASSWORD:-zenteam123}@db:5432/${DB_NAME:-zenteam}
-      REDIS_URL: redis://redis:6379/0
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      REDIS_URL: redis://redis_broker:6379/0
     depends_on:
-      - backend
-      - redis
-    networks:
-      - zenteam-network
+      backend:
+        condition: service_started
+      redis_broker:
+        condition: service_healthy
     command: celery -A app.workers.celery_app worker -l info
 
   # Next.js Frontend
@@ -96,14 +85,7 @@ services:
       - "3002:3000"
     depends_on:
       - backend
-    networks:
-      - zenteam-network
 
 volumes:
   postgres_data:
   redis_data:
-
-
-networks:
-  zenteam-network:
-    driver: bridge

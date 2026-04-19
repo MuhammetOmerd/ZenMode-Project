@@ -1,4 +1,5 @@
 import React from 'react';
+import Image from 'next/image';
 import { Mail, MessageSquare, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
 
@@ -26,7 +27,7 @@ export function InboxView() {
             <div key={notification.id} className={`p-6 flex gap-4 transition-colors hover:bg-slate-50 cursor-pointer ${!notification.read ? 'bg-indigo-50/30' : ''}`}>
               <div className="flex-shrink-0 mt-1">
                 {notification.avatar ? (
-                  <img src={notification.avatar} alt={notification.sender} className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover" referrerPolicy="no-referrer" />
+                  <Image src={notification.avatar} alt={notification.sender} width={40} height={40} className="rounded-full border-2 border-white shadow-sm object-cover" unoptimized />
                 ) : (
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center shadow-sm ${notification.type === 'alert' || notification.type === 'reminder' ? 'bg-amber-100' : 'bg-emerald-100'}`}>
                     {notification.type === 'alert' || notification.type === 'reminder' ? <AlertCircle className="text-amber-500" size={20} /> : <CheckCircle2 className="text-emerald-500" size={20} />}

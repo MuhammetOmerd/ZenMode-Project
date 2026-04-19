@@ -43,6 +43,9 @@ class TeamMember(Base, UUIDMixin, TimestampMixin):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     team_id: Mapped[str] = mapped_column(ForeignKey("teams.id"), nullable=False)
     role: Mapped[TeamRole] = mapped_column(SQLEnum(TeamRole, values_callable=lambda x: [e.value for e in x]), default=TeamRole.MEMBER)
+    
+    # Leader notes about this member
+    notes: Mapped[dict] = mapped_column(JSON, nullable=True)
 
     # Relationships
     user = relationship("User", back_populates="team_memberships", lazy="selectin")

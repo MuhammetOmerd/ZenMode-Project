@@ -2,55 +2,211 @@
 @tailwind components;
 @tailwind utilities;
 
+html { scroll-behavior: smooth; }
+
 :root {
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-  --primary: 217.2 91.2% 59.8%;
-  --primary-foreground: 222.2 47.4% 11.2%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 224.3 76.3% 48%;
+  color-scheme: light;
+  --background: 220 14% 96%;
+  --foreground: 222 47% 11%;
+  --primary: 263 70% 50%;          /* violet-600 — light ve dark'ta tutarlı */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 100%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 210 40% 96%;
+  --muted-foreground: 215 16% 47%;
+  --accent: 210 40% 96%;
+  --accent-foreground: 222 47% 11%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 214 32% 91%;
+  --input: 214 32% 91%;
+  --ring: 263 70% 50%;             /* violet odak halkası */
   --radius: 0.5rem;
 }
 
-body {
-  color: hsl(var(--foreground));
-  background: hsl(var(--background));
+.dark {
+  color-scheme: dark;
+  --background: 240 10% 4%;        /* #09090b — zinc-950, neredeyse siyah   */
+  --foreground: 0 0% 98%;          /* #fafafa — neredeyse beyaz             */
+  --primary: 263 70% 50%;          /* #7c3aed — violet-600                  */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 6% 7%;          /* #111113 — zinc-900, kart yüzeyi       */
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 4% 11%;             /* #1a1a1d — hafif yükseltilmiş panel    */
+  --muted-foreground: 240 5% 65%;  /* #a1a1aa — zinc-400, ikincil metin    */
+  --accent: 240 4% 11%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 63% 50%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 240 4% 14%;            /* #222225 — ince, neredeyse görünmez   */
+  --input: 240 4% 14%;
+  --ring: 263 70% 50%;             /* violet odak halkası                   */
 }
 
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+html, body {
+  background-color: #f4f5f7;
+  color: #1e293b;
 }
-::-webkit-scrollbar-track {
-  background: #0a0f1e;
+
+html.dark,
+html.dark body {
+  background-color: #09090b;
+  color: #fafafa;
 }
-::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 10px;
+
+/* ── Dark mode global overrides ──────────────────────────────── */
+/* Zinc-black palette — nötr koyu, mavi tonu yok               */
+
+/* Card & panel backgrounds */
+.dark .bg-white          { background-color: #111113; }
+.dark .bg-slate-50       { background-color: #18181b; }
+.dark .bg-slate-100      { background-color: #1c1c1f; }
+.dark .bg-slate-200      { background-color: #27272a; }
+
+/* Text */
+.dark .text-slate-900    { color: #fafafa; }
+.dark .text-slate-800    { color: #f4f4f5; }
+.dark .text-slate-700    { color: #d4d4d8; }
+.dark .text-slate-600    { color: #a1a1aa; }
+.dark .text-slate-500    { color: #71717a; }
+
+/* Borders — çok ince, glass efekti */
+.dark .border-slate-200  { border-color: rgba(255, 255, 255, 0.06); }
+.dark .border-slate-300  { border-color: rgba(255, 255, 255, 0.09); }
+
+/* Hover states — çok hafif, overlay tarzı */
+.dark .hover\:bg-slate-50:hover  { background-color: rgba(255, 255, 255, 0.03); }
+.dark .hover\:bg-slate-100:hover { background-color: rgba(255, 255, 255, 0.05); }
+
+/* ── Scrollbar ────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #f0f2f5; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.dark ::-webkit-scrollbar-track { background: #09090b; }
+.dark ::-webkit-scrollbar-thumb { background: #27272a; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ── Skeleton loading animasyonu ──────────────────────────────── */
+.skeleton {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: skeleton-wave 1.5s ease-in-out infinite;
+  border-radius: 0.375rem;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+.dark .skeleton {
+  background: linear-gradient(90deg, #18181b 25%, #27272a 50%, #18181b 75%);
+  background-size: 200% 100%;
 }
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+@keyframes skeleton-wave {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
+
+/* ── Utility ──────────────────────────────────────────────────── */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 10px;
+
+/* ── Glass morphism ───────────────────────────────────────────── */
+/* Kullanım: <div className="glass"> */
+.glass {
+  background: rgba(255, 255, 255, 0.02);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
 }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+.dark .glass-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 1px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
+
+/* ── Gradient text ────────────────────────────────────────────── */
+/* Kullanım: <h1 className="gradient-text"> */
+.gradient-text {
+  background: linear-gradient(135deg, #ffffff 0%, #a1a1aa 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.gradient-text-violet {
+  background: linear-gradient(135deg, #c4b5fd 0%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Glow efektleri ───────────────────────────────────────────── */
+.dark .glow-violet {
+  box-shadow: 0 0 24px rgba(124, 58, 237, 0.2), 0 0 8px rgba(124, 58, 237, 0.1);
+}
+.dark .glow-violet-sm {
+  box-shadow: 0 0 12px rgba(124, 58, 237, 0.15);
+}
+
+/* ── Subtle noise texture ─────────────────────────────────────── */
+/* Arka plana mikro doku ekler */
+.dark .noise-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+/* ── Sprint detail panel slide-in ───────────────────────────── */
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+/* ── Bell çan animasyonu ─────────────────────────────────────── */
+@keyframes bell-shake {
+  0%, 100% { transform: rotate(0deg); }
+  15%       { transform: rotate(15deg); }
+  30%       { transform: rotate(-12deg); }
+  45%       { transform: rotate(9deg); }
+  60%       { transform: rotate(-6deg); }
+  75%       { transform: rotate(3deg); }
+}
+
+/* ── Fade & transition animations ──────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes slideDown {
+  from { opacity: 0; max-height: 0; transform: translateY(-4px); }
+  to { opacity: 1; max-height: 500px; transform: translateY(0); }
+}
+@keyframes slideUp {
+  from { opacity: 1; max-height: 500px; transform: translateY(0); }
+  to { opacity: 0; max-height: 0; transform: translateY(-4px); }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes dropdownIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-fadeIn { animation: fadeIn 0.2s ease-out forwards; }
+.animate-fadeOut { animation: fadeOut 0.15s ease-in forwards; }
+.animate-slideDown { animation: slideDown 0.25s ease-out forwards; overflow: hidden; }
+.animate-scaleIn { animation: scaleIn 0.2s ease-out forwards; }
+.animate-dropdownIn { animation: dropdownIn 0.15s ease-out forwards; }

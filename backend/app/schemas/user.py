@@ -10,6 +10,7 @@ class UserBase(BaseModel):
     """Base user schema."""
     email: EmailStr
     full_name: str
+    preferences: Optional[dict] = None
 
 
 class UserCreate(UserBase):
@@ -37,6 +38,13 @@ class UserUpdate(BaseModel):
     """Schema for updating a user."""
     full_name: Optional[str] = None
     password: Optional[str] = None
+    preferences: Optional[dict] = None
+
+
+class UserPasswordUpdate(BaseModel):
+    """Schema for updating a user's password."""
+    current_password: str
+    new_password: str
 
 
 class Token(BaseModel):

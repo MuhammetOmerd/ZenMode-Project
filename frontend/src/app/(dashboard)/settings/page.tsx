@@ -1,20 +1,23 @@
 'use client'
 
-import { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
     User, Lock, Bell, Shield, LogOut, Check, Loader2,
-    ChevronRight, Trash2, Eye, EyeOff,
+    ChevronRight, Trash2, Eye, EyeOff, Palette, Sun, Moon, Monitor,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
+import { authApi } from '@/lib/api'
 
-type Section = 'profile' | 'security' | 'notifications' | 'account'
+type Section = 'profile' | 'security' | 'notifications' | 'appearance' | 'account'
+type ThemeMode = 'light' | 'dark' | 'system'
 
-const SECTIONS: { id: Section; label: string; icon: any; desc: string }[] = [
-    { id: 'profile',       label: 'Profil',    icon: User,   desc: 'Ad, email ve avatar' },
-    { id: 'security',      label: 'Güvenlik',  icon: Lock,   desc: 'Şifre değiştir' },
-    { id: 'notifications', label: 'Bildirimler', icon: Bell, desc: 'Email ve push tercihleri' },
-    { id: 'account',       label: 'Hesap',     icon: Shield, desc: 'Oturum ve hesap silme' },
+const SECTIONS: { id: Section; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; desc: string }[] = [
+    { id: 'profile',       label: 'Profil',      icon: User,    desc: 'Ad, email ve avatar' },
+    { id: 'security',      label: 'Güvenlik',    icon: Lock,    desc: 'Şifre değiştir' },
+    { id: 'notifications', label: 'Bildirimler', icon: Bell,    desc: 'Email ve push tercihleri' },
+    { id: 'appearance',    label: 'Görünüm',     icon: Palette, desc: 'Tema ve renk tercihleri' },
+    { id: 'account',       label: 'Hesap',       icon: Shield,  desc: 'Oturum ve hesap silme' },
 ]
 
 export default function SettingsPage() {
@@ -35,6 +38,25 @@ export default function SettingsPage() {
     const [pwSaved,  setPwSaved]      = useState(false)
     const [pwError,  setPwError]      = useState('')
 
+    // Theme
+    const [theme, setTheme] = useState<ThemeMode>('light')
+    const [themeSaved, setThemeSaved] = useState(false)
+
+    useEffect(() => {
+        const saved = (localStorage.getItem('zenteam-theme') as ThemeMode) || 'light'
+        setTheme(saved)
+    }, [])
+
+    const applyTheme = (mode: ThemeMode) => {
+        setTheme(mode)
+        localStorage.setItem('zenteam-theme', mode)
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+        const isDark = mode === 'dark' || (mode === 'system' && prefersDark)
+        document.documentElement.classList.toggle('dark', isDark)
+        setThemeSaved(true)
+        setTimeout(() => setThemeSaved(false), 2000)
+    }
+
     // Notifications
     const [notifs, setNotifs] = useState({
         email_tasks:   true,
@@ -50,8 +72,7 @@ export default function SettingsPage() {
         e.preventDefault()
         setProfileSaving(true)
         try {
-            // TODO: call profile update API when backend endpoint is ready
-            await new Promise((r) => setTimeout(r, 600))
+            await authApi.updateProfile({ full_name: profile.full_name })
             setProfileSaved(true)
             setTimeout(() => setProfileSaved(false), 2500)
         } finally {
@@ -67,18 +88,18 @@ export default function SettingsPage() {
         if (!password.current)                  { setPwError('Mevcut şifrenizi girin'); return }
         setPwSaving(true)
         try {
-            // TODO: call password change API
-            await new Promise((r) => setTimeout(r, 600))
+            await authApi.updatePassword({ current_password: password.current, new_password: password.new })
             setPwSaved(true)
             setPassword({ current: '', new: '', confirm: '' })
             setTimeout(() => setPwSaved(false), 2500)
+        } catch (error: any) {
+            setPwError(error.response?.data?.detail || 'Şifre güncellenemedi, lütfen mevcut şifrenizi kontrol edin.')
         } finally {
             setPwSaving(false)
         }
     }
 
     const handleSaveNotifs = async () => {
-        await new Promise((r) => setTimeout(r, 400))
         setNotifSaved(true)
         setTimeout(() => setNotifSaved(false), 2000)
     }
@@ -102,7 +123,7 @@ export default function SettingsPage() {
         rightEl?: React.ReactNode
     }) => (
         <div>
-            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">{label}</label>
+            <label className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5 block">{label}</label>
             <div className="relative">
                 <input
                     type={type}
@@ -110,7 +131,7 @@ export default function SettingsPage() {
                     onChange={onChange}
                     placeholder={placeholder}
                     disabled={disabled}
-                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors pr-10"
+                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder-zinc-500 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors pr-10"
                 />
                 {rightEl && (
                     <div className="absolute right-3 top-1/2 -translate-y-1/2">{rightEl}</div>
@@ -130,7 +151,7 @@ export default function SettingsPage() {
         <button
             type="submit"
             disabled={saving || disabled}
-            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-500 disabled:opacity-60 transition-all"
+            className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 text-white rounded-xl text-sm font-medium hover:bg-violet-500 disabled:opacity-60 transition-all"
         >
             {saving ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -146,8 +167,8 @@ export default function SettingsPage() {
         <div className="max-w-3xl space-y-6">
             {/* Header */}
             <div>
-                <h1 className="text-2xl font-bold text-white">Ayarlar</h1>
-                <p className="text-zinc-400 text-sm mt-0.5">Hesap ve uygulama tercihlerini yönet</p>
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Ayarlar</h1>
+                <p className="text-slate-500 dark:text-slate-400 text-sm mt-0.5">Hesap ve uygulama tercihlerini yönet</p>
             </div>
 
             <div className="flex gap-6 items-start">
@@ -160,7 +181,7 @@ export default function SettingsPage() {
                             className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm transition-all ${
                                 activeSection === s.id
                                     ? 'bg-primary text-primary-foreground font-medium shadow-sm'
-                                    : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
                             }`}
                         >
                             <s.icon size={14} />
@@ -175,19 +196,19 @@ export default function SettingsPage() {
                     {/* ── Profile ──────────────────────────────── */}
                     {activeSection === 'profile' && (
                         <div className="bg-secondary/50 rounded-2xl border border-border p-6">
-                            <h2 className="text-base font-semibold text-white mb-5">Profil Bilgileri</h2>
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-5">Profil Bilgileri</h2>
 
                             {/* Avatar row */}
-                            <div className="flex items-center gap-4 mb-6 p-4 bg-white/5 rounded-xl border border-white/10">
-                                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500/30 to-violet-500/30 border border-white/10 flex items-center justify-center text-xl font-bold text-white shrink-0">
+                            <div className="flex items-center gap-4 mb-6 p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500/30 to-violet-500/30 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xl font-bold text-slate-900 dark:text-slate-100 shrink-0">
                                     {profile.full_name?.[0]?.toUpperCase() ??
                                      profile.email?.[0]?.toUpperCase() ?? '?'}
                                 </div>
                                 <div>
-                                    <p className="text-sm font-medium text-white">
+                                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                                         {profile.full_name || 'İsim yok'}
                                     </p>
-                                    <p className="text-xs text-zinc-500">{profile.email}</p>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">{profile.email}</p>
                                 </div>
                             </div>
 
@@ -215,7 +236,7 @@ export default function SettingsPage() {
                     {/* ── Security ──────────────────────────────── */}
                     {activeSection === 'security' && (
                         <div className="bg-secondary/50 rounded-2xl border border-border p-6">
-                            <h2 className="text-base font-semibold text-white mb-5">Şifre Değiştir</h2>
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-5">Şifre Değiştir</h2>
 
                             <form onSubmit={handleChangePassword} className="space-y-4">
                                 {(
@@ -240,7 +261,7 @@ export default function SettingsPage() {
                                                 onClick={() =>
                                                     setShowPw((p) => ({ ...p, [f.key]: !p[f.key] }))
                                                 }
-                                                className="text-zinc-500 hover:text-zinc-300 transition-colors"
+                                                className="text-slate-500 hover:text-slate-600 transition-colors"
                                             >
                                                 {showPw[f.key] ? <EyeOff size={14} /> : <Eye size={14} />}
                                             </button>
@@ -249,7 +270,7 @@ export default function SettingsPage() {
                                 ))}
 
                                 {pwError && (
-                                    <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                                    <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                                         {pwError}
                                     </p>
                                 )}
@@ -268,7 +289,7 @@ export default function SettingsPage() {
                     {/* ── Notifications ──────────────────────────────── */}
                     {activeSection === 'notifications' && (
                         <div className="bg-secondary/50 rounded-2xl border border-border p-6">
-                            <h2 className="text-base font-semibold text-white mb-5">
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-5">
                                 Bildirim Tercihleri
                             </h2>
 
@@ -314,19 +335,19 @@ export default function SettingsPage() {
                                 ).map((item) => (
                                     <div
                                         key={item.key}
-                                        className="flex items-center justify-between p-4 bg-white/5 rounded-xl border border-white/10 hover:border-white/15 transition-colors"
+                                        className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-white/15 transition-colors"
                                     >
                                         <div className="flex items-start gap-3">
                                             <div>
                                                 <div className="flex items-center gap-2">
-                                                    <p className="text-sm font-medium text-white">
+                                                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                                                         {item.label}
                                                     </p>
-                                                    <span className="text-[10px] px-1.5 py-0.5 bg-white/10 text-zinc-400 rounded border border-white/10">
+                                                    <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 rounded border border-slate-200 dark:border-slate-600">
                                                         {item.tag}
                                                     </span>
                                                 </div>
-                                                <p className="text-xs text-zinc-500 mt-0.5">{item.desc}</p>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{item.desc}</p>
                                             </div>
                                         </div>
                                         <button
@@ -334,7 +355,7 @@ export default function SettingsPage() {
                                                 setNotifs((p) => ({ ...p, [item.key]: !p[item.key] }))
                                             }
                                             className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ${
-                                                notifs[item.key] ? 'bg-blue-600' : 'bg-white/10'
+                                                notifs[item.key] ? 'bg-violet-600' : 'bg-slate-100'
                                             }`}
                                         >
                                             <div
@@ -349,10 +370,55 @@ export default function SettingsPage() {
 
                             <button
                                 onClick={handleSaveNotifs}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-500 transition-all"
+                                className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 text-white rounded-xl text-sm font-medium hover:bg-violet-500 transition-all"
                             >
                                 {notifSaved ? <><Check size={14} /> Kaydedildi</> : 'Tercihleri Kaydet'}
                             </button>
+                        </div>
+                    )}
+
+                    {/* ── Appearance ──────────────────────────────── */}
+                    {activeSection === 'appearance' && (
+                        <div className="bg-secondary/50 rounded-2xl border border-border p-6">
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">Tema</h2>
+                            <p className="text-xs text-slate-500 mb-5">Uygulama görünümünü seç</p>
+
+                            <div className="grid grid-cols-3 gap-3 mb-6">
+                                {(
+                                    [
+                                        { mode: 'light',  label: 'Açık',   icon: Sun,     preview: 'bg-white border-slate-200' },
+                                        { mode: 'dark',   label: 'Koyu',   icon: Moon,    preview: 'bg-slate-900 border-slate-700' },
+                                        { mode: 'system', label: 'Sistem', icon: Monitor, preview: 'bg-gradient-to-br from-white to-slate-900 border-slate-400' },
+                                    ] as { mode: ThemeMode; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; preview: string }[]
+                                ).map((opt) => (
+                                    <button
+                                        key={opt.mode}
+                                        onClick={() => applyTheme(opt.mode)}
+                                        className={`flex flex-col items-center gap-2.5 p-4 rounded-xl border-2 transition-all ${
+                                            theme === opt.mode
+                                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                                : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                                        }`}
+                                    >
+                                        <div className={`w-10 h-8 rounded-lg border ${opt.preview}`} />
+                                        <div className="flex items-center gap-1.5">
+                                            <opt.icon size={12} className={theme === opt.mode ? 'text-blue-600' : 'text-slate-500'} />
+                                            <span className={`text-xs font-medium ${theme === opt.mode ? 'text-blue-600' : 'text-slate-600 dark:text-slate-400'}`}>
+                                                {opt.label}
+                                            </span>
+                                        </div>
+                                        {theme === opt.mode && (
+                                            <Check size={12} className="text-blue-600" />
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {themeSaved && (
+                                <p className="text-xs text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex items-center gap-2">
+                                    <Check size={12} /> Tema uygulandı
+                                </p>
+                            )}
                         </div>
                     )}
 
@@ -361,15 +427,15 @@ export default function SettingsPage() {
                         <div className="space-y-4">
                             {/* Logout */}
                             <div className="bg-secondary/50 rounded-2xl border border-border p-6">
-                                <h2 className="text-base font-semibold text-white mb-1">
+                                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
                                     Oturum Yönetimi
                                 </h2>
-                                <p className="text-xs text-zinc-500 mb-4">
+                                <p className="text-xs text-slate-500 mb-4">
                                     Tüm cihazlardan güvenli çıkış yap
                                 </p>
                                 <button
                                     onClick={handleLogout}
-                                    className="flex items-center gap-2 px-5 py-2.5 bg-zinc-700 text-white rounded-xl text-sm font-medium hover:bg-zinc-600 transition-all"
+                                    className="flex items-center gap-2 px-5 py-2.5 bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl text-sm font-medium hover:bg-slate-300 dark:hover:bg-slate-600 transition-all"
                                 >
                                     <LogOut size={14} />
                                     Çıkış Yap
@@ -377,16 +443,16 @@ export default function SettingsPage() {
                             </div>
 
                             {/* Danger zone */}
-                            <div className="bg-red-500/5 rounded-2xl border border-red-500/20 p-6">
-                                <h2 className="text-base font-semibold text-red-400 mb-1">
+                            <div className="bg-red-500/5 rounded-2xl border border-red-200 p-6">
+                                <h2 className="text-base font-semibold text-red-600 mb-1">
                                     Tehlikeli Bölge
                                 </h2>
-                                <p className="text-xs text-zinc-500 mb-4">
+                                <p className="text-xs text-slate-500 mb-4">
                                     Bu işlem geri alınamaz. Tüm verileriniz kalıcı olarak silinir.
                                 </p>
                                 <button
                                     onClick={() => alert('Bu özellik henüz aktif değil.')}
-                                    className="flex items-center gap-2 px-5 py-2.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl text-sm font-medium hover:bg-red-500/20 transition-all"
+                                    className="flex items-center gap-2 px-5 py-2.5 bg-red-50 border border-red-500/30 text-red-600 rounded-xl text-sm font-medium hover:bg-red-500/20 transition-all"
                                 >
                                     <Trash2 size={14} />
                                     Hesabı Sil

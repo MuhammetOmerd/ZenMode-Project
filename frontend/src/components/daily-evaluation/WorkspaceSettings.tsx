@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { ChevronLeft, Search, Plus, MoreVertical, Link as LinkIcon, Copy, Shield, ShieldAlert, User, Clock, CheckCircle } from 'lucide-react';
-import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
+import { useAppContext, Workspace } from '@/components/daily-evaluation/context/AppContext';
 
-export function WorkspaceSettings({ workspace, onBack }: { workspace: any, onBack: () => void }) {
+export function WorkspaceSettings({ workspace, onBack }: { workspace: Workspace, onBack: () => void }) {
   const { teamMembers } = useAppContext();
   const [activeTab, setActiveTab] = useState('Members');
   const [searchQuery, setSearchQuery] = useState('');
@@ -58,10 +59,10 @@ export function WorkspaceSettings({ workspace, onBack }: { workspace: any, onBac
                     placeholder="Search members..." 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500 transition-all"
                   />
                 </div>
-                <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm whitespace-nowrap">
+                <button className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm whitespace-nowrap">
                   <Plus size={16} />
                   Add Member
                 </button>
@@ -85,13 +86,13 @@ export function WorkspaceSettings({ workspace, onBack }: { workspace: any, onBac
                       <tr key={member.id} className="bg-white hover:bg-slate-50 transition-colors">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <img src={member.avatar} alt={member.name} className="w-8 h-8 rounded-full object-cover border border-slate-200" referrerPolicy="no-referrer" />
+                            <Image src={member.avatar} alt={member.name} width={32} height={32} className="rounded-full object-cover border border-slate-200" unoptimized />
                             <div className="font-bold text-slate-800">{member.name}</div>
                           </div>
                         </td>
                         <td className="px-6 py-4">
                           <select 
-                            className="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2 font-medium"
+                            className="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-violet-500 focus:border-violet-500 block p-2 font-medium"
                             defaultValue={idx === 0 ? 'Admin' : idx === 1 ? 'Staff' : 'Member'}
                           >
                             <option value="Admin">Admin</option>
@@ -140,7 +141,7 @@ export function WorkspaceSettings({ workspace, onBack }: { workspace: any, onBac
                   <Copy size={18} />
                 </button>
               </div>
-              <button className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm">
+              <button className="mt-4 px-4 py-2 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm">
                 Save URL
               </button>
             </div>

@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react';
-import { 
-  Folder, 
-  MoreVertical, 
-  Users, 
-  Clock, 
-  Edit2, 
-  Trash2, 
-  Settings, 
+import Image from 'next/image';
+import {
+  Folder,
+  MoreVertical,
+  Users,
+  Clock,
+  Edit2,
+  Trash2,
+  Settings,
   Video,
   Search,
   Plus,
@@ -15,7 +16,7 @@ import {
   MessageSquare,
   ChevronLeft
 } from 'lucide-react';
-import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
+import { useAppContext, Workspace } from '@/components/daily-evaluation/context/AppContext';
 import { WorkspaceSettings } from './WorkspaceSettings';
 import { WorkspaceDetailView } from './WorkspaceDetailView';
 import { CreateWorkspaceWizard } from './CreateWorkspaceWizard';
@@ -31,7 +32,7 @@ export function WorkspacesView() {
     setIsCreatingWorkspace(true);
   };
 
-  const handleEdit = (workspace: any) => {
+  const handleEdit = (workspace: Workspace) => {
     setModalData(workspace);
     setActiveModal('create-workspace');
   };
@@ -67,7 +68,7 @@ export function WorkspacesView() {
           {isAdmin && (
             <button 
               onClick={handleCreate}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm whitespace-nowrap"
             >
               <Plus size={16} />
               New Workspace
@@ -170,7 +171,7 @@ export function WorkspacesView() {
               <div className="flex items-center">
                 <div className="flex -space-x-2 mr-2">
                   {workspace.memberAvatars?.map((avatar, i) => (
-                    <img key={i} src={avatar} alt="Member" className="w-7 h-7 rounded-full border-2 border-white object-cover shadow-sm" referrerPolicy="no-referrer" />
+                    <Image key={i} src={avatar} alt="Member" width={28} height={28} className="rounded-full border-2 border-white object-cover shadow-sm" unoptimized />
                   ))}
                 </div>
                 <span className="text-xs font-bold text-slate-500">+{workspace.members - (workspace.memberAvatars?.length || 0)} active</span>

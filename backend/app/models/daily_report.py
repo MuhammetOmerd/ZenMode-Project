@@ -1,7 +1,7 @@
 """
 Daily Report Model - For end-of-day evaluation module
 """
-from sqlalchemy import String, ForeignKey, JSON, Float, Text, Date, DateTime
+from sqlalchemy import String, ForeignKey, JSON, Float, Text, Date, DateTime, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import date, datetime
 
@@ -29,3 +29,10 @@ class DailyReport(Base, UUIDMixin, TimestampMixin):
     missing_details: Mapped[dict] = mapped_column(JSON, nullable=True)  # What AI found lacking
     
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("ix_daily_reports_user_id", "user_id"),
+        Index("ix_daily_reports_team_id", "team_id"),
+        # Composite index: team + date is the most common filter (list team's day)
+        Index("ix_daily_reports_team_date", "team_id", "report_date"),
+    )

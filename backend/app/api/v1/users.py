@@ -1,88 +1,77 @@
 """
-Users API — migrated from teamai-server/routes/users.js
+Users API — team member profiles (read-only, scoped by team_id)
+Backed by PostgreSQL via SQLAlchemy 2.0 async ORM.
 """
-from typing import Optional
+from typing import Annotated, List
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.data.data_store import get_table, get_next_id, save_data, find_index
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.team import TeamMember
+from app.api.dependencies import require_team_member
 
 router = APIRouter()
 
 
-# ── Pydantic models ──────────────────────────────────────────────
-
-class UserCreate(BaseModel):
-    name: str = Field(..., min_length=1, max_length=100)
-    avatar_url: Optional[str] = None
-    role: Optional[str] = Field(None, max_length=100)
-    workload: Optional[int] = Field(0, ge=0, le=100)
-    workload_status: Optional[str] = None
-    workload_color: Optional[str] = None
-
-
-class UserUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=100)
-    avatar_url: Optional[str] = None
-    role: Optional[str] = None
-    workload: Optional[int] = Field(None, ge=0, le=100)
-    workload_status: Optional[str] = None
-    workload_color: Optional[str] = None
-
-
 # ── Routes ───────────────────────────────────────────────────────
 
-@router.get("")
-async def list_users():
-    return get_table("users")
+@router.get("", status_code=status.HTTP_200_OK)
+async def list_users(
+    team_id: str = Query(..., description="Team UUID to scope the member list"),
+    current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
+    db: AsyncSession = Depends(get_db),
+) -> List[dict]:
+    """Return all team members for a given team_id with their user profile data."""
+    result = await db.execute(
+        select(TeamMember).where(TeamMember.team_id == team_id)
+    )
+    members = result.scalars().all()
+
+    return [
+        {
+            "id": m.user.id,
+            "name": m.user.full_name,
+            "email": m.user.email,
+            "role": m.role.value,
+            "type": "user",
+        }
+        for m in members
+        if m.user is not None
+    ]
 
 
-@router.get("/{user_id}")
-async def get_user(user_id: str):
-    users = get_table("users")
-    idx = find_index(users, user_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
-    return users[idx]
+@router.get("/{user_id}", status_code=status.HTTP_200_OK)
+async def get_user(
+    user_id: str,
+    team_id: str = Query(..., description="Team UUID to scope the lookup"),
+    current_user: Annotated[User, Depends(get_current_user)] = None,
+    _member: TeamMember = Depends(require_team_member),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Return a single team member by user_id within a team."""
+    result = await db.execute(
+        select(TeamMember).where(
+            TeamMember.team_id == team_id,
+            TeamMember.user_id == user_id,
+        )
+    )
+    member = result.scalars().first()
 
+    if not member or member.user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Kullanıcı bulunamadı.",
+        )
 
-@router.post("", status_code=201)
-async def create_user(body: UserCreate):
-    users = get_table("users")
-    new_user = {
-        "id": get_next_id("users"),
-        "name": body.name,
-        "avatar_url": body.avatar_url,
-        "role": body.role,
-        "workload": body.workload or 0,
-        "workload_status": body.workload_status,
-        "workload_color": body.workload_color,
+    return {
+        "id": member.user.id,
+        "name": member.user.full_name,
+        "email": member.user.email,
+        "role": member.role.value,
+        "type": "user",
     }
-    users.append(new_user)
-    save_data()
-    return new_user
-
-
-@router.put("/{user_id}")
-async def update_user(user_id: str, body: UserUpdate):
-    users = get_table("users")
-    idx = find_index(users, user_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
-
-    updates = body.model_dump(exclude_unset=True)
-    users[idx] = {**users[idx], **updates}
-    save_data()
-    return users[idx]
-
-
-@router.delete("/{user_id}")
-async def delete_user(user_id: str):
-    users = get_table("users")
-    idx = find_index(users, user_id)
-    if idx == -1:
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
-    users.pop(idx)
-    save_data()
-    return {"success": True, "message": "Kullanıcı silindi."}

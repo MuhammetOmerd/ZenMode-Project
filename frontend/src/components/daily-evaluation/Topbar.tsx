@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import Image from 'next/image';
 import { Search, Bell, Plus, CheckCircle, AlertTriangle, Info, Clock, Bot, X, MessageSquare } from 'lucide-react';
-import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
+import { useAppContext, Notification } from '@/components/daily-evaluation/context/AppContext';
 
 interface TopbarProps {
   currentView: string;
@@ -11,7 +12,7 @@ export function Topbar({ currentView, setCurrentView }: TopbarProps) {
   const { user, notifications, setActiveModal, markNotificationRead, workspaces, activeWorkspaceId, setActiveWorkspaceId, setActiveWorkspaceTab } = useAppContext();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showChatSelector, setShowChatSelector] = useState(false);
-  const [selectedNotification, setSelectedNotification] = useState<any>(null);
+  const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
   const chatSelectorRef = useRef<HTMLDivElement>(null);
   
@@ -38,7 +39,7 @@ export function Topbar({ currentView, setCurrentView }: TopbarProps) {
     }
   };
 
-  const handleNotificationClick = (notification: any) => {
+  const handleNotificationClick = (notification: Notification) => {
     markNotificationRead(notification.id);
     setSelectedNotification(notification);
     setShowNotifications(false);
@@ -92,7 +93,7 @@ export function Topbar({ currentView, setCurrentView }: TopbarProps) {
 
         <button 
           onClick={() => setActiveModal('task')}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-colors shadow-sm shadow-blue-200"
+          className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-colors shadow-sm shadow-violet-200"
         >
           <Plus size={18} />
           <span className="hidden sm:inline">New Task</span>
@@ -209,11 +210,13 @@ export function Topbar({ currentView, setCurrentView }: TopbarProps) {
               <div className="text-sm font-semibold text-slate-700">{user.name}</div>
               <div className="text-xs text-slate-500 font-medium">{user.role}</div>
             </div>
-            <img 
-              src={user.avatar} 
-              alt="Profile" 
+            <Image
+              src={user.avatar}
+              alt="Profile"
+              width={40}
+              height={40}
               className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover"
-              referrerPolicy="no-referrer"
+              unoptimized
             />
           </button>
         </div>
@@ -285,7 +288,7 @@ export function Topbar({ currentView, setCurrentView }: TopbarProps) {
             <div className="p-6 border-t border-slate-100 bg-slate-50/50">
               <button 
                 onClick={() => setSelectedNotification(null)}
-                className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm"
+                className="w-full py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm"
               >
                 Got it
               </button>

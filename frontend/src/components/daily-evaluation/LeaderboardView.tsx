@@ -1,4 +1,5 @@
 import React from 'react';
+import Image from 'next/image';
 import { Trophy, Medal, Star, TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
@@ -59,7 +60,7 @@ export function LeaderboardView() {
               </div>
               
               <div className="flex items-center gap-4 flex-1">
-                <img src={item.avatar} alt={item.name} className="w-12 h-12 rounded-full border-2 border-white shadow-sm object-cover" referrerPolicy="no-referrer" />
+                <Image src={item.avatar} alt={item.name} width={48} height={48} className="rounded-full border-2 border-white shadow-sm object-cover" unoptimized />
                 <div>
                   <h4 className="font-bold text-slate-800 text-lg flex items-center gap-2">
                     {item.name}

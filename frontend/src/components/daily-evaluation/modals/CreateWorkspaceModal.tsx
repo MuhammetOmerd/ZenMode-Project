@@ -25,7 +25,7 @@ export function CreateWorkspaceModal({ isOpen, onClose, data }: { isOpen: boolea
     } else {
       addWorkspace({
         name,
-        color: 'bg-blue-500',
+        color: 'bg-violet-500',
         members: 1,
         lastActive: 'Just now',
         tasks: 0,
@@ -69,7 +69,7 @@ export function CreateWorkspaceModal({ isOpen, onClose, data }: { isOpen: boolea
           <button type="button" onClick={onClose} className="px-6 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors">
             Cancel
           </button>
-          <button type="submit" className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm">
+          <button type="submit" className="px-6 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm">
             {data ? "Save Changes" : "Create Workspace"}
           </button>
         </div>

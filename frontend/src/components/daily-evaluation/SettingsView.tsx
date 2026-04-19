@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { Bell, Lock, User, Palette, Globe, Shield } from 'lucide-react';
 import { useAppContext } from '@/components/daily-evaluation/context/AppContext';
 
@@ -49,11 +50,13 @@ export function SettingsView() {
           <h3 className="text-xl font-bold text-slate-800 mb-6">Account Profile</h3>
           
           <div className="flex items-center gap-6 mb-8 pb-8 border-b border-slate-100">
-            <img 
-              src={user.avatar} 
-              alt="Profile" 
+            <Image
+              src={user.avatar}
+              alt="Profile"
+              width={96}
+              height={96}
               className="w-24 h-24 rounded-full border-4 border-white shadow-sm object-cover"
-              referrerPolicy="no-referrer"
+              unoptimized
             />
             <div>
               <button className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-sm mb-2">
@@ -111,7 +114,7 @@ export function SettingsView() {
   );
 }
 
-function NavItem({ icon, label, active }: any) {
+function NavItem({ icon, label, active }: { icon: React.ReactNode; label: string; active: boolean }) {
   return (
     <button className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
       <span className={active ? 'text-indigo-600' : 'text-slate-400'}>{icon}</span>

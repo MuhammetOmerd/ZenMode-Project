@@ -1,116 +1,197 @@
 """
-Authentication Routes - In-Memory Mode
+Authentication Routes
 """
-import uuid
 from datetime import timedelta
-from typing import Annotated, Dict, Any
+from typing import Annotated
+import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.security import verify_password, get_password_hash, create_access_token, decode_access_token
+from app.core.middleware import register_user_name
+from app.core.limiter import limiter
+from app.config import settings
+from app.models.user import User
+from app.schemas.user import UserCreate, UserResponse, Token, UserUpdate, UserPasswordUpdate
+
+class WsTicketOut(BaseModel):
+    ticket: str
+
+
+# Lazy import — only needed for the ws-ticket endpoint
+def _get_redis():
+    import redis.asyncio as aioredis
+    return aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
 
 router = APIRouter()
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
-
-# ------------------------------------------------------------------
-# In-memory user store
-# ------------------------------------------------------------------
-MOCK_USERS: Dict[str, Dict[str, Any]] = {
-    "admin@example.com": {
-        "id": "user-admin-001",
-        "email": "admin@example.com",
-        "full_name": "Admin User",
-        "password": "password123",  # plain text for mock purposes
-        "is_admin": True,
-    },
-    "user@example.com": {
-        "id": "user-001",
-        "email": "user@example.com",
-        "full_name": "Test User",
-        "password": "password123",
-        "is_admin": False,
-    },
-}
-
-# Token store: token -> user_email
-ACTIVE_TOKENS: Dict[str, str] = {}
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 
-# ------------------------------------------------------------------
-# Pydantic schemas (inline so no import chain)
-# ------------------------------------------------------------------
-class UserResponse(BaseModel):
-    id: str
-    email: str
-    full_name: str
-    is_admin: bool = False
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: AsyncSession = Depends(get_db)
+) -> User:
+    """Get current authenticated user from JWT token."""
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    
+    payload = decode_access_token(token)
+    if payload is None:
+        raise credentials_exception
+    
+    user_id: str = payload.get("sub")
+    if user_id is None:
+        raise credentials_exception
+    
+    result = await db.execute(select(User).where(User.id == str(user_id)))
+    user = result.scalar_one_or_none()
+    
+    if user is None:
+        raise credentials_exception
 
-class Token(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: UserResponse
+    # Kullanıcı adını log middleware cache'ine kaydet
+    register_user_name(str(user.id), user.full_name or user.email)
 
-class UserCreate(BaseModel):
-    email: str
-    full_name: str
-    password: str
-
-
-# ------------------------------------------------------------------
-# Helper
-# ------------------------------------------------------------------
-def get_current_user(token: Annotated[str | None, Depends(oauth2_scheme)] = None):
-    """Return the current mock user from Bearer token."""
-    if token and token in ACTIVE_TOKENS:
-        email = ACTIVE_TOKENS[token]
-        user_data = MOCK_USERS.get(email)
-        if user_data:
-            return user_data
-    # Also accept temp_token_<user_id> pattern used by AppContext
-    if token and token.startswith("temp_token_"):
-        return MOCK_USERS.get("admin@example.com")
-    return None
+    return user
 
 
-# ------------------------------------------------------------------
-# Endpoints
-# ------------------------------------------------------------------
-@router.post("/register", response_model=UserResponse, status_code=201)
-def register(user_data: UserCreate):
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute")
+async def register(
+    request: Request,
+    user_data: UserCreate,
+    db: AsyncSession = Depends(get_db)
+):
     """Register a new user."""
-    if user_data.email in MOCK_USERS:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    new_id = f"user-{str(uuid.uuid4())[:8]}"
-    MOCK_USERS[user_data.email] = {
-        "id": new_id,
-        "email": user_data.email,
-        "full_name": user_data.full_name,
-        "password": user_data.password,
-        "is_admin": False,
-    }
-    return UserResponse(**{k: v for k, v in MOCK_USERS[user_data.email].items() if k != "password"})
+    # Check if email exists
+    result = await db.execute(select(User).where(User.email == user_data.email))
+    if result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already registered"
+        )
+    
+    # Create user
+    user = User(
+        email=user_data.email,
+        full_name=user_data.full_name,
+        hashed_password=get_password_hash(user_data.password)
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    
+    return user
 
 
 @router.post("/login", response_model=Token)
-def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
+@limiter.limit("5/minute")
+async def login(
+    request: Request,
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: AsyncSession = Depends(get_db)
+):
     """Login and get access token."""
-    user = MOCK_USERS.get(form_data.username)
-    if not user or user["password"] != form_data.password:
+    # Find user
+    result = await db.execute(select(User).where(User.email == form_data.username))
+    user = result.scalar_one_or_none()
+    
+    if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    token = f"mock_token_{uuid.uuid4()}"
-    ACTIVE_TOKENS[token] = user["email"]
-    user_resp = UserResponse(**{k: v for k, v in user.items() if k != "password"})
-    return Token(access_token=token, user=user_resp)
+    
+    # Kullanıcı adını hemen cache'e al
+    register_user_name(str(user.id), user.full_name or user.email)
+
+    # Create token — ensure user.id is serialised as a plain string
+    access_token = create_access_token(
+        data={"sub": str(user.id)},
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+
+    return Token(access_token=access_token)
 
 
 @router.get("/me", response_model=UserResponse)
-def get_me(current_user: dict = Depends(get_current_user)):
+async def get_me(
+    current_user: Annotated[User, Depends(get_current_user)]
+):
     """Get current user info."""
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    return UserResponse(**{k: v for k, v in current_user.items() if k != "password"})
+    return current_user
+
+
+@router.put("/me/profile", response_model=UserResponse)
+async def update_profile(
+    user_data: UserUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db)
+):
+    """Update current user profile info."""
+    if user_data.full_name is not None:
+        current_user.full_name = user_data.full_name
+    
+    if user_data.preferences is not None:
+        current_user.preferences = user_data.preferences
+
+    db.add(current_user)
+    await db.commit()
+    await db.refresh(current_user)
+
+    return current_user
+
+
+@router.put("/me/password")
+async def update_password(
+    password_data: UserPasswordUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db)
+):
+    """Update user password."""
+    if not verify_password(password_data.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect current password"
+        )
+    
+    current_user.hashed_password = get_password_hash(password_data.new_password)
+    db.add(current_user)
+    await db.commit()
+
+    return {"message": "Password updated successfully"}
+
+
+@router.post("/ws-ticket", response_model=WsTicketOut)
+async def issue_ws_ticket(
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    """Issue a short-lived opaque ticket for WebSocket authentication.
+
+    The client exchanges this ticket for a WS connection within 30 seconds.
+    This avoids putting the long-lived JWT in the ws:// URL where it would
+    appear in server logs, browser history, and referrer headers.
+
+    Flow:
+        1. Client calls POST /api/auth/ws-ticket (authenticated with Bearer JWT)
+        2. Server stores ticket → user_id mapping in Redis (TTL 30 s)
+        3. Client connects: ws://backend/api/ws/{team_id}?ticket=<ticket>
+        4. WS endpoint redeems ticket (single-use), deletes it from Redis
+    """
+    ticket = secrets.token_urlsafe(32)
+    redis = _get_redis()
+    try:
+        await redis.set(f"ws_ticket:{ticket}", current_user.id, ex=30)
+    finally:
+        await redis.aclose()
+    return {"ticket": ticket}

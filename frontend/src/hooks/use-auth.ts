@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth-store'
 import { authApi } from '@/lib/api'
-import { useToast } from '@/components/ui/toast'
 
 export function useAuth() {
     const router = useRouter()

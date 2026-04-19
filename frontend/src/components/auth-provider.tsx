@@ -6,9 +6,9 @@ import { useAuthStore } from '@/stores/auth-store'
 import { authApi } from '@/lib/api'
 
 // Public routes - accessible without authentication
-const publicRoutes = ['/', '/login', '/register', '/daily-evaluation', '/teamai-hub']
+const publicRoutes = ['/', '/login', '/register', '/onboarding']
 
-// Auth only routes - if logged in, redirect to /dashboard
+// Auth only routes - if logged in, redirect to /workspaces
 const authOnlyRoutes = ['/', '/login', '/register']
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -59,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // If authenticated and on auth-only routes (landing/login/register), go to dashboard
         if (isAuthenticated && isAuthOnly) {
-            router.replace('/dashboard')
+            router.replace('/workspaces')
             return
         }
     }, [isAuthenticated, pathname, _hasHydrated, isVerifying, router])

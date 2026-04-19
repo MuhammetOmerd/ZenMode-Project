@@ -1,55 +1,54 @@
-"""
-AI API — migrated from teamai-server/routes/ai.js
-"""
+# backend/app/api/v1/ai.py
+"""AI Suggestions API — scoped to a team."""
 from typing import Optional
-
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
-from app.data.data_store import get_table
+from app.core.database import get_db
+from app.api.v1.auth import get_current_user
+from app.models.user import User
+from app.models.ai_suggestion import AiSuggestion
 
 router = APIRouter()
 
 
-# ── Pydantic models ──────────────────────────────────────────────
-
-class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=5000)
-
-
-class AnalyzeRequest(BaseModel):
-    type: Optional[str] = "workflow"
+class SuggestionCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=300)
+    description: Optional[str] = None
+    impact: Optional[str] = None
+    recommendation: Optional[str] = None
 
 
-# ── Routes ───────────────────────────────────────────────────────
-
-@router.post("/chat")
-async def ai_chat(body: ChatRequest):
-    response_text = (
-        "Yapay zeka asistanı şu anda proje geliştirme aşaması nedeniyle "
-        "devre dışı bırakılmıştır. Ancak tüm verileriniz ve sistem akışınız "
-        "stabil şekilde ilerlemektedir."
-    )
-    return {"response": response_text}
+def _out(s: AiSuggestion) -> dict:
+    return {
+        "id": s.id, "title": s.title, "description": s.description,
+        "impact": s.impact, "recommendation": s.recommendation,
+        "created_at": s.created_at.isoformat(),
+    }
 
 
-@router.post("/analyze")
-async def ai_analyze(body: AnalyzeRequest):
-    valid_types = ("risk", "workflow", "health", "workload", "general")
-    analysis_type = body.type if body.type in valid_types else "workflow"
+@router.get("/suggestions")
+async def list_suggestions(team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(AiSuggestion).where(AiSuggestion.team_id == team_id).order_by(AiSuggestion.created_at.desc()))
+    return [_out(s) for s in r.scalars().all()]
 
-    insights_table = get_table("ai_insights")
-    insights_list = sorted(
-        [i for i in insights_table if i.get("context") == analysis_type],
-        key=lambda i: i.get("created_at", ""),
-        reverse=True,
-    )[:3]
 
-    if not insights_list:
-        insights_list = [
-            {"title": "Verimlilik Optimi", "description": "Ekip hızı son iki haftada %15 artış gösterdi."},
-            {"title": "Risk Analizi", "description": "Mevcut darboğazlar kontrol altında, ek bir risk öngörülmüyor."},
-            {"title": "İş Yükü Dağılımı", "description": "Kapasite kullanımı optimal seviyede."},
-        ]
+@router.post("/suggestions", status_code=201)
+async def create_suggestion(team_id: str, body: SuggestionCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    s = AiSuggestion(team_id=team_id, **body.model_dump())
+    db.add(s)
+    await db.commit()
+    await db.refresh(s)
+    return _out(s)
 
-    return {"source": "mock", "insights": insights_list}
+
+@router.delete("/suggestions/{suggestion_id}", status_code=204)
+async def delete_suggestion(suggestion_id: str, team_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(select(AiSuggestion).where(AiSuggestion.id == suggestion_id, AiSuggestion.team_id == team_id))
+    s = r.scalar_one_or_none()
+    if not s:
+        raise HTTPException(404, "Öneri bulunamadı")
+    await db.delete(s)
+    await db.commit()
