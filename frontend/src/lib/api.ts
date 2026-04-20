@@ -182,6 +182,7 @@ export interface CurrentUser {
     email: string
     full_name: string
     is_active: boolean
+    is_superuser?: boolean
     preferences: Record<string, unknown> | null
     created_at: string
 }
@@ -970,6 +971,44 @@ export const aiTaskWorkflowApi = {
     },
     commit: async (sessionId: string) => {
         const response = await api.post(`/ai-task-workflow/${sessionId}/commit`)
+        return response.data
+    },
+}
+
+// ── Admin API ────────────────────────────────────────────────────────
+export interface AdminUser {
+    id: string
+    email: string
+    full_name: string
+    is_active: boolean
+    is_superuser: boolean
+    created_at: string | null
+}
+
+export interface AdminStats {
+    total_users: number
+    total_teams: number
+    total_tasks: number
+    superuser_count: number
+}
+
+export const adminApi = {
+    stats: async (token: string): Promise<AdminStats> => {
+        const response = await api.get<AdminStats>('/admin/stats', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    users: async (token: string): Promise<AdminUser[]> => {
+        const response = await api.get<AdminUser[]>('/admin/users', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    toggleSuperuser: async (token: string, userId: string): Promise<AdminUser> => {
+        const response = await api.patch<AdminUser>(`/admin/users/${userId}/toggle-superuser`, null, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
         return response.data
     },
 }

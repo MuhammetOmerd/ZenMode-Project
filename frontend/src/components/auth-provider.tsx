@@ -11,6 +11,9 @@ const publicRoutes = ['/', '/login', '/register', '/onboarding']
 // Auth only routes - if logged in, redirect to /workspaces
 const authOnlyRoutes = ['/', '/login', '/register']
 
+// Admin routes have their own auth system (admin-store) — bypass normal auth
+const isAdminRoute = (path: string) => path.startsWith('/admin')
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const router = useRouter()
     const pathname = usePathname()
@@ -48,6 +51,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         if (!_hasHydrated || isVerifying) return
 
+        // Admin routes manage their own auth — skip normal redirect
+        if (isAdminRoute(pathname)) return
+
         const isPublic = publicRoutes.includes(pathname)
         const isAuthOnly = authOnlyRoutes.includes(pathname)
 
@@ -73,9 +79,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         )
     }
 
-    // Token doğrulanıyor ama public sayfadaysa direkt göster (bekleme yok)
+    // Token doğrulanıyor ama public veya admin sayfadaysa direkt göster (bekleme yok)
     const isPublic = publicRoutes.includes(pathname)
-    if (isVerifying && isPublic) {
+    if (isVerifying && (isPublic || isAdminRoute(pathname))) {
         return <>{children}</>
     }
 

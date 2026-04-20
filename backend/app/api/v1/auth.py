@@ -117,7 +117,7 @@ async def login(
 
     # Create token — ensure user.id is serialised as a plain string
     access_token = create_access_token(
-        data={"sub": str(user.id)},
+        data={"sub": str(user.id), "is_superuser": user.is_superuser},
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
 

@@ -34,3 +34,19 @@ async def require_team_member(
     if member is None:
         raise HTTPException(status_code=403, detail="Bu takıma erişim yetkiniz yok")
     return member
+
+
+async def require_superuser(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Verify the calling user is a superuser.
+
+    Returns the User object if they are a superuser.
+    Raises 403 Forbidden if they are not.
+    """
+    if not current_user.is_superuser:
+        raise HTTPException(
+            status_code=403,
+            detail="Bu işlem için admin yetkisi gereklidir"
+        )
+    return current_user
