@@ -23,7 +23,8 @@ from app.schemas.admin import (
     AdminTeamOwner,
     AdminTeamMemberInfo,
     AdminTeamColumnStat,
-    AdminTeamStatusUpdate
+    AdminTeamFreezeUpdate,
+    AdminLogListResponse
 )
 
 router = APIRouter()
@@ -96,6 +97,57 @@ async def admin_list_users(
         }
         for u in users
     ]
+
+@router.get("/logs", response_model=AdminLogListResponse)
+async def admin_list_logs(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    page: int = 1,
+    size: int = 50,
+):
+    """List administrative and system activity logs."""
+    from app.schemas.admin import AdminLogListResponse, AdminLogItem
+    
+    offset = (page - 1) * size
+    
+    # Query counting all logs
+    count_query = select(func.count(ActivityLog.id))
+    total_count = (await db.execute(count_query)).scalar() or 0
+    
+    # Fetch logs with user and team joined
+    query = (
+        select(ActivityLog, User.email.label("user_email"), Team.name.label("team_name"))
+        .outerjoin(User, ActivityLog.user_id == User.id)
+        .outerjoin(Team, ActivityLog.team_id == Team.id)
+        .order_by(ActivityLog.created_at.desc())
+        .offset(offset)
+        .limit(size)
+    )
+    
+    result = await db.execute(query)
+    rows = result.all()
+    
+    items = []
+    for log, u_email, t_name in rows:
+        items.append(AdminLogItem(
+            id=str(log.id),
+            team_id=str(log.team_id),
+            user_id=str(log.user_id) if log.user_id else None,
+            action=log.action,
+            entity_type=log.entity_type,
+            entity_id=log.entity_id,
+            metadata_=log.metadata_,
+            created_at=log.created_at,
+            user_email=u_email,
+            team_name=t_name
+        ))
+        
+    return AdminLogListResponse(
+        items=items,
+        total=total_count,
+        page=page,
+        size=size
+    )
 
 
 @router.patch("/users/{user_id}/toggle-superuser")
@@ -183,7 +235,7 @@ async def admin_list_teams(
             member_count=member_count,
             task_count=task_count,
             created_at=t.created_at,
-            is_active=getattr(t, "is_active", True)
+            status=getattr(t, "status", "active")
         ))
         
     return AdminTeamListResponse(
@@ -272,29 +324,117 @@ async def admin_get_team_detail(
         created_at=team.created_at,
         updated_at=team.updated_at,
         recent_activity_count=activity_count,
-        is_active=getattr(team, "is_active", True),
+        status=getattr(team, "status", "active"),
         members=members,
         columns_stats=columns_stats,
         activity_distribution=activity_distribution
     )
 
 
-@router.patch("/teams/{team_id}/status")
-async def admin_update_team_status(
+@router.delete("/teams/{team_id}")
+async def admin_delete_team(
     team_id: str,
-    status_update: AdminTeamStatusUpdate,
-    _admin: Annotated[User, Depends(require_superuser)],
-    db: AsyncSession = Depends(get_db)
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis)
 ):
-    """Toggle a team's active status (suspend/activate)."""
+    """Soft delete a team (application-level block)."""
     result = await db.execute(select(Team).where(Team.id == team_id))
     team = result.scalar_one_or_none()
     
     if not team:
         raise HTTPException(status_code=404, detail="Takım bulunamadı")
         
-    team.is_active = status_update.is_active
+    team.status = "deleted"
+    
+    # Audit log
+    audit_log = ActivityLog(
+        team_id=team.id,
+        user_id=admin.id,
+        action="admin_team_deleted",
+        entity_type="team",
+        entity_id=team.id
+    )
+    db.add(audit_log)
     db.add(team)
     await db.commit()
     
-    return {"message": "Success", "is_active": team.is_active}
+    try:
+        await redis_client.delete("admin:stats:summary")
+    except Exception as e:
+        print(f"Redis cache delete error: {e}")
+    
+    return {"message": "Team deleted successfully", "status": team.status}
+
+
+@router.post("/teams/{team_id}/restore")
+async def admin_restore_team(
+    team_id: str,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis)
+):
+    """Restore a soft deleted team."""
+    result = await db.execute(select(Team).where(Team.id == team_id))
+    team = result.scalar_one_or_none()
+    
+    if not team:
+        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+        
+    team.status = "active"
+    
+    # Audit log
+    audit_log = ActivityLog(
+        team_id=team.id,
+        user_id=admin.id,
+        action="admin_team_restored",
+        entity_type="team",
+        entity_id=team.id
+    )
+    db.add(audit_log)
+    db.add(team)
+    await db.commit()
+    
+    try:
+        await redis_client.delete("admin:stats:summary")
+    except Exception as e:
+        print(f"Redis cache delete error: {e}")
+    
+    return {"message": "Team restored successfully", "status": team.status}
+
+
+@router.patch("/teams/{team_id}/freeze")
+async def admin_freeze_team(
+    team_id: str,
+    freeze_update: AdminTeamFreezeUpdate,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis)
+):
+    """Freeze or unfreeze a team."""
+    result = await db.execute(select(Team).where(Team.id == team_id))
+    team = result.scalar_one_or_none()
+    
+    if not team:
+        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+        
+    team.status = "frozen" if freeze_update.is_frozen else "active"
+    
+    # Audit log
+    audit_log = ActivityLog(
+        team_id=team.id,
+        user_id=admin.id,
+        action="admin_team_frozen" if freeze_update.is_frozen else "admin_team_unfrozen",
+        entity_type="team",
+        entity_id=team.id
+    )
+    db.add(audit_log)
+    db.add(team)
+    await db.commit()
+    
+    try:
+        await redis_client.delete("admin:stats:summary")
+    except Exception as e:
+        print(f"Redis cache delete error: {e}")
+    
+    return {"message": "Team freeze status updated", "status": team.status}

@@ -63,6 +63,8 @@ export default function TasksPage() {
     const [searchQuery, setSearchQuery]               = useState('');
     const [viewMode, setViewMode]                     = useState<'kanban' | 'table'>('kanban');
     const [isAiTaskModalOpen, setIsAiTaskModalOpen]   = useState(false);
+    
+    const isFrozen = activeWorkspace?.status === 'frozen';
 
     // ── Table sort ──────────────────────────────────────────────────
     const [tableSortKey, setTableSortKey] = useState<string>('priority');
@@ -168,9 +170,10 @@ export default function TasksPage() {
     };
 
     // ── Handlers ────────────────────────────────────────────────────
-    const openNewTask = (columnId?: string) => { setDefaultColumnId(columnId); setIsNewTaskOpen(true); };
+    const openNewTask = (columnId?: string) => { if (isFrozen) return; setDefaultColumnId(columnId); setIsNewTaskOpen(true); };
 
     const handleAddColumn = async () => {
+        if (isFrozen) return;
         const title = newColumnTitle.trim();
         if (!title) return;
         setAddingColumnLoading(true);
@@ -183,6 +186,7 @@ export default function TasksPage() {
     };
 
     const handleDeleteTask = async (taskId: string) => {
+        if (isFrozen) return;
         if (confirmDeleteTaskId !== taskId) { setConfirmDeleteTaskId(taskId); return; }
         setTaskActionLoading(true);
         try {
@@ -194,8 +198,9 @@ export default function TasksPage() {
         finally { setTaskActionLoading(false); }
     };
 
-    const startEditCol = (col: Column) => { setEditingColId(col.id); setEditingColTitle(col.title); };
+    const startEditCol = (col: Column) => { if (isFrozen) return; setEditingColId(col.id); setEditingColTitle(col.title); };
     const saveEditCol = async (colId: string) => {
+        if (isFrozen) return;
         const title = editingColTitle.trim(); if (!title) return;
         setColActionLoading(true);
         try {
@@ -206,6 +211,7 @@ export default function TasksPage() {
         finally { setColActionLoading(false); }
     };
     const handleDeleteCol = async (colId: string) => {
+        if (isFrozen) return;
         if (confirmDeleteColId !== colId) { setConfirmDeleteColId(colId); return; }
         setColActionLoading(true);
         try {
@@ -217,6 +223,7 @@ export default function TasksPage() {
 
     // ── Inline Quick Add ────────────────────────────────────────────
     const handleInlineAdd = async (colId: string) => {
+        if (isFrozen) return;
         const title = inlineAddTitle.trim();
         if (!title) { setInlineAddColId(null); return; }
         setInlineAddLoading(true);
@@ -245,12 +252,14 @@ export default function TasksPage() {
     };
 
     const toggleSubtaskDone = (taskId: string, subId: string) => {
+        if (isFrozen) return;
         const items = getSubtasks(taskId).map(s => s.id === subId ? { ...s, done: !s.done } : s);
         persistSubtasks(taskId, items);
         setSubtasksMap(p => ({ ...p, [taskId]: items }));
     };
 
     const addSubtask = (taskId: string) => {
+        if (isFrozen) return;
         const text = (newSubtaskText[taskId] || '').trim();
         if (!text) return;
         const items = [...getSubtasks(taskId), { id: crypto.randomUUID(), text, done: false }];
@@ -260,6 +269,7 @@ export default function TasksPage() {
     };
 
     const deleteSubtask = (taskId: string, subId: string) => {
+        if (isFrozen) return;
         const items = getSubtasks(taskId).filter(s => s.id !== subId);
         persistSubtasks(taskId, items);
         setSubtasksMap(p => ({ ...p, [taskId]: items }));
@@ -276,6 +286,7 @@ export default function TasksPage() {
     };
 
     const handleDrop = async (taskId: string, colId: string) => {
+        if (isFrozen) return;
         const task = displayedTasks.find(t => t.id === taskId);
         if (!task || task.column_id === colId) return;
         setPendingMoves(prev => ({ ...prev, [taskId]: colId }));
@@ -292,7 +303,7 @@ export default function TasksPage() {
     };
 
     const handleCardPointerDown = (e: React.PointerEvent<HTMLDivElement>, task: Task) => {
-        if (e.button !== 0) return;
+        if (isFrozen || e.button !== 0) return;
         e.preventDefault();
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
         dragStateRef.current = { taskId: task.id, startX: e.clientX, startY: e.clientY, offX: e.clientX - rect.left, offY: e.clientY - rect.top, live: false };
@@ -342,6 +353,18 @@ export default function TasksPage() {
 
     return (
         <div className="h-full flex flex-col">
+            {isFrozen && (
+                <div className="mb-4 bg-amber-500/10 border border-amber-500/30 text-amber-700 px-4 py-3 rounded-xl flex items-center justify-between shadow-sm animate-fadeIn">
+                    <div className="flex items-center gap-3">
+                        <AlertTriangle size={20} className="text-amber-500" />
+                        <div>
+                            <h3 className="text-sm font-semibold">Salt-Okunur Mod (Dondurulmuş Takım)</h3>
+                            <p className="text-xs mt-0.5 opacity-80">Bu takım geçici olarak dondurulmuştur. Görev ekleme, taşıma veya düzenleme işlemleri devre dışıdır.</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+            
             {/* ── Top Summary Cards ──────────────────────────────── */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5 shrink-0">
                 <div onClick={() => router.push(`${wsPrefix}/health-matrix`)} className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center gap-4 cursor-pointer hover:border-emerald-300 hover:bg-emerald-50/30 transition-colors">
@@ -398,13 +421,13 @@ export default function TasksPage() {
                             <LayoutList size={15} />
                         </button>
                     </div>
-                    <button onClick={() => setIsAddingColumn(true)} className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-[13px] font-medium hover:bg-slate-200 transition-all border border-slate-200">
+                    <button disabled={isFrozen} onClick={() => setIsAddingColumn(true)} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all border border-slate-200 ${isFrozen ? 'opacity-50 cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
                         <Columns size={14} /> Sütun Ekle
                     </button>
-                    <button onClick={() => setIsAiTaskModalOpen(true)} className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-[13px] font-medium hover:from-blue-500 hover:to-indigo-500 transition-all shadow-sm shadow-blue-500/30">
+                    <button disabled={isFrozen} onClick={() => setIsAiTaskModalOpen(true)} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all shadow-sm ${isFrozen ? 'opacity-50 cursor-not-allowed bg-slate-300 text-slate-500' : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-500 hover:to-indigo-500 shadow-blue-500/30'}`}>
                         <BrainCircuit size={14} /> AI ile Oluştur
                     </button>
-                    <button onClick={() => openNewTask()} className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 text-white rounded-lg text-[13px] font-medium hover:bg-slate-700 transition-all shadow-sm">
+                    <button disabled={isFrozen} onClick={() => openNewTask()} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all shadow-sm ${isFrozen ? 'opacity-50 cursor-not-allowed bg-slate-400 text-white' : 'bg-slate-800 text-white hover:bg-slate-700'}`}>
                         <Plus size={14} /> Yeni Görev
                     </button>
                 </div>

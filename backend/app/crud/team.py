@@ -22,6 +22,7 @@ async def get_user_teams(db: AsyncSession, user_id: str) -> List[Team]:
         select(Team)
         .join(TeamMember, TeamMember.team_id == Team.id)
         .where(TeamMember.user_id == user_id)
+        .where(Team.status != "deleted")
         .options(selectinload(Team.members))
         .order_by(Team.created_at.desc())
     )

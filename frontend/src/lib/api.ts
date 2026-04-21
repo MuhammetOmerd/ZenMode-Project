@@ -1040,10 +1040,30 @@ export interface AdminTeamDetailResponse {
     created_at: string
     updated_at: string | null
     recent_activity_count: number
-    is_active: boolean
+    status: string
     members: AdminTeamMemberInfo[]
     columns_stats: AdminTeamColumnStat[]
     activity_distribution: { name: string; count: number }[]
+}
+
+export interface AdminLogItem {
+    id: string
+    team_id: string
+    user_id: string | null
+    action: string
+    entity_type: string | null
+    entity_id: string | null
+    metadata_: any
+    created_at: string
+    user_email: string | null
+    team_name: string | null
+}
+
+export interface AdminLogListResponse {
+    items: AdminLogItem[]
+    total: number
+    page: number
+    size: number
 }
 
 export const adminApi = {
@@ -1078,8 +1098,27 @@ export const adminApi = {
         })
         return response.data
     },
-    updateTeamStatus: async (token: string, teamId: string, is_active: boolean): Promise<{ message: string, is_active: boolean }> => {
-        const response = await api.patch<{ message: string, is_active: boolean }>(`/admin/teams/${teamId}/status`, { is_active }, {
+    logs: async (token: string, params?: { page?: number; size?: number }): Promise<AdminLogListResponse> => {
+        const response = await api.get<AdminLogListResponse>('/admin/logs', {
+            headers: { Authorization: `Bearer ${token}` },
+            params
+        })
+        return response.data
+    },
+    freezeTeam: async (token: string, teamId: string, is_frozen: boolean): Promise<{ message: string, status: string }> => {
+        const response = await api.patch<{ message: string, status: string }>(`/admin/teams/${teamId}/freeze`, { is_frozen }, {
+            headers: { Authorization: `Bearer ${token}` }
+        })
+        return response.data
+    },
+    deleteTeam: async (token: string, teamId: string): Promise<{ message: string, status: string }> => {
+        const response = await api.delete<{ message: string, status: string }>(`/admin/teams/${teamId}`, {
+            headers: { Authorization: `Bearer ${token}` }
+        })
+        return response.data
+    },
+    restoreTeam: async (token: string, teamId: string): Promise<{ message: string, status: string }> => {
+        const response = await api.post<{ message: string, status: string }>(`/admin/teams/${teamId}/restore`, null, {
             headers: { Authorization: `Bearer ${token}` }
         })
         return response.data

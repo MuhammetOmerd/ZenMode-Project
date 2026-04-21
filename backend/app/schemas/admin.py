@@ -18,7 +18,7 @@ class AdminTeamListItem(BaseModel):
     member_count: int
     task_count: int
     created_at: datetime
-    is_active: bool
+    status: str
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -60,13 +60,34 @@ class AdminTeamDetailResponse(BaseModel):
     created_at: datetime
     updated_at: Optional[datetime]
     recent_activity_count: int
-    is_active: bool
+    status: str
     members: List[AdminTeamMemberInfo]
     columns_stats: List[AdminTeamColumnStat]
     activity_distribution: List[dict] = []
 
     model_config = ConfigDict(from_attributes=True)
 
+class AdminTeamFreezeUpdate(BaseModel):
+    is_frozen: bool
 
-class AdminTeamStatusUpdate(BaseModel):
-    is_active: bool
+class AdminLogItem(BaseModel):
+    id: str
+    team_id: str
+    user_id: Optional[str]
+    action: str
+    entity_type: Optional[str]
+    entity_id: Optional[str]
+    metadata_: Optional[dict] = None
+    created_at: datetime
+    
+    # These fields will be loaded/joined
+    user_email: Optional[str] = None
+    team_name: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class AdminLogListResponse(BaseModel):
+    items: List[AdminLogItem]
+    total: int
+    page: int
+    size: int

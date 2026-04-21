@@ -7,6 +7,7 @@ export interface ActiveWorkspace {
     role: string
     industry?: string
     member_count?: number
+    status?: string
 }
 
 interface WorkspaceState {

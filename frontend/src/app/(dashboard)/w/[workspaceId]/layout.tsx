@@ -43,6 +43,7 @@ export default function WorkspaceLayout({
                     role,
                     industry: team.industry,
                     member_count: team.member_count ?? team.members?.length ?? 0,
+                    status: (team as any).status || 'active',
                 })
             } catch (err) {
                 if (process.env.NODE_ENV !== 'production') {
