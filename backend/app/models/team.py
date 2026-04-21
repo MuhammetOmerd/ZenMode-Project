@@ -25,6 +25,7 @@ class Team(Base, UUIDMixin, TimestampMixin):
     description: Mapped[str] = mapped_column(String(1000), nullable=True)
     industry: Mapped[str] = mapped_column(String(255), nullable=True)
     onboarding_answers: Mapped[dict] = mapped_column(JSON, nullable=True)
+    is_active: Mapped[bool] = mapped_column(default=True, server_default="true")
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     
     # Relationships

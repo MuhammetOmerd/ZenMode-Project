@@ -1,27 +1,56 @@
 """
 Admin-only endpoints — protected by require_superuser dependency.
 """
-from typing import Annotated
+from typing import Annotated, Optional
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, func
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.api.dependencies import require_superuser
 from app.models.user import User
-from app.models.team import Team
+from app.models.team import Team, TeamMember
 from app.models.task import Task
+from app.models.column import Column
+from app.models.activity_log import ActivityLog
+from app.schemas.admin import (
+    AdminTeamListResponse,
+    AdminTeamDetailResponse,
+    AdminTeamListItem,
+    AdminTeamOwner,
+    AdminTeamMemberInfo,
+    AdminTeamColumnStat,
+    AdminTeamStatusUpdate
+)
 
 router = APIRouter()
 
+
+import json
+from app.core.redis import get_redis
+import redis.asyncio as redis
 
 @router.get("/stats")
 async def admin_stats(
     _admin: Annotated[User, Depends(require_superuser)],
     db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis)
 ):
-    """Return high-level platform statistics for the admin dashboard."""
+    """Return high-level platform statistics for the admin dashboard (cached)."""
+    
+    # Try getting from cache
+    cache_key = "admin:stats:summary"
+    try:
+        cached_data = await redis_client.get(cache_key)
+        if cached_data:
+            return json.loads(cached_data)
+    except Exception as e:
+        print(f"Redis cache error: {e}")
+        # Proceed if redis fails
+
     total_users = (await db.execute(select(func.count(User.id)))).scalar() or 0
     total_teams = (await db.execute(select(func.count(Team.id)))).scalar() or 0
     total_tasks = (await db.execute(select(func.count(Task.id)))).scalar() or 0
@@ -29,12 +58,20 @@ async def admin_stats(
         await db.execute(select(func.count(User.id)).where(User.is_superuser == True))
     ).scalar() or 0
 
-    return {
+    stats = {
         "total_users": total_users,
         "total_teams": total_teams,
         "total_tasks": total_tasks,
         "superuser_count": superuser_count,
     }
+    
+    # Save to cache contextually (cache for 5 minutes)
+    try:
+        await redis_client.setex(cache_key, 300, json.dumps(stats))
+    except Exception as e:
+        print(f"Redis cache save error: {e}")
+
+    return stats
 
 
 @router.get("/users")
@@ -91,3 +128,173 @@ async def toggle_superuser(
         "full_name": user.full_name,
         "is_superuser": user.is_superuser,
     }
+
+
+@router.get("/teams", response_model=AdminTeamListResponse)
+async def admin_list_teams(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    page: int = 1,
+    size: int = 20,
+    search: Optional[str] = None,
+    order_by: str = "created_at",
+    direction: str = "desc"
+):
+    """List all teams with pagination and optional search."""
+    # Build query
+    query = select(Team).options(selectinload(Team.owner))
+    
+    if search:
+        query = query.join(Team.owner).where(
+            func.lower(Team.name).contains(search.lower()) |
+            func.lower(User.email).contains(search.lower())
+        )
+    
+    # Get total count
+    count_query = select(func.count()).select_from(query.subquery())
+    total_count = (await db.execute(count_query)).scalar() or 0
+    
+    # Sorting
+    sort_column = getattr(Team, order_by, Team.created_at)
+    if direction.lower() == "desc":
+        sort_column = sort_column.desc()
+    else:
+        sort_column = sort_column.asc()
+        
+    query = query.order_by(sort_column).offset((page - 1) * size).limit(size)
+    
+    result = await db.execute(query)
+    teams = result.scalars().all()
+    
+    # For each team, get member and task counts (optimize later if N+1 is too slow, but fine for pagination size)
+    items = []
+    for t in teams:
+        member_count = (await db.execute(select(func.count(TeamMember.id)).where(TeamMember.team_id == t.id))).scalar() or 0
+        task_count = (await db.execute(select(func.count(Task.id)).where(Task.team_id == t.id))).scalar() or 0
+        
+        items.append(AdminTeamListItem(
+            id=str(t.id),
+            name=t.name,
+            owner=AdminTeamOwner(
+                id=str(t.owner.id),
+                full_name=t.owner.full_name,
+                email=t.owner.email
+            ) if t.owner else AdminTeamOwner(id="", full_name="Unknown", email="unknown"),
+            member_count=member_count,
+            task_count=task_count,
+            created_at=t.created_at,
+            is_active=getattr(t, "is_active", True)
+        ))
+        
+    return AdminTeamListResponse(
+        items=items,
+        total=total_count,
+        page=page,
+        size=size
+    )
+
+
+@router.get("/teams/{team_id}", response_model=AdminTeamDetailResponse)
+async def admin_get_team_detail(
+    team_id: str,
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Get detailed information about a team."""
+    result = await db.execute(select(Team).where(Team.id == team_id).options(selectinload(Team.owner)))
+    team = result.scalar_one_or_none()
+    
+    if not team:
+        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+        
+    # Team members
+    member_result = await db.execute(select(TeamMember).where(TeamMember.team_id == team_id).options(selectinload(TeamMember.user)))
+    db_members = member_result.scalars().all()
+    
+    members = []
+    for m in db_members:
+        members.append(AdminTeamMemberInfo(
+            id=str(m.id),
+            user_id=str(m.user_id),
+            full_name=m.user.full_name if m.user else "Bilinmeyen Kullanıcı",
+            email=m.user.email if m.user else "",
+            role=str(m.role.value if hasattr(m.role, 'value') else m.role),
+            created_at=m.created_at
+        ))
+        
+    # Column Stats
+    col_result = await db.execute(select(Column).where(Column.team_id == team_id))
+    db_columns = col_result.scalars().all()
+    
+    columns_stats = []
+    for c in db_columns:
+        task_count = (await db.execute(select(func.count(Task.id)).where(Task.column_id == c.id))).scalar() or 0
+        columns_stats.append(AdminTeamColumnStat(
+            id=str(c.id),
+            title=c.title,
+            task_count=task_count
+        ))
+        
+    # Task count (total)
+    total_task_count = (await db.execute(select(func.count(Task.id)).where(Task.team_id == team_id))).scalar() or 0
+    
+    # 30 days activity
+    thirty_days_ago = datetime.utcnow() - timedelta(days=30)
+    activity_count = (await db.execute(
+        select(func.count(ActivityLog.id))
+        .where(ActivityLog.team_id == team_id)
+        .where(ActivityLog.created_at >= thirty_days_ago)
+    )).scalar() or 0
+
+    # Activity distribution for charts
+    activity_dist_result = await db.execute(
+        select(User.full_name, func.count(ActivityLog.id))
+        .join(ActivityLog, ActivityLog.user_id == User.id)
+        .where(ActivityLog.team_id == team_id)
+        .where(ActivityLog.created_at >= thirty_days_ago)
+        .group_by(User.full_name)
+    )
+    dist_rows = activity_dist_result.all()
+    activity_distribution = [{"name": row[0] or "Bilinmeyen", "count": row[1]} for row in dist_rows]
+
+    return AdminTeamDetailResponse(
+        id=str(team.id),
+        name=team.name,
+        description=team.description,
+        industry=team.industry,
+        owner=AdminTeamOwner(
+            id=str(team.owner.id),
+            full_name=team.owner.full_name,
+            email=team.owner.email
+        ) if team.owner else AdminTeamOwner(id="", full_name="Unknown", email="unknown"),
+        member_count=len(members),
+        task_count=total_task_count,
+        created_at=team.created_at,
+        updated_at=team.updated_at,
+        recent_activity_count=activity_count,
+        is_active=getattr(team, "is_active", True),
+        members=members,
+        columns_stats=columns_stats,
+        activity_distribution=activity_distribution
+    )
+
+
+@router.patch("/teams/{team_id}/status")
+async def admin_update_team_status(
+    team_id: str,
+    status_update: AdminTeamStatusUpdate,
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db)
+):
+    """Toggle a team's active status (suspend/activate)."""
+    result = await db.execute(select(Team).where(Team.id == team_id))
+    team = result.scalar_one_or_none()
+    
+    if not team:
+        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+        
+    team.is_active = status_update.is_active
+    db.add(team)
+    await db.commit()
+    
+    return {"message": "Success", "is_active": team.is_active}
