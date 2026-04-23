@@ -278,6 +278,7 @@ async def ws_endpoint(
     try:
         redis_client = aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
         await redis_client.incr("zenmode:ws:active_connections")
+        await redis_client.incr(f"zenmode:ws:active_connections:team:{team_id}")
         await redis_client.aclose()
     except Exception as e:
         print(f"Redis incr error: {e}")
@@ -316,6 +317,7 @@ async def ws_endpoint(
         try:
             redis_client = aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
             await redis_client.decr("zenmode:ws:active_connections")
+            await redis_client.decr(f"zenmode:ws:active_connections:team:{team_id}")
             await redis_client.aclose()
         except Exception as e:
             print(f"Redis decr error: {e}")

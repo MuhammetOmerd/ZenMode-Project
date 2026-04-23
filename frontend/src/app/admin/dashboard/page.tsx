@@ -13,24 +13,29 @@ export default function AdminDashboardPage() {
     const [logs, setLogs] = useState<AdminLogItem[]>([])
     const [loading, setLoading] = useState(true)
     const [toggling, setToggling] = useState<string | null>(null)
+    const [userPage, setUserPage] = useState(1)
+    const [userTotal, setUserTotal] = useState(0)
+    const [userTotalPages, setUserTotalPages] = useState(1)
 
     const fetchData = useCallback(async (isInitial = false) => {
         if (!adminToken) return
         try {
             const [statsData, usersData, logsData] = await Promise.all([
                 adminApi.stats(adminToken),
-                adminApi.users(adminToken),
+                adminApi.users(adminToken, { page: userPage, size: 10 }),
                 adminApi.logs(adminToken, { page: 1, size: 20 })
             ])
             setStats(statsData)
-            setUsers(usersData)
+            setUsers(usersData.items)
+            setUserTotal(usersData.total)
+            setUserTotalPages(Math.ceil(usersData.total / 10) || 1)
             setLogs(logsData.items)
         } catch (err) {
             console.error('Admin data fetch failed:', err)
         } finally {
             if (isInitial) setLoading(false)
         }
-    }, [adminToken])
+    }, [adminToken, userPage])
 
     useEffect(() => {
         if (_hasHydrated && !isAdminAuthenticated) {
@@ -255,6 +260,31 @@ export default function AdminDashboardPage() {
                                             )}
                                         </tbody>
                                     </table>
+                                </div>
+                                {/* Pagination */}
+                                <div className="px-6 py-4 border-t border-white/[0.06] flex items-center justify-between flex-shrink-0 bg-white/[0.01]">
+                                    <div className="text-xs text-white/40">
+                                        Toplam <span className="text-white font-medium">{userTotal}</span> kullanıcı
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <button 
+                                            onClick={() => setUserPage(p => Math.max(1, p - 1))}
+                                            disabled={userPage === 1}
+                                            className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.03] text-white/60 hover:bg-white/[0.08] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            Önceki
+                                        </button>
+                                        <span className="text-xs font-medium text-white/60 min-w-[3rem] text-center">
+                                            {userPage} / {userTotalPages}
+                                        </span>
+                                        <button 
+                                            onClick={() => setUserPage(p => Math.min(userTotalPages, p + 1))}
+                                            disabled={userPage >= userTotalPages}
+                                            className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.03] text-white/60 hover:bg-white/[0.08] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            Sonraki
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 

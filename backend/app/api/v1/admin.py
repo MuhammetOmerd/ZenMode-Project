@@ -4,12 +4,13 @@ Admin-only endpoints — protected by require_superuser dependency.
 from typing import Annotated, Optional
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.redis_utils import invalidate_admin_stats_cache
 from app.api.dependencies import require_superuser
 from app.models.user import User
 from app.models.team import Team, TeamMember
@@ -24,7 +25,8 @@ from app.schemas.admin import (
     AdminTeamMemberInfo,
     AdminTeamColumnStat,
     AdminTeamFreezeUpdate,
-    AdminLogListResponse
+    AdminLogListResponse,
+    AdminUserListResponse
 )
 
 router = APIRouter()
@@ -103,28 +105,43 @@ async def admin_stats(
     return stats
 
 
-@router.get("/users")
+@router.get("/users", response_model=AdminUserListResponse)
 async def admin_list_users(
     _admin: Annotated[User, Depends(require_superuser)],
     db: AsyncSession = Depends(get_db),
+    page: int = 1,
+    size: int = 20,
 ):
-    """List all users with their superuser status."""
+    """List all users with their superuser status (paginated)."""
+    offset = (page - 1) * size
+
+    # Total count
+    count_query = select(func.count(User.id))
+    total_count = (await db.execute(count_query)).scalar() or 0
+
     result = await db.execute(
-        select(User).order_by(User.created_at.desc())
+        select(User).order_by(User.created_at.desc()).offset(offset).limit(size)
     )
     users = result.scalars().all()
 
-    return [
+    items = [
         {
             "id": str(u.id),
             "email": u.email,
             "full_name": u.full_name,
             "is_active": u.is_active,
             "is_superuser": u.is_superuser,
-            "created_at": u.created_at.isoformat() if u.created_at else None,
+            "created_at": u.created_at,
         }
         for u in users
     ]
+
+    return AdminUserListResponse(
+        items=items,
+        total=total_count,
+        page=page,
+        size=size
+    )
 
 @router.get("/logs", response_model=AdminLogListResponse)
 async def admin_list_logs(
@@ -182,6 +199,7 @@ async def admin_list_logs(
 async def toggle_superuser(
     user_id: str,
     admin: Annotated[User, Depends(require_superuser)],
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     """Toggle the is_superuser flag for a given user."""
@@ -201,6 +219,8 @@ async def toggle_superuser(
     db.add(user)
     await db.commit()
     await db.refresh(user)
+
+    invalidate_admin_stats_cache(background_tasks)
 
     return {
         "id": str(user.id),
