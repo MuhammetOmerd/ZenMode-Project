@@ -274,6 +274,14 @@ async def ws_endpoint(
 
     _ensure_listener(team_id)
 
+    # Increment global active WS connections counter in Redis
+    try:
+        redis_client = aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
+        await redis_client.incr("zenmode:ws:active_connections")
+        await redis_client.aclose()
+    except Exception as e:
+        print(f"Redis incr error: {e}")
+
     # Announce arrival
     await manager.broadcast(team_id, _make_presence_msg(team_id, user.id))
 
@@ -303,3 +311,11 @@ async def ws_endpoint(
         manager.disconnect(websocket, team_id, user.id)
         # Announce departure to remaining clients
         await manager.broadcast(team_id, _make_presence_msg(team_id, user.id))
+    finally:
+        # Decrement global active WS connections counter in Redis
+        try:
+            redis_client = aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
+            await redis_client.decr("zenmode:ws:active_connections")
+            await redis_client.aclose()
+        except Exception as e:
+            print(f"Redis decr error: {e}")

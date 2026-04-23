@@ -987,8 +987,13 @@ export interface AdminUser {
 
 export interface AdminStats {
     total_users: number
+    active_users: number
+    passive_users: number
     total_teams: number
     total_tasks: number
+    tasks_by_status: Record<string, number>
+    new_users_last_7_days: number
+    active_ws_connections: number
     superuser_count: number
 }
 

@@ -3,29 +3,32 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAdminStore } from '@/stores/admin-store'
-import { adminApi, type AdminStats, type AdminUser } from '@/lib/api'
+import { adminApi, type AdminStats, type AdminUser, type AdminLogItem } from '@/lib/api'
 
 export default function AdminDashboardPage() {
     const router = useRouter()
     const { isAdminAuthenticated, _hasHydrated, adminToken } = useAdminStore()
     const [stats, setStats] = useState<AdminStats | null>(null)
     const [users, setUsers] = useState<AdminUser[]>([])
+    const [logs, setLogs] = useState<AdminLogItem[]>([])
     const [loading, setLoading] = useState(true)
     const [toggling, setToggling] = useState<string | null>(null)
 
-    const fetchData = useCallback(async () => {
+    const fetchData = useCallback(async (isInitial = false) => {
         if (!adminToken) return
         try {
-            const [statsData, usersData] = await Promise.all([
+            const [statsData, usersData, logsData] = await Promise.all([
                 adminApi.stats(adminToken),
                 adminApi.users(adminToken),
+                adminApi.logs(adminToken, { page: 1, size: 20 })
             ])
             setStats(statsData)
             setUsers(usersData)
+            setLogs(logsData.items)
         } catch (err) {
             console.error('Admin data fetch failed:', err)
         } finally {
-            setLoading(false)
+            if (isInitial) setLoading(false)
         }
     }, [adminToken])
 
@@ -35,7 +38,14 @@ export default function AdminDashboardPage() {
             return
         }
         if (_hasHydrated && isAdminAuthenticated) {
-            fetchData()
+            fetchData(true)
+            
+            // Auto-refresh every 60 seconds
+            const intervalId = setInterval(() => {
+                fetchData(false)
+            }, 60000)
+
+            return () => clearInterval(intervalId)
         }
     }, [_hasHydrated, isAdminAuthenticated, router, fetchData])
 
@@ -49,7 +59,7 @@ export default function AdminDashboardPage() {
                     u.id === updated.id ? { ...u, is_superuser: updated.is_superuser } : u
                 )
             )
-            // Update stats
+            // Fetch fresh stats immediately
             const newStats = await adminApi.stats(adminToken)
             setStats(newStats)
         } catch (err: any) {
@@ -74,24 +84,34 @@ export default function AdminDashboardPage() {
 
             <div className="mx-auto max-w-7xl px-6 py-8 relative z-10">
                 {/* Page Header */}
-                <div className="mb-8">
-                    <h1 className="text-2xl font-bold text-white">Admin Dashboard</h1>
-                    <p className="text-sm text-white/40 mt-1">Sistem genelindeki istatistikler ve kullanıcı yönetimi</p>
+                <div className="mb-8 flex items-center justify-between">
+                    <div>
+                        <h1 className="text-2xl font-bold text-white">Admin Dashboard</h1>
+                        <p className="text-sm text-white/40 mt-1">Sistem genelindeki istatistikler ve genel sağlık durumu</p>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.05]">
+                        <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                        </span>
+                        <span className="text-xs font-medium text-white/60">Canlı Veri (60s)</span>
+                    </div>
                 </div>
 
                 {loading ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                        {[...Array(4)].map((_, i) => (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
+                        {[...Array(5)].map((_, i) => (
                             <div key={i} className="h-28 rounded-2xl bg-white/[0.02] border border-white/[0.06] animate-pulse" />
                         ))}
                     </div>
                 ) : (
                     <>
                         {/* Stats Cards */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
                             <StatCard
                                 label="Toplam Kullanıcı"
                                 value={stats?.total_users ?? 0}
+                                subtext={`${stats?.active_users ?? 0} Aktif, ${stats?.passive_users ?? 0} Pasif`}
                                 icon={
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
@@ -100,11 +120,23 @@ export default function AdminDashboardPage() {
                                 color="violet"
                             />
                             <StatCard
-                                label="Toplam Takım"
-                                value={stats?.total_teams ?? 0}
+                                label="Yeni Kayıt (Son 7 Gün)"
+                                value={stats?.new_users_last_7_days ?? 0}
+                                subtext="Kayıt Olanlar"
                                 icon={
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
+                                    </svg>
+                                }
+                                color="emerald"
+                            />
+                            <StatCard
+                                label="Toplam Takım"
+                                value={stats?.total_teams ?? 0}
+                                subtext="Sistemdeki Tüm Takımlar"
+                                icon={
+                                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
                                     </svg>
                                 }
                                 color="blue"
@@ -112,112 +144,173 @@ export default function AdminDashboardPage() {
                             <StatCard
                                 label="Toplam Görev"
                                 value={stats?.total_tasks ?? 0}
-                                icon={
-                                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15a2.25 2.25 0 012.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z" />
-                                    </svg>
+                                subtext={
+                                    Object.entries(stats?.tasks_by_status || {})
+                                        .map(([k, v]) => `${k}: ${v}`)
+                                        .join(' | ') || 'Kayıtlı görev yok'
                                 }
-                                color="emerald"
-                            />
-                            <StatCard
-                                label="Superuser Sayısı"
-                                value={stats?.superuser_count ?? 0}
                                 icon={
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15a2.25 2.25 0 012.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
                                     </svg>
                                 }
                                 color="amber"
                             />
+                            <StatCard
+                                label="Aktif WebSocket"
+                                value={stats?.active_ws_connections ?? 0}
+                                subtext="Redis Üzerinden"
+                                icon={
+                                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
+                                    </svg>
+                                }
+                                color="rose"
+                            />
                         </div>
 
-                        {/* Users Table */}
-                        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl overflow-hidden">
-                            <div className="px-6 py-4 border-b border-white/[0.06]">
-                                <h2 className="text-base font-semibold text-white">Kullanıcılar</h2>
-                                <p className="text-xs text-white/30 mt-0.5">Tüm kayıtlı kullanıcılar ve yetki durumları</p>
-                            </div>
-                            <div className="overflow-x-auto">
-                                <table className="w-full">
-                                    <thead>
-                                        <tr className="border-b border-white/[0.04]">
-                                            <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Kullanıcı</th>
-                                            <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Email</th>
-                                            <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Durum</th>
-                                            <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Superuser</th>
-                                            <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Kayıt</th>
-                                            <th className="px-6 py-3 text-right text-[10px] font-semibold text-white/30 uppercase tracking-wider">İşlem</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-white/[0.03]">
-                                        {users.map((user) => (
-                                            <tr key={user.id} className="hover:bg-white/[0.02] transition-colors">
-                                                <td className="px-6 py-3.5">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500/20 to-purple-500/20 border border-white/[0.08] flex items-center justify-center text-xs font-semibold text-violet-300">
-                                                            {user.full_name?.charAt(0)?.toUpperCase() || '?'}
-                                                        </div>
-                                                        <span className="text-sm font-medium text-white/80">{user.full_name}</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-3.5 text-sm text-white/40">{user.email}</td>
-                                                <td className="px-6 py-3.5">
-                                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                                                        user.is_active 
-                                                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                                                            : 'bg-red-500/10 text-red-400 border border-red-500/20'
-                                                    }`}>
-                                                        <span className={`w-1.5 h-1.5 rounded-full ${user.is_active ? 'bg-emerald-400' : 'bg-red-400'}`} />
-                                                        {user.is_active ? 'Aktif' : 'Pasif'}
-                                                    </span>
-                                                </td>
-                                                <td className="px-6 py-3.5">
-                                                    {user.is_superuser ? (
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/10 text-violet-400 border border-violet-500/20">
-                                                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                                                            </svg>
-                                                            Admin
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-xs text-white/20">—</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-6 py-3.5 text-xs text-white/25">
-                                                    {user.created_at ? new Date(user.created_at).toLocaleDateString('tr-TR') : '—'}
-                                                </td>
-                                                <td className="px-6 py-3.5 text-right">
-                                                    <button
-                                                        onClick={() => handleToggleSuperuser(user.id)}
-                                                        disabled={toggling === user.id}
-                                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 disabled:opacity-50 ${
-                                                            user.is_superuser
-                                                                ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20'
-                                                                : 'bg-violet-500/10 text-violet-400 hover:bg-violet-500/20 border border-violet-500/20'
-                                                        }`}
-                                                    >
-                                                        {toggling === user.id ? (
-                                                            <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none">
-                                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                                            </svg>
-                                                        ) : user.is_superuser ? (
-                                                            'Yetkiyi Kaldır'
-                                                        ) : (
-                                                            'Admin Yap'
-                                                        )}
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                            {users.length === 0 && (
-                                <div className="px-6 py-12 text-center text-sm text-white/20">
-                                    Henüz kullanıcı bulunmuyor.
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                            {/* Users Table */}
+                            <div className="lg:col-span-2 rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl flex flex-col h-[500px]">
+                                <div className="px-6 py-4 border-b border-white/[0.06] flex-shrink-0">
+                                    <h2 className="text-base font-semibold text-white">Kullanıcılar</h2>
+                                    <p className="text-xs text-white/30 mt-0.5">Sistemdeki tüm kayıtlı kullanıcılar ve yetki durumları</p>
                                 </div>
-                            )}
+                                <div className="overflow-x-auto flex-1 p-0">
+                                    <table className="w-full">
+                                        <thead className="sticky top-0 bg-white/[0.02] backdrop-blur-md z-10 border-b border-white/[0.04]">
+                                            <tr>
+                                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Kullanıcı</th>
+                                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Durum</th>
+                                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Yetki</th>
+                                                <th className="px-6 py-3 text-right text-[10px] font-semibold text-white/30 uppercase tracking-wider">İşlem</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-white/[0.03]">
+                                            {users.map((user) => (
+                                                <tr key={user.id} className="hover:bg-white/[0.02] transition-colors">
+                                                    <td className="px-6 py-3.5">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500/20 to-purple-500/20 border border-white/[0.08] flex items-center justify-center text-xs font-semibold text-violet-300 flex-shrink-0">
+                                                                {user.full_name?.charAt(0)?.toUpperCase() || '?'}
+                                                            </div>
+                                                            <div>
+                                                                <span className="block text-sm font-medium text-white/80">{user.full_name}</span>
+                                                                <span className="block text-xs text-white/30">{user.email}</span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-6 py-3.5">
+                                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                                                            user.is_active 
+                                                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
+                                                                : 'bg-red-500/10 text-red-400 border border-red-500/20'
+                                                        }`}>
+                                                            <span className={`w-1.5 h-1.5 rounded-full ${user.is_active ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                                                            {user.is_active ? 'Aktif' : 'Pasif'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-6 py-3.5">
+                                                        {user.is_superuser ? (
+                                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/10 text-violet-400 border border-violet-500/20">
+                                                                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                                                                </svg>
+                                                                Admin
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-xs text-white/20">—</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-6 py-3.5 text-right">
+                                                        <button
+                                                            onClick={() => handleToggleSuperuser(user.id)}
+                                                            disabled={toggling === user.id}
+                                                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 disabled:opacity-50 ${
+                                                                user.is_superuser
+                                                                    ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20'
+                                                                    : 'bg-violet-500/10 text-violet-400 hover:bg-violet-500/20 border border-violet-500/20'
+                                                            }`}
+                                                        >
+                                                            {toggling === user.id ? (
+                                                                <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none">
+                                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                                                </svg>
+                                                            ) : user.is_superuser ? (
+                                                                'Yetkiyi Kaldır'
+                                                            ) : (
+                                                                'Admin Yap'
+                                                            )}
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            {users.length === 0 && (
+                                                <tr>
+                                                    <td colSpan={4} className="px-6 py-12 text-center text-sm text-white/20">
+                                                        Henüz kullanıcı bulunmuyor.
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            {/* Recent Activities */}
+                            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl flex flex-col h-[500px]">
+                                <div className="px-6 py-4 border-b border-white/[0.06] flex-shrink-0">
+                                    <h2 className="text-base font-semibold text-white">Son Aktiviteler</h2>
+                                    <p className="text-xs text-white/30 mt-0.5">Sistemdeki son 20 etkinlik</p>
+                                </div>
+                                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                                    {logs.length > 0 ? (
+                                        logs.map((log) => (
+                                            <div key={log.id} className="flex gap-3 relative group">
+                                                {/* Timeline line */}
+                                                <div className="absolute top-8 bottom-[-16px] left-[11px] w-px bg-white/[0.05] group-last:hidden" />
+                                                
+                                                <div className="relative mt-1">
+                                                    <div className="w-6 h-6 rounded-full bg-white/[0.05] border border-white/[0.1] flex items-center justify-center flex-shrink-0">
+                                                        <svg className="w-3 h-3 text-white/40" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                                                        </svg>
+                                                    </div>
+                                                </div>
+                                                <div className="flex-1 bg-white/[0.02] rounded-xl border border-white/[0.04] p-3 transition-colors hover:bg-white/[0.04]">
+                                                    <div className="flex items-start justify-between gap-2 mb-1">
+                                                        <p className="text-sm text-white/90 font-medium leading-snug">
+                                                            {log.action}
+                                                        </p>
+                                                        <span className="text-[10px] text-white/30 whitespace-nowrap bg-white/[0.03] px-2 py-0.5 rounded-md">
+                                                            {new Date(log.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[10px] text-white/40">
+                                                        {log.user_email && (
+                                                            <div className="flex items-center gap-1">
+                                                                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg>
+                                                                <span>{log.user_email}</span>
+                                                            </div>
+                                                        )}
+                                                        {log.team_name && (
+                                                            <div className="flex items-center gap-1">
+                                                                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" /></svg>
+                                                                <span>{log.team_name}</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <div className="py-12 text-center text-sm text-white/20">
+                                            Henüz aktivite bulunmuyor.
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
                         </div>
                     </>
                 )}
@@ -230,13 +323,15 @@ export default function AdminDashboardPage() {
 function StatCard({
     label,
     value,
+    subtext,
     icon,
     color,
 }: {
     label: string
     value: number
+    subtext?: string
     icon: React.ReactNode
-    color: 'violet' | 'blue' | 'emerald' | 'amber'
+    color: 'violet' | 'blue' | 'emerald' | 'amber' | 'rose'
 }) {
     const colorMap = {
         violet: {
@@ -263,13 +358,19 @@ function StatCard({
             iconText: 'text-amber-400',
             border: 'border-amber-500/10',
         },
+        rose: {
+            bg: 'from-rose-500/10 to-pink-500/10',
+            iconBg: 'bg-rose-500/15',
+            iconText: 'text-rose-400',
+            border: 'border-rose-500/10',
+        },
     }
 
     const c = colorMap[color]
 
     return (
-        <div className={`rounded-2xl border border-white/[0.06] ${c.border} bg-gradient-to-br ${c.bg} p-5 relative overflow-hidden group hover:border-white/[0.1] transition-all duration-300`}>
-            <div className="flex items-start justify-between">
+        <div className={`rounded-2xl border border-white/[0.06] ${c.border} bg-gradient-to-br ${c.bg} p-5 relative overflow-hidden group hover:border-white/[0.1] transition-all duration-300 flex flex-col justify-between`}>
+            <div className="flex items-start justify-between mb-2">
                 <div>
                     <p className="text-xs font-medium text-white/40 mb-1">{label}</p>
                     <p className="text-3xl font-bold text-white tracking-tight">{value}</p>
@@ -278,6 +379,11 @@ function StatCard({
                     {icon}
                 </div>
             </div>
+            {subtext && (
+                <div className="mt-2 text-[10px] text-white/30 font-medium truncate max-w-full">
+                    {subtext}
+                </div>
+            )}
         </div>
     )
 }

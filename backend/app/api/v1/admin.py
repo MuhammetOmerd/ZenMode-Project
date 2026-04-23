@@ -43,7 +43,7 @@ async def admin_stats(
     """Return high-level platform statistics for the admin dashboard (cached)."""
     
     # Try getting from cache
-    cache_key = "admin:stats:summary"
+    cache_key = "admin:stats:summary:v2"
     try:
         cached_data = await redis_client.get(cache_key)
         if cached_data:
@@ -52,23 +52,51 @@ async def admin_stats(
         print(f"Redis cache error: {e}")
         # Proceed if redis fails
 
+    # Users
     total_users = (await db.execute(select(func.count(User.id)))).scalar() or 0
+    active_users = (await db.execute(select(func.count(User.id)).where(User.is_active == True))).scalar() or 0
+    passive_users = (await db.execute(select(func.count(User.id)).where(User.is_active == False))).scalar() or 0
+    
+    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    new_users_last_7_days = (await db.execute(select(func.count(User.id)).where(User.created_at >= seven_days_ago))).scalar() or 0
+    
+    superuser_count = (await db.execute(select(func.count(User.id)).where(User.is_superuser == True))).scalar() or 0
+
+    # Teams
     total_teams = (await db.execute(select(func.count(Team.id)))).scalar() or 0
+
+    # Tasks
     total_tasks = (await db.execute(select(func.count(Task.id)))).scalar() or 0
-    superuser_count = (
-        await db.execute(select(func.count(User.id)).where(User.is_superuser == True))
-    ).scalar() or 0
+    
+    tasks_by_status_result = await db.execute(select(Task.status, func.count(Task.id)).group_by(Task.status))
+    tasks_by_status = {str(row[0].value if hasattr(row[0], 'value') else row[0]): row[1] for row in tasks_by_status_result.all()}
+
+    # WebSocket connections from Redis
+    active_ws_connections = 0
+    try:
+        ws_count_str = await redis_client.get("zenmode:ws:active_connections")
+        if ws_count_str:
+            active_ws_connections = int(ws_count_str)
+            if active_ws_connections < 0:
+                active_ws_connections = 0
+    except Exception as e:
+        print(f"Redis ws count error: {e}")
 
     stats = {
         "total_users": total_users,
+        "active_users": active_users,
+        "passive_users": passive_users,
         "total_teams": total_teams,
         "total_tasks": total_tasks,
+        "tasks_by_status": tasks_by_status,
+        "new_users_last_7_days": new_users_last_7_days,
+        "active_ws_connections": active_ws_connections,
         "superuser_count": superuser_count,
     }
     
-    # Save to cache contextually (cache for 5 minutes)
+    # Save to cache contextually (cache for 60 seconds)
     try:
-        await redis_client.setex(cache_key, 300, json.dumps(stats))
+        await redis_client.setex(cache_key, 60, json.dumps(stats))
     except Exception as e:
         print(f"Redis cache save error: {e}")
 
