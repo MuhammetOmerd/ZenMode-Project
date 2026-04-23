@@ -5,13 +5,14 @@ from datetime import timedelta
 from typing import Annotated
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status, BackgroundTasks
 from pydantic import BaseModel
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.redis_utils import invalidate_admin_stats_cache
 from app.core.security import verify_password, get_password_hash, create_access_token, decode_access_token
 from app.core.middleware import register_user_name
 from app.core.limiter import limiter
@@ -69,6 +70,7 @@ async def get_current_user(
 async def register(
     request: Request,
     user_data: UserCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db)
 ):
     """Register a new user."""
@@ -89,6 +91,8 @@ async def register(
     db.add(user)
     await db.commit()
     await db.refresh(user)
+    
+    invalidate_admin_stats_cache(background_tasks)
     
     return user
 

@@ -3,6 +3,21 @@ from typing import List, Optional
 from datetime import datetime
 
 
+class AdminUser(BaseModel):
+    id: str
+    email: str
+    full_name: Optional[str] = None
+    is_active: bool
+    is_superuser: bool
+    created_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class AdminUserListResponse(BaseModel):
+    items: List[AdminUser]
+    total: int
+    page: int
+    size: int
 class AdminTeamOwner(BaseModel):
     id: str
     full_name: str

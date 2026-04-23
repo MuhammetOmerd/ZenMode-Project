@@ -985,6 +985,13 @@ export interface AdminUser {
     created_at: string | null
 }
 
+export interface AdminUserListResponse {
+    items: AdminUser[]
+    total: number
+    page: number
+    size: number
+}
+
 export interface AdminStats {
     total_users: number
     active_users: number
@@ -1078,9 +1085,10 @@ export const adminApi = {
         })
         return response.data
     },
-    users: async (token: string): Promise<AdminUser[]> => {
-        const response = await api.get<AdminUser[]>('/admin/users', {
+    users: async (token: string, params?: { page?: number; size?: number }): Promise<AdminUserListResponse> => {
+        const response = await api.get<AdminUserListResponse>('/admin/users', {
             headers: { Authorization: `Bearer ${token}` },
+            params
         })
         return response.data
     },

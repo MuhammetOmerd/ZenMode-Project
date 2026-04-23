@@ -3,11 +3,12 @@ Teams (Workspaces) API Routes
 """
 from typing import Annotated, List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.redis_utils import invalidate_admin_stats_cache
 from app.api.v1.auth import get_current_user
 from app.models.user import User
 from app.models.team import TeamRole, TeamMember
@@ -52,6 +53,7 @@ async def list_teams(
 async def create_team(
     team_data: TeamCreate,
     current_user: Annotated[User, Depends(get_current_user)],
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     """Create a new team/workspace and seed default columns."""
@@ -65,6 +67,8 @@ async def create_team(
         await db.flush()
     await db.commit()
     await db.refresh(team)
+
+    invalidate_admin_stats_cache(background_tasks)
 
     return team
 
@@ -164,6 +168,7 @@ async def list_non_members(
 async def delete_team(
     team_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     """Delete a team (OWNER only)."""
@@ -176,6 +181,8 @@ async def delete_team(
         raise HTTPException(status_code=404, detail="Takım bulunamadı")
 
     await crud_team.delete_team(db=db, team_id=team_id)
+
+    invalidate_admin_stats_cache(background_tasks)
 
 
 # ──────────────────────────────────────────────

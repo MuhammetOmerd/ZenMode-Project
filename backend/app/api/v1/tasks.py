@@ -2,12 +2,13 @@
 """Tasks API — Kanban tasks scoped to a team."""
 from datetime import datetime, timezone
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.database import get_db
+from app.core.redis_utils import invalidate_admin_stats_cache
 from app.api.v1.auth import get_current_user
 from app.api.dependencies import require_team_member
 from app.models.user import User
@@ -164,6 +165,7 @@ async def list_tasks(
 async def create_task(
     team_id: str,
     body: TaskCreate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
@@ -192,6 +194,9 @@ async def create_task(
     await db.commit()
     await db.refresh(task)
     await publish_event(team_id, "task.created", _task_out(task), user_id=current_user.id)
+    
+    invalidate_admin_stats_cache(background_tasks)
+    
     return _task_out(task)
 
 
@@ -271,6 +276,7 @@ async def move_task(
 async def delete_task(
     task_id: str,
     team_id: str,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
@@ -285,12 +291,15 @@ async def delete_task(
     task.deleted_at = datetime.now(timezone.utc)
     await db.commit()
     await publish_event(team_id, "task.deleted", {"task_id": task_id}, user_id=current_user.id)
+    
+    invalidate_admin_stats_cache(background_tasks)
 
 
 @router.post("/batch")
 async def batch_action(
     team_id: str,
     body: BatchRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     _member: TeamMember = Depends(require_team_member),
     db: AsyncSession = Depends(get_db),
@@ -316,4 +325,7 @@ async def batch_action(
             t.priority = priority_val
 
     await db.commit()
+    
+    invalidate_admin_stats_cache(background_tasks)
+    
     return {"ok": True, "affected": len(tasks)}
