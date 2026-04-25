@@ -110,3 +110,12 @@ class AdminLogListResponse(BaseModel):
 class AdminUserUpdate(BaseModel):
     is_active: Optional[bool] = None
     is_superuser: Optional[bool] = None
+
+class BulkActionRequest(BaseModel):
+    user_ids: List[str]
+    action: str
+
+class AdminUserDetailResponse(BaseModel):
+    user: AdminUser
+    teams: List[AdminTeamListItem]
+    activities: List[AdminLogItem]

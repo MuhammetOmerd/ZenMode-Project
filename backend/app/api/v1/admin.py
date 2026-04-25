@@ -27,8 +27,11 @@ from app.schemas.admin import (
     AdminTeamFreezeUpdate,
     AdminLogListResponse,
     AdminUserListResponse,
-    AdminUserUpdate
+    AdminUserUpdate,
+    BulkActionRequest,
+    AdminUserDetailResponse
 )
+from app.workers.email_tasks import send_account_status_email
 
 router = APIRouter()
 
@@ -112,16 +115,37 @@ async def admin_list_users(
     db: AsyncSession = Depends(get_db),
     page: int = 1,
     size: int = 20,
+    search: Optional[str] = None,
+    status_filter: Optional[str] = None, # 'active', 'passive', or None
+    role_filter: Optional[str] = None, # 'admin', 'user', or None
 ):
     """List all users with their superuser status (paginated)."""
     offset = (page - 1) * size
 
+    query = select(User)
+    
+    if search:
+        query = query.where(
+            func.lower(User.email).contains(search.lower()) | 
+            func.lower(User.full_name).contains(search.lower())
+        )
+        
+    if status_filter == 'active':
+        query = query.where(User.is_active == True)
+    elif status_filter == 'passive':
+        query = query.where(User.is_active == False)
+        
+    if role_filter == 'admin':
+        query = query.where(User.is_superuser == True)
+    elif role_filter == 'user':
+        query = query.where(User.is_superuser == False)
+
     # Total count
-    count_query = select(func.count(User.id))
+    count_query = select(func.count()).select_from(query.subquery())
     total_count = (await db.execute(count_query)).scalar() or 0
 
     result = await db.execute(
-        select(User).order_by(User.created_at.desc()).offset(offset).limit(size)
+        query.order_by(User.created_at.desc()).offset(offset).limit(size)
     )
     users = result.scalars().all()
 
@@ -143,6 +167,148 @@ async def admin_list_users(
         page=page,
         size=size
     )
+
+@router.get("/users/{user_id}", response_model=AdminUserDetailResponse)
+async def admin_get_user_detail(
+    user_id: str,
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Get detailed information about a user."""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+
+    # Get user's teams
+    teams_result = await db.execute(
+        select(Team).join(TeamMember).where(TeamMember.user_id == user_id).options(selectinload(Team.owner))
+    )
+    db_teams = teams_result.scalars().all()
+    teams = []
+    for t in db_teams:
+        member_count = (await db.execute(select(func.count(TeamMember.id)).where(TeamMember.team_id == t.id))).scalar() or 0
+        task_count = (await db.execute(select(func.count(Task.id)).where(Task.team_id == t.id))).scalar() or 0
+        teams.append(AdminTeamListItem(
+            id=str(t.id),
+            name=t.name,
+            owner=AdminTeamOwner(
+                id=str(t.owner.id),
+                full_name=t.owner.full_name,
+                email=t.owner.email
+            ) if t.owner else AdminTeamOwner(id="", full_name="Unknown", email="unknown"),
+            member_count=member_count,
+            task_count=task_count,
+            created_at=t.created_at,
+            status=getattr(t, "status", "active")
+        ))
+
+    # Get user's recent activities
+    activity_query = (
+        select(ActivityLog, User.email.label("user_email"), Team.name.label("team_name"))
+        .outerjoin(User, ActivityLog.user_id == User.id)
+        .outerjoin(Team, ActivityLog.team_id == Team.id)
+        .where(ActivityLog.user_id == user_id)
+        .order_by(ActivityLog.created_at.desc())
+        .limit(20)
+    )
+    activities_result = await db.execute(activity_query)
+    rows = activities_result.all()
+    from app.schemas.admin import AdminLogItem
+    activities = []
+    for log, u_email, t_name in rows:
+        activities.append(AdminLogItem(
+            id=str(log.id),
+            team_id=str(log.team_id),
+            user_id=str(log.user_id) if log.user_id else None,
+            action=log.action,
+            entity_type=log.entity_type,
+            entity_id=log.entity_id,
+            metadata_=log.metadata_,
+            created_at=log.created_at,
+            user_email=u_email,
+            team_name=t_name
+        ))
+
+    return AdminUserDetailResponse(
+        user={
+            "id": str(user.id),
+            "email": user.email,
+            "full_name": user.full_name,
+            "is_active": user.is_active,
+            "is_superuser": user.is_superuser,
+            "created_at": user.created_at,
+        },
+        teams=teams,
+        activities=activities
+    )
+
+@router.post("/users/bulk-action")
+async def admin_bulk_user_action(
+    request: BulkActionRequest,
+    admin: Annotated[User, Depends(require_superuser)],
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
+    """Perform bulk actions on multiple users."""
+    if not request.user_ids:
+        return {"message": "İşlem yapılacak kullanıcı seçilmedi", "updated": 0}
+
+    valid_actions = ["suspend", "activate", "make_admin", "remove_admin"]
+    if request.action not in valid_actions:
+        raise HTTPException(status_code=400, detail="Geçersiz işlem")
+
+    query = select(User).where(User.id.in_(request.user_ids))
+    result = await db.execute(query)
+    users = result.scalars().all()
+    
+    updated_count = 0
+    for user in users:
+        # Check self-restrictions
+        if str(admin.id) == str(user.id) and request.action in ["suspend", "make_admin", "remove_admin"]:
+            continue
+            
+        changes = False
+        if request.action == "suspend" and user.is_active:
+            user.is_active = False
+            changes = True
+            audit_action = "admin_user_suspended"
+        elif request.action == "activate" and not user.is_active:
+            user.is_active = True
+            changes = True
+            audit_action = "admin_user_activated"
+        elif request.action == "make_admin" and not user.is_superuser:
+            user.is_superuser = True
+            changes = True
+            audit_action = "admin_superuser_granted"
+        elif request.action == "remove_admin" and user.is_superuser:
+            user.is_superuser = False
+            changes = True
+            audit_action = "admin_superuser_revoked"
+            
+        if changes:
+            updated_count += 1
+            db.add(user)
+            audit_log = ActivityLog(
+                user_id=admin.id,
+                action=audit_action,
+                entity_type="user",
+                entity_id=user.id,
+                team_id=user.id,
+                metadata_={"email": user.email, "bulk": True}
+            )
+            db.add(audit_log)
+            
+            # Send simulated email asynchronously
+            is_active_change = user.is_active if request.action in ["suspend", "activate"] else None
+            is_superuser_change = user.is_superuser if request.action in ["make_admin", "remove_admin"] else None
+            send_account_status_email.delay(user.email, is_active_change, is_superuser_change)
+
+    if updated_count > 0:
+        await db.commit()
+        invalidate_admin_stats_cache(background_tasks)
+
+    return {"message": f"{updated_count} kullanıcı başarıyla güncellendi.", "updated": updated_count}
 
 @router.get("/logs", response_model=AdminLogListResponse)
 async def admin_list_logs(
@@ -258,6 +424,11 @@ async def update_user(
         await db.commit()
         await db.refresh(user)
         invalidate_admin_stats_cache(background_tasks)
+        
+        # Trigger email notification task asynchronously
+        is_active_change = update_data.is_active if update_data.is_active is not None else None
+        is_superuser_change = update_data.is_superuser if update_data.is_superuser is not None else None
+        send_account_status_email.delay(user.email, is_active_change, is_superuser_change)
 
     return {
         "id": str(user.id),

@@ -1085,10 +1085,22 @@ export const adminApi = {
         })
         return response.data
     },
-    users: async (token: string, params?: { page?: number; size?: number }): Promise<AdminUserListResponse> => {
+    users: async (token: string, params?: { page?: number; size?: number; search?: string; status_filter?: string; role_filter?: string }): Promise<AdminUserListResponse> => {
         const response = await api.get<AdminUserListResponse>('/admin/users', {
             headers: { Authorization: `Bearer ${token}` },
             params
+        })
+        return response.data
+    },
+    getUserDetail: async (token: string, userId: string) => {
+        const response = await api.get(`/admin/users/${userId}`, {
+            headers: { Authorization: `Bearer ${token}` }
+        })
+        return response.data
+    },
+    bulkUserAction: async (token: string, userIds: string[], action: string) => {
+        const response = await api.post<{message: string, updated: number}>(`/admin/users/bulk-action`, { user_ids: userIds, action }, {
+            headers: { Authorization: `Bearer ${token}` }
         })
         return response.data
     },

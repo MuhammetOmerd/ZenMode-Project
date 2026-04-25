@@ -9,7 +9,7 @@ celery_app = Celery(
     "zenteam",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=["app.workers.ai_tasks"]
+    include=["app.workers.ai_tasks", "app.workers.email_tasks"]
 )
 
 celery_app.conf.update(

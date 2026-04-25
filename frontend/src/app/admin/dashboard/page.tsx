@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useAdminStore } from '@/stores/admin-store'
 import { adminApi, type AdminStats, type AdminUser, type AdminLogItem } from '@/lib/api'
 import { useToastStore } from '@/stores/toast-store'
@@ -19,12 +20,39 @@ export default function AdminDashboardPage() {
     const [userTotal, setUserTotal] = useState(0)
     const [userTotalPages, setUserTotalPages] = useState(1)
 
+    // Arama, filtreleme ve toplu işlem state'leri
+    const [searchQuery, setSearchQuery] = useState('')
+    const [debouncedSearch, setDebouncedSearch] = useState('')
+    const [statusFilter, setStatusFilter] = useState('')
+    const [roleFilter, setRoleFilter] = useState('')
+    const [selectedUsers, setSelectedUsers] = useState<string[]>([])
+    const [bulkAction, setBulkAction] = useState<string | null>(null)
+    const [bulkConfirmModalOpen, setBulkConfirmModalOpen] = useState(false)
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchQuery)
+            setUserPage(1)
+        }, 500)
+        return () => clearTimeout(timer)
+    }, [searchQuery])
+
+    useEffect(() => {
+        setUserPage(1)
+    }, [statusFilter, roleFilter])
+
     const fetchData = useCallback(async (isInitial = false) => {
         if (!adminToken) return
         try {
             const [statsData, usersData, logsData] = await Promise.all([
                 adminApi.stats(adminToken),
-                adminApi.users(adminToken, { page: userPage, size: 10 }),
+                adminApi.users(adminToken, { 
+                    page: userPage, 
+                    size: 10,
+                    search: debouncedSearch || undefined,
+                    status_filter: statusFilter || undefined,
+                    role_filter: roleFilter || undefined
+                }),
                 adminApi.logs(adminToken, { page: 1, size: 20 })
             ])
             setStats(statsData)
@@ -37,7 +65,7 @@ export default function AdminDashboardPage() {
         } finally {
             if (isInitial) setLoading(false)
         }
-    }, [adminToken, userPage])
+    }, [adminToken, userPage, debouncedSearch, statusFilter, roleFilter])
 
     useEffect(() => {
         if (_hasHydrated && !isAdminAuthenticated) {
@@ -55,6 +83,35 @@ export default function AdminDashboardPage() {
             return () => clearInterval(intervalId)
         }
     }, [_hasHydrated, isAdminAuthenticated, router, fetchData])
+
+    const toggleUserSelection = (userId: string) => {
+        setSelectedUsers(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId])
+    }
+
+    const toggleAllUsers = () => {
+        if (selectedUsers.length === users.length) {
+            setSelectedUsers([])
+        } else {
+            setSelectedUsers(users.map(u => u.id))
+        }
+    }
+
+    const handleBulkAction = async () => {
+        if (!adminToken || !bulkAction || selectedUsers.length === 0) return;
+        setLoading(true);
+        try {
+            const res = await adminApi.bulkUserAction(adminToken, selectedUsers, bulkAction);
+            useToastStore.getState().showToast(res.message, 'success');
+            setSelectedUsers([]);
+            fetchData(false);
+        } catch (err: any) {
+            useToastStore.getState().showToast(err.response?.data?.detail || 'Toplu işlem başarısız', 'error');
+        } finally {
+            setLoading(false);
+            setBulkConfirmModalOpen(false);
+            setBulkAction(null);
+        }
+    }
 
     const handleAction = async () => {
         if (!adminToken || !confirmModal) return;
@@ -190,13 +247,82 @@ export default function AdminDashboardPage() {
                             {/* Users Table */}
                             <div className="lg:col-span-2 rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl flex flex-col h-[500px]">
                                 <div className="px-6 py-4 border-b border-white/[0.06] flex-shrink-0">
-                                    <h2 className="text-base font-semibold text-white">Kullanıcılar</h2>
-                                    <p className="text-xs text-white/30 mt-0.5">Sistemdeki tüm kayıtlı kullanıcılar ve yetki durumları</p>
+                                    <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-4">
+                                        <div>
+                                            <h2 className="text-base font-semibold text-white">Kullanıcılar</h2>
+                                            <p className="text-xs text-white/30 mt-0.5">Sistemdeki tüm kayıtlı kullanıcılar ve yetki durumları</p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <div className="relative">
+                                                <input 
+                                                    type="text" 
+                                                    placeholder="Kullanıcı ara..." 
+                                                    value={searchQuery}
+                                                    onChange={e => setSearchQuery(e.target.value)}
+                                                    className="w-full md:w-48 bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-1.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-violet-500/50 transition-colors"
+                                                />
+                                            </div>
+                                            <select 
+                                                value={statusFilter} 
+                                                onChange={e => setStatusFilter(e.target.value)}
+                                                className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-violet-500/50 appearance-none min-w-[100px]"
+                                            >
+                                                <option value="" className="bg-[#09090b]">Tüm Durumlar</option>
+                                                <option value="active" className="bg-[#09090b]">Aktif</option>
+                                                <option value="passive" className="bg-[#09090b]">Askıya Alınmış</option>
+                                            </select>
+                                            <select 
+                                                value={roleFilter} 
+                                                onChange={e => setRoleFilter(e.target.value)}
+                                                className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-violet-500/50 appearance-none min-w-[100px]"
+                                            >
+                                                <option value="" className="bg-[#09090b]">Tüm Roller</option>
+                                                <option value="admin" className="bg-[#09090b]">Admin</option>
+                                                <option value="user" className="bg-[#09090b]">Normal Üye</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    
+                                    {selectedUsers.length > 0 && (
+                                        <div className="bg-violet-500/10 border border-violet-500/20 rounded-lg p-2 px-4 flex items-center justify-between animate-in slide-in-from-top-2">
+                                            <span className="text-sm font-medium text-violet-300">
+                                                {selectedUsers.length} kullanıcı seçildi
+                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <select
+                                                    value={bulkAction || ''}
+                                                    onChange={e => setBulkAction(e.target.value)}
+                                                    className="bg-white/[0.05] border border-white/[0.1] rounded-md px-2 py-1 text-xs text-white focus:outline-none"
+                                                >
+                                                    <option value="" disabled className="bg-[#09090b]">İşlem Seç</option>
+                                                    <option value="suspend" className="bg-[#09090b]">Askıya Al</option>
+                                                    <option value="activate" className="bg-[#09090b]">Aktif Et</option>
+                                                    <option value="make_admin" className="bg-[#09090b]">Admin Yap</option>
+                                                    <option value="remove_admin" className="bg-[#09090b]">Yetkiyi Al</option>
+                                                </select>
+                                                <button
+                                                    onClick={() => setBulkConfirmModalOpen(true)}
+                                                    disabled={!bulkAction}
+                                                    className="px-3 py-1 bg-violet-500 hover:bg-violet-600 disabled:opacity-50 disabled:hover:bg-violet-500 text-white text-xs font-medium rounded-md transition-colors"
+                                                >
+                                                    Uygula
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="overflow-x-auto flex-1 p-0">
                                     <table className="w-full">
                                         <thead className="sticky top-0 bg-white/[0.02] backdrop-blur-md z-10 border-b border-white/[0.04]">
                                             <tr>
+                                                <th className="px-6 py-3 text-left w-10">
+                                                    <input 
+                                                        type="checkbox" 
+                                                        checked={users.length > 0 && selectedUsers.length === users.length}
+                                                        onChange={toggleAllUsers}
+                                                        className="rounded border-white/[0.1] bg-white/[0.05] text-violet-500 focus:ring-violet-500/50 cursor-pointer"
+                                                    />
+                                                </th>
                                                 <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Kullanıcı</th>
                                                 <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Durum</th>
                                                 <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Yetki</th>
@@ -206,16 +332,24 @@ export default function AdminDashboardPage() {
                                         <tbody className="divide-y divide-white/[0.03]">
                                             {users.map((user) => (
                                                 <tr key={user.id} className="hover:bg-white/[0.02] transition-colors">
+                                                    <td className="px-6 py-3.5 w-10">
+                                                        <input 
+                                                            type="checkbox" 
+                                                            checked={selectedUsers.includes(user.id)}
+                                                            onChange={() => toggleUserSelection(user.id)}
+                                                            className="rounded border-white/[0.1] bg-white/[0.05] text-violet-500 focus:ring-violet-500/50 cursor-pointer"
+                                                        />
+                                                    </td>
                                                     <td className="px-6 py-3.5">
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500/20 to-purple-500/20 border border-white/[0.08] flex items-center justify-center text-xs font-semibold text-violet-300 flex-shrink-0">
+                                                        <Link href={`/admin/users/${user.id}`} className="flex items-center gap-3 group">
+                                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500/20 to-purple-500/20 border border-white/[0.08] flex items-center justify-center text-xs font-semibold text-violet-300 flex-shrink-0 group-hover:border-violet-400/50 transition-colors">
                                                                 {user.full_name?.charAt(0)?.toUpperCase() || '?'}
                                                             </div>
                                                             <div>
-                                                                <span className="block text-sm font-medium text-white/80">{user.full_name}</span>
-                                                                <span className="block text-xs text-white/30">{user.email}</span>
+                                                                <span className="block text-sm font-medium text-white/80 group-hover:text-white transition-colors">{user.full_name}</span>
+                                                                <span className="block text-xs text-white/30 group-hover:text-white/50 transition-colors">{user.email}</span>
                                                             </div>
-                                                        </div>
+                                                        </Link>
                                                     </td>
                                                     <td className="px-6 py-3.5">
                                                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
@@ -391,6 +525,45 @@ export default function AdminDashboardPage() {
                                 }`}
                             >
                                 {toggling === confirmModal.userId && (
+                                    <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                    </svg>
+                                )}
+                                Onayla
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Bulk Action Confirm Modal */}
+            {bulkConfirmModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-[#09090b] border border-white/[0.06] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+                        <h3 className="text-lg font-semibold text-white mb-2">Toplu İşlem Onayı</h3>
+                        <p className="text-sm text-white/60 mb-6">
+                            Seçili {selectedUsers.length} kullanıcı için <strong>
+                                {bulkAction === 'suspend' && 'Askıya Alma'}
+                                {bulkAction === 'activate' && 'Aktif Etme'}
+                                {bulkAction === 'make_admin' && 'Admin Yapma'}
+                                {bulkAction === 'remove_admin' && 'Admin Yetkisini Alma'}
+                            </strong> işlemini uygulamak istediğinize emin misiniz?
+                        </p>
+                        <div className="flex items-center justify-end gap-3">
+                            <button
+                                onClick={() => setBulkConfirmModalOpen(false)}
+                                disabled={loading}
+                                className="px-4 py-2 rounded-lg text-sm font-medium bg-white/[0.05] text-white/80 hover:bg-white/[0.1] transition-colors"
+                            >
+                                İptal
+                            </button>
+                            <button
+                                onClick={handleBulkAction}
+                                disabled={loading}
+                                className="px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 bg-violet-500/20 text-violet-400 hover:bg-violet-500/30"
+                            >
+                                {loading && (
                                     <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
                                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
