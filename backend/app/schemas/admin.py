@@ -106,3 +106,7 @@ class AdminLogListResponse(BaseModel):
     total: int
     page: int
     size: int
+
+class AdminUserUpdate(BaseModel):
+    is_active: Optional[bool] = None
+    is_superuser: Optional[bool] = None

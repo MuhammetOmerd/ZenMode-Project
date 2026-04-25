@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAdminStore } from '@/stores/admin-store'
 import { adminApi, type AdminStats, type AdminUser, type AdminLogItem } from '@/lib/api'
+import { useToastStore } from '@/stores/toast-store'
 
 export default function AdminDashboardPage() {
     const router = useRouter()
@@ -13,6 +14,7 @@ export default function AdminDashboardPage() {
     const [logs, setLogs] = useState<AdminLogItem[]>([])
     const [loading, setLoading] = useState(true)
     const [toggling, setToggling] = useState<string | null>(null)
+    const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean, userId: string, action: 'suspend' | 'activate' | 'make_admin' | 'remove_admin' } | null>(null)
     const [userPage, setUserPage] = useState(1)
     const [userTotal, setUserTotal] = useState(0)
     const [userTotalPages, setUserTotalPages] = useState(1)
@@ -54,23 +56,33 @@ export default function AdminDashboardPage() {
         }
     }, [_hasHydrated, isAdminAuthenticated, router, fetchData])
 
-    const handleToggleSuperuser = async (userId: string) => {
-        if (!adminToken) return
-        setToggling(userId)
+    const handleAction = async () => {
+        if (!adminToken || !confirmModal) return;
+        const { userId, action } = confirmModal;
+        setToggling(userId);
+        
+        let updateData: { is_active?: boolean, is_superuser?: boolean } = {};
+        if (action === 'suspend') updateData.is_active = false;
+        else if (action === 'activate') updateData.is_active = true;
+        else if (action === 'make_admin') updateData.is_superuser = true;
+        else if (action === 'remove_admin') updateData.is_superuser = false;
+
         try {
-            const updated = await adminApi.toggleSuperuser(adminToken, userId)
+            const updated = await adminApi.updateUser(adminToken, userId, updateData);
             setUsers((prev) =>
                 prev.map((u) =>
-                    u.id === updated.id ? { ...u, is_superuser: updated.is_superuser } : u
+                    u.id === updated.id ? { ...u, is_superuser: updated.is_superuser, is_active: updated.is_active } : u
                 )
-            )
+            );
             // Fetch fresh stats immediately
-            const newStats = await adminApi.stats(adminToken)
-            setStats(newStats)
+            const newStats = await adminApi.stats(adminToken);
+            setStats(newStats);
+            useToastStore.getState().showToast('Kullanıcı başarıyla güncellendi.', 'success');
         } catch (err: any) {
-            alert(err.response?.data?.detail || 'İşlem başarısız')
+            useToastStore.getState().showToast(err.response?.data?.detail || 'İşlem başarısız', 'error');
         } finally {
-            setToggling(null)
+            setToggling(null);
+            setConfirmModal(null);
         }
     }
 
@@ -227,27 +239,31 @@ export default function AdminDashboardPage() {
                                                             <span className="text-xs text-white/20">—</span>
                                                         )}
                                                     </td>
-                                                    <td className="px-6 py-3.5 text-right">
-                                                        <button
-                                                            onClick={() => handleToggleSuperuser(user.id)}
-                                                            disabled={toggling === user.id}
-                                                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 disabled:opacity-50 ${
-                                                                user.is_superuser
-                                                                    ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20'
-                                                                    : 'bg-violet-500/10 text-violet-400 hover:bg-violet-500/20 border border-violet-500/20'
-                                                            }`}
-                                                        >
-                                                            {toggling === user.id ? (
-                                                                <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none">
-                                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                                                </svg>
-                                                            ) : user.is_superuser ? (
-                                                                'Yetkiyi Kaldır'
-                                                            ) : (
-                                                                'Admin Yap'
-                                                            )}
-                                                        </button>
+                                                    <td className="px-6 py-3.5">
+                                                        <div className="flex items-center justify-end gap-4">
+                                                            <div className="flex items-center gap-1.5" title={user.is_active ? "Askıya Al" : "Aktif Et"}>
+                                                                <span className="text-[10px] font-medium text-white/40">Aktif</span>
+                                                                <button
+                                                                    onClick={() => setConfirmModal({ isOpen: true, userId: user.id, action: user.is_active ? 'suspend' : 'activate' })}
+                                                                    disabled={toggling === user.id}
+                                                                    className="relative inline-flex h-4 w-7 flex-shrink-0 cursor-pointer items-center justify-center rounded-full focus:outline-none disabled:opacity-50 transition-colors"
+                                                                >
+                                                                    <span aria-hidden="true" className={`pointer-events-none absolute mx-auto h-3 w-7 rounded-full transition-colors duration-200 ease-in-out ${user.is_active ? 'bg-emerald-500/80' : 'bg-white/10'}`} />
+                                                                    <span aria-hidden="true" className={`pointer-events-none absolute left-0 inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out ${user.is_active ? 'translate-x-3' : 'translate-x-0'}`} />
+                                                                </button>
+                                                            </div>
+                                                            <div className="flex items-center gap-1.5" title={user.is_superuser ? "Yetkiyi Al" : "Admin Yap"}>
+                                                                <span className="text-[10px] font-medium text-white/40">Admin</span>
+                                                                <button
+                                                                    onClick={() => setConfirmModal({ isOpen: true, userId: user.id, action: user.is_superuser ? 'remove_admin' : 'make_admin' })}
+                                                                    disabled={toggling === user.id}
+                                                                    className="relative inline-flex h-4 w-7 flex-shrink-0 cursor-pointer items-center justify-center rounded-full focus:outline-none disabled:opacity-50 transition-colors"
+                                                                >
+                                                                    <span aria-hidden="true" className={`pointer-events-none absolute mx-auto h-3 w-7 rounded-full transition-colors duration-200 ease-in-out ${user.is_superuser ? 'bg-violet-500/80' : 'bg-white/10'}`} />
+                                                                    <span aria-hidden="true" className={`pointer-events-none absolute left-0 inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out ${user.is_superuser ? 'translate-x-3' : 'translate-x-0'}`} />
+                                                                </button>
+                                                            </div>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             ))}
@@ -345,6 +361,47 @@ export default function AdminDashboardPage() {
                     </>
                 )}
             </div>
+
+            {/* Confirmation Modal */}
+            {confirmModal && confirmModal.isOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-[#09090b] border border-white/[0.06] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+                        <h3 className="text-lg font-semibold text-white mb-2">Onay Gerekiyor</h3>
+                        <p className="text-sm text-white/60 mb-6">
+                            {confirmModal.action === 'suspend' && 'Bu kullanıcıyı askıya almak istediğinize emin misiniz? Kullanıcı sisteme giriş yapamayacak.'}
+                            {confirmModal.action === 'activate' && 'Bu kullanıcıyı aktif etmek istediğinize emin misiniz?'}
+                            {confirmModal.action === 'make_admin' && 'Bu kullanıcıya süper yönetici (admin) yetkisi vermek istediğinize emin misiniz?'}
+                            {confirmModal.action === 'remove_admin' && 'Bu kullanıcının süper yönetici yetkisini almak istediğinize emin misiniz?'}
+                        </p>
+                        <div className="flex items-center justify-end gap-3">
+                            <button
+                                onClick={() => setConfirmModal(null)}
+                                disabled={toggling === confirmModal.userId}
+                                className="px-4 py-2 rounded-lg text-sm font-medium bg-white/[0.05] text-white/80 hover:bg-white/[0.1] transition-colors"
+                            >
+                                İptal
+                            </button>
+                            <button
+                                onClick={handleAction}
+                                disabled={toggling === confirmModal.userId}
+                                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
+                                    ['suspend', 'remove_admin'].includes(confirmModal.action) 
+                                        ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30' 
+                                        : 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'
+                                }`}
+                            >
+                                {toggling === confirmModal.userId && (
+                                    <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                    </svg>
+                                )}
+                                Onayla
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </main>
     )
 }

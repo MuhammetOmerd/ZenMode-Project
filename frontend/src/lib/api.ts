@@ -1092,8 +1092,8 @@ export const adminApi = {
         })
         return response.data
     },
-    toggleSuperuser: async (token: string, userId: string): Promise<AdminUser> => {
-        const response = await api.patch<AdminUser>(`/admin/users/${userId}/toggle-superuser`, null, {
+    updateUser: async (token: string, userId: string, data: { is_active?: boolean, is_superuser?: boolean }): Promise<AdminUser> => {
+        const response = await api.patch<AdminUser>(`/admin/users/${userId}`, data, {
             headers: { Authorization: `Bearer ${token}` },
         })
         return response.data

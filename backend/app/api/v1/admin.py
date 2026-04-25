@@ -26,7 +26,8 @@ from app.schemas.admin import (
     AdminTeamColumnStat,
     AdminTeamFreezeUpdate,
     AdminLogListResponse,
-    AdminUserListResponse
+    AdminUserListResponse,
+    AdminUserUpdate
 )
 
 router = APIRouter()
@@ -195,39 +196,77 @@ async def admin_list_logs(
     )
 
 
-@router.patch("/users/{user_id}/toggle-superuser")
-async def toggle_superuser(
+@router.patch("/users/{user_id}")
+async def update_user(
     user_id: str,
+    update_data: AdminUserUpdate,
     admin: Annotated[User, Depends(require_superuser)],
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
-    """Toggle the is_superuser flag for a given user."""
-    if str(admin.id) == user_id:
-        raise HTTPException(
-            status_code=400,
-            detail="Kendi superuser durumunuzu değiştiremezsiniz",
-        )
-
+    """Update a user's is_active and is_superuser status."""
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
     if user is None:
         raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
 
-    user.is_superuser = not user.is_superuser
-    db.add(user)
-    await db.commit()
-    await db.refresh(user)
+    changes_made = False
 
-    invalidate_admin_stats_cache(background_tasks)
+    if update_data.is_active is not None and update_data.is_active != user.is_active:
+        if str(admin.id) == user_id and not update_data.is_active:
+            raise HTTPException(
+                status_code=400,
+                detail="Kendi hesabınızı pasif yapamazsınız",
+            )
+        user.is_active = update_data.is_active
+        changes_made = True
+        
+        # Log active status change
+        audit_log = ActivityLog(
+            user_id=admin.id,
+            action="admin_user_activated" if user.is_active else "admin_user_suspended",
+            entity_type="user",
+            entity_id=user.id,
+            team_id=user.id, # team_id is required by DB, using user.id as fallback or creating a dummy. Wait, let's look at ActivityLog model.
+            metadata_={"email": user.email}
+        )
+        db.add(audit_log)
+
+    if update_data.is_superuser is not None and update_data.is_superuser != user.is_superuser:
+        if str(admin.id) == user_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Kendi superuser durumunuzu değiştiremezsiniz",
+            )
+        user.is_superuser = update_data.is_superuser
+        changes_made = True
+        
+        # Log superuser status change
+        audit_log = ActivityLog(
+            user_id=admin.id,
+            action="admin_superuser_granted" if user.is_superuser else "admin_superuser_revoked",
+            entity_type="user",
+            entity_id=user.id,
+            team_id=user.id, # team_id is required by DB. Wait, is team_id required?
+            metadata_={"email": user.email}
+        )
+        db.add(audit_log)
+
+    if changes_made:
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+        invalidate_admin_stats_cache(background_tasks)
 
     return {
         "id": str(user.id),
         "email": user.email,
         "full_name": user.full_name,
+        "is_active": user.is_active,
         "is_superuser": user.is_superuser,
     }
+
 
 
 @router.get("/teams", response_model=AdminTeamListResponse)

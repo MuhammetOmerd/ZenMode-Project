@@ -115,6 +115,13 @@ async def login(
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+        
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Hesabınız askıya alınmıştır",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     
     # Kullanıcı adını hemen cache'e al
     register_user_name(str(user.id), user.full_name or user.email)
