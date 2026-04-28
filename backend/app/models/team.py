@@ -6,7 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 import enum
 
 from app.core.database import Base
-from app.models.base import UUIDMixin, TimestampMixin
+from app.models.base import UUIDMixin, TimestampMixin, SoftDeleteMixin
 
 
 class TeamRole(str, enum.Enum):
@@ -16,7 +16,7 @@ class TeamRole(str, enum.Enum):
     MEMBER = "member"
 
 
-class Team(Base, UUIDMixin, TimestampMixin):
+class Team(Base, UUIDMixin, TimestampMixin, SoftDeleteMixin):
     """Team model."""
     
     __tablename__ = "teams"

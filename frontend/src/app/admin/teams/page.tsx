@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAdminStore } from '@/stores/admin-store'
 import { adminApi, type AdminTeamListItem } from '@/lib/api'
+import { useToastStore } from '@/stores/toast-store'
 
 export default function AdminTeamsPage() {
     const router = useRouter()
@@ -17,11 +18,28 @@ export default function AdminTeamsPage() {
     const [search, setSearch] = useState('')
     const [debouncedSearch, setDebouncedSearch] = useState('')
     const [loading, setLoading] = useState(true)
+    const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'frozen' | 'deleted'>('all')
+
+    // Bulk selection
+    const [selectedTeams, setSelectedTeams] = useState<string[]>([])
+    const [bulkAction, setBulkAction] = useState<string | null>(null)
+    const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
 
     // Modal state
     const [selectedTeam, setSelectedTeam] = useState<AdminTeamListItem | null>(null)
     const [modalAction, setModalAction] = useState<'freeze' | 'unfreeze' | 'delete' | 'restore' | null>(null)
     const [actionLoading, setActionLoading] = useState(false)
+
+    // Auto-purge countdown (30 days)
+    const AUTO_PURGE_DAYS = 30
+    const getDaysRemaining = (deletedAt: string | null | undefined): number | null => {
+        if (!deletedAt) return null
+        const deleted = new Date(deletedAt).getTime()
+        const purgeDate = deleted + AUTO_PURGE_DAYS * 24 * 60 * 60 * 1000
+        const now = Date.now()
+        const remaining = Math.ceil((purgeDate - now) / (24 * 60 * 60 * 1000))
+        return remaining > 0 ? remaining : 0
+    }
 
     const openModal = (team: AdminTeamListItem, action: 'freeze' | 'unfreeze' | 'delete' | 'restore') => {
         setSelectedTeam(team)
@@ -37,19 +55,50 @@ export default function AdminTeamsPage() {
         if (!adminToken || !selectedTeam || !modalAction) return
         setActionLoading(true)
         try {
+            let result: any
             if (modalAction === 'freeze' || modalAction === 'unfreeze') {
-                await adminApi.freezeTeam(adminToken, selectedTeam.id, modalAction === 'freeze')
+                result = await adminApi.freezeTeam(adminToken, selectedTeam.id, modalAction === 'freeze')
             } else if (modalAction === 'delete') {
-                await adminApi.deleteTeam(adminToken, selectedTeam.id)
+                result = await adminApi.deleteTeam(adminToken, selectedTeam.id)
             } else if (modalAction === 'restore') {
-                await adminApi.restoreTeam(adminToken, selectedTeam.id)
+                result = await adminApi.restoreTeam(adminToken, selectedTeam.id)
             }
+            useToastStore.getState().showToast(result?.message || 'İşlem başarıyla tamamlandı.', 'success')
             await fetchTeams()
-        } catch (error) {
-            console.error('Action failed:', error)
+        } catch (error: any) {
+            useToastStore.getState().showToast(error.response?.data?.detail || 'İşlem sırasında hata oluştu.', 'error')
         } finally {
             setActionLoading(false)
             closeModal()
+        }
+    }
+
+    const handleBulkAction = async () => {
+        if (!adminToken || !bulkAction || selectedTeams.length === 0) return
+        setActionLoading(true)
+        try {
+            let successCount = 0
+            for (const teamId of selectedTeams) {
+                try {
+                    if (bulkAction === 'freeze') {
+                        await adminApi.freezeTeam(adminToken, teamId, true)
+                    } else if (bulkAction === 'unfreeze') {
+                        await adminApi.freezeTeam(adminToken, teamId, false)
+                    } else if (bulkAction === 'delete') {
+                        await adminApi.deleteTeam(adminToken, teamId)
+                    }
+                    successCount++
+                } catch (e) { /* skip failed individual */ }
+            }
+            useToastStore.getState().showToast(`${successCount} takım başarıyla güncellendi.`, 'success')
+            setSelectedTeams([])
+            await fetchTeams()
+        } catch (error: any) {
+            useToastStore.getState().showToast('Toplu işlem sırasında hata oluştu.', 'error')
+        } finally {
+            setActionLoading(false)
+            setBulkConfirmOpen(false)
+            setBulkAction(null)
         }
     }
 
@@ -57,10 +106,12 @@ export default function AdminTeamsPage() {
     useEffect(() => {
         const timer = setTimeout(() => {
             setDebouncedSearch(search)
-            setPage(1) // reset to first page on search
+            setPage(1)
         }, 500)
         return () => clearTimeout(timer)
     }, [search])
+
+    useEffect(() => { setPage(1) }, [statusFilter])
 
     const fetchTeams = useCallback(async () => {
         if (!adminToken) return
@@ -73,14 +124,16 @@ export default function AdminTeamsPage() {
                 order_by: 'created_at',
                 direction: 'desc'
             })
-            setTeams(data.items)
-            setTotal(data.total)
+            // Client-side status filter
+            const filtered = statusFilter === 'all' ? data.items : data.items.filter(t => t.status === statusFilter)
+            setTeams(filtered)
+            setTotal(statusFilter === 'all' ? data.total : filtered.length)
         } catch (err) {
             console.error('Teams fetch failed:', err)
         } finally {
             setLoading(false)
         }
-    }, [adminToken, page, size, debouncedSearch])
+    }, [adminToken, page, size, debouncedSearch, statusFilter])
 
     useEffect(() => {
         if (_hasHydrated && !isAdminAuthenticated) {
@@ -109,7 +162,7 @@ export default function AdminTeamsPage() {
 
             <div className="mx-auto max-w-7xl px-6 py-8 relative z-10">
                 {/* Page Header */}
-                <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-bold text-white">Takımlar (Workspaces)</h1>
                         <p className="text-sm text-white/40 mt-1">Sistemdeki tüm çalışma alanlarını ve özet istatistiklerini görüntüleyin.</p>
@@ -130,13 +183,55 @@ export default function AdminTeamsPage() {
                     </div>
                 </div>
 
+                {/* Status Filter Tabs */}
+                <div className="mb-4 flex items-center gap-2 flex-wrap">
+                    {([['all', 'Tümü'], ['active', 'Aktif'], ['frozen', 'Dondurulmuş'], ['deleted', 'Silinmiş']] as const).map(([key, label]) => (
+                        <button
+                            key={key}
+                            onClick={() => setStatusFilter(key)}
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all border ${
+                                statusFilter === key
+                                    ? key === 'deleted' ? 'bg-red-500/10 border-red-500/30 text-red-400'
+                                    : key === 'frozen' ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                                    : 'bg-violet-500/10 border-violet-500/30 text-violet-400'
+                                    : 'bg-white/[0.02] border-white/[0.06] text-white/40 hover:text-white/70 hover:bg-white/[0.05]'
+                            }`}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Bulk Action Bar */}
+                {selectedTeams.length > 0 && (
+                    <div className="mb-4 flex items-center gap-3 p-3 rounded-xl bg-violet-500/5 border border-violet-500/20 animate-in fade-in">
+                        <span className="text-xs font-medium text-violet-300">
+                            {selectedTeams.length} takım seçili
+                        </span>
+                        <div className="flex items-center gap-2 ml-auto">
+                            <button onClick={() => { setBulkAction('freeze'); setBulkConfirmOpen(true) }} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 border border-amber-500/20 text-amber-400 hover:bg-amber-500/20 transition-all">Toplu Dondur</button>
+                            <button onClick={() => { setBulkAction('unfreeze'); setBulkConfirmOpen(true) }} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20 transition-all">Toplu Çöz</button>
+                            <button onClick={() => { setBulkAction('delete'); setBulkConfirmOpen(true) }} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-all">Toplu Sil</button>
+                            <button onClick={() => setSelectedTeams([])} className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/40 hover:text-white/70 transition-all">Seçimi Temizle</button>
+                        </div>
+                    </div>
+                )}
+
                 {/* Teams Table */}
                 <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead>
                                 <tr className="border-b border-white/[0.04] bg-white/[0.01]">
-                                    <th className="px-6 py-4 text-left text-[11px] font-semibold text-white/40 uppercase tracking-wider">Takım Adı</th>
+                                    <th className="px-4 py-4 text-left">
+                                        <input
+                                            type="checkbox"
+                                            checked={teams.length > 0 && selectedTeams.length === teams.length}
+                                            onChange={(e) => setSelectedTeams(e.target.checked ? teams.map(t => t.id) : [])}
+                                            className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-violet-500 focus:ring-violet-500/50 cursor-pointer"
+                                        />
+                                    </th>
+                                    <th className="px-4 py-4 text-left text-[11px] font-semibold text-white/40 uppercase tracking-wider">Takım Adı</th>
                                     <th className="px-6 py-4 text-left text-[11px] font-semibold text-white/40 uppercase tracking-wider">Sahip</th>
                                     <th className="px-6 py-4 text-center text-[11px] font-semibold text-white/40 uppercase tracking-wider">Üyeler</th>
                                     <th className="px-6 py-4 text-center text-[11px] font-semibold text-white/40 uppercase tracking-wider">Durum</th>
@@ -147,24 +242,34 @@ export default function AdminTeamsPage() {
                             <tbody className="divide-y divide-white/[0.03]">
                                 {loading && teams.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="px-6 py-12 text-center">
+                                        <td colSpan={8} className="px-6 py-12 text-center">
                                             <div className="inline-block w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
                                         </td>
                                     </tr>
                                 ) : teams.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="px-6 py-12 text-center text-sm text-white/30">
+                                        <td colSpan={8} className="px-6 py-12 text-center text-sm text-white/30">
                                             Aramanıza uygun takım bulunamadı.
                                         </td>
                                     </tr>
                                 ) : (
                                     teams.map((team) => (
-                                        <tr key={team.id} className={`hover:bg-white/[0.02] transition-colors group ${team.status === 'deleted' ? 'opacity-50 grayscale' : ''}`}>
-                                            <td className="px-6 py-4">
+                                        <tr key={team.id} className={`hover:bg-white/[0.02] transition-colors group ${team.status === 'deleted' ? 'opacity-60' : ''}`}>
+                                            <td className="px-4 py-4">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedTeams.includes(team.id)}
+                                                    onChange={(e) => setSelectedTeams(prev => e.target.checked ? [...prev, team.id] : prev.filter(id => id !== team.id))}
+                                                    className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-violet-500 focus:ring-violet-500/50 cursor-pointer"
+                                                />
+                                            </td>
+                                            <td className="px-4 py-4">
                                                 <div className="flex items-center gap-3">
                                                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-semibold border ${
                                                         team.status === 'deleted' 
                                                             ? 'bg-red-500/10 border-red-500/20 text-red-400' 
+                                                            : team.status === 'frozen'
+                                                            ? 'bg-amber-500/10 border-amber-500/20 text-amber-400'
                                                             : 'bg-gradient-to-br from-violet-500/20 to-purple-500/20 border-white/[0.08] text-violet-300'
                                                     }`}>
                                                         {team.name.charAt(0).toUpperCase()}
@@ -205,13 +310,29 @@ export default function AdminTeamsPage() {
                                                 )}
                                                 {team.status === 'frozen' && (
                                                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                                                        Dondurulmuş
+                                                        🧊 Dondurulmuş
                                                     </span>
                                                 )}
                                                 {team.status === 'deleted' && (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-red-500/10 text-red-400 border border-red-500/20">
-                                                        Silinmiş
-                                                    </span>
+                                                    <div className="flex flex-col items-center gap-1">
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-red-500/10 text-red-400 border border-red-500/20">
+                                                            Silinmiş
+                                                        </span>
+                                                        {(() => {
+                                                            const days = getDaysRemaining(team.deleted_at)
+                                                            if (days === null) return null
+                                                            return (
+                                                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold ${
+                                                                    days <= 7 ? 'bg-red-500/20 text-red-300 animate-pulse' : 'bg-orange-500/10 text-orange-400/80'
+                                                                }`}>
+                                                                    <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                                    </svg>
+                                                                    {days === 0 ? 'Bugün silinecek' : `${days} gün kaldı`}
+                                                                </span>
+                                                            )
+                                                        })()}
+                                                    </div>
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 text-xs text-white/40">
@@ -328,13 +449,29 @@ export default function AdminTeamsPage() {
                                  modalAction === 'restore' ? 'Takımı Kurtar' :
                                  modalAction === 'freeze' ? 'Takımı Dondur' : 'Takımın Buzunu Çöz'}
                             </h3>
-                            <p className="text-sm text-white/60 mb-6 leading-relaxed">
+                            <p className="text-sm text-white/60 mb-4 leading-relaxed">
                                 <strong className="text-white/90">{selectedTeam.name}</strong> adlı takımı{' '}
-                                {modalAction === 'delete' ? 'silmek üzeresiniz. Bu işlem takımı arayüzden ve kullanıcılardan tamamen gizleyecektir.' :
-                                 modalAction === 'restore' ? 'kurtarmak üzeresiniz. Takım yeniden erişilebilir hale gelecektir.' :
+                                {modalAction === 'delete' ? 'silmek üzeresiniz.' :
+                                 modalAction === 'restore' ? 'kurtarmak üzeresiniz. Takım ve tüm ilişkili veriler (görevler, kolonlar) yeniden erişilebilir hale gelecektir.' :
                                  modalAction === 'freeze' ? 'dondurmak üzeresiniz. Kullanıcılar takımı görebilecek ancak sadece salt-okunur (read-only) erişime sahip olacaktır. Hiçbir veriyi değiştiremezler.' : 'çözmek üzeresiniz. Kullanıcılar tekrar işlem yapabilecektir.'}
-                                 Emin misiniz?
+                                 {' '}Emin misiniz?
                             </p>
+                            
+                            {modalAction === 'delete' && (
+                                <div className="mb-5 p-3 rounded-xl bg-red-500/5 border border-red-500/10">
+                                    <div className="flex items-start gap-2">
+                                        <svg className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                                        </svg>
+                                        <div>
+                                            <p className="text-xs font-semibold text-red-400 mb-1">Dikkat: Kademeli Silme (Cascade)</p>
+                                            <p className="text-xs text-red-400/70 leading-relaxed">
+                                                Bu işlem takıma ait <strong>tüm görevleri</strong> ve <strong>tüm kolonları</strong> da soft-delete ile işaretleyecektir. Veriler korunur ve admin tarafından geri alınabilir.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="flex justify-end gap-3">
                                 <button
@@ -359,6 +496,41 @@ export default function AdminTeamsPage() {
                                         </svg>
                                     )}
                                     Onayla ve {modalAction === 'delete' ? 'Sil' : modalAction === 'restore' ? 'Kurtar' : modalAction === 'freeze' ? 'Dondur' : 'Çöz'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Bulk Action Confirm Modal */}
+            {bulkConfirmOpen && bulkAction && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center">
+                    <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => { setBulkConfirmOpen(false); setBulkAction(null) }} />
+                    <div className="relative w-full max-w-md bg-[#121214] border border-white/[0.08] rounded-2xl p-6 shadow-2xl overflow-hidden">
+                        <div className={`absolute -top-24 -right-24 w-48 h-48 rounded-full blur-[64px] pointer-events-none ${
+                            bulkAction === 'delete' ? 'bg-red-500/20' : bulkAction === 'freeze' ? 'bg-amber-500/20' : 'bg-emerald-500/20'
+                        }`} />
+                        <div className="relative z-10">
+                            <h3 className="text-xl font-bold text-white mb-2">
+                                Toplu İşlem: {bulkAction === 'freeze' ? 'Dondur' : bulkAction === 'unfreeze' ? 'Çöz' : 'Sil'}
+                            </h3>
+                            <p className="text-sm text-white/60 mb-6 leading-relaxed">
+                                <strong className="text-white/90">{selectedTeams.length}</strong> takım üzerinde toplu <strong className="text-white/90">{bulkAction === 'freeze' ? 'dondurma' : bulkAction === 'unfreeze' ? 'çözme' : 'silme'}</strong> işlemi yapılacak. Bu işlem geri alınabilir. Devam etmek istiyor musunuz?
+                            </p>
+                            <div className="flex justify-end gap-3">
+                                <button onClick={() => { setBulkConfirmOpen(false); setBulkAction(null) }} disabled={actionLoading} className="px-4 py-2 rounded-xl text-sm font-medium text-white/60 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-50">İptal</button>
+                                <button
+                                    onClick={handleBulkAction}
+                                    disabled={actionLoading}
+                                    className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors flex items-center gap-2 ${
+                                        bulkAction === 'delete' ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20'
+                                        : bulkAction === 'freeze' ? 'bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 border border-amber-500/20'
+                                        : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20'
+                                    } disabled:opacity-50`}
+                                >
+                                    {actionLoading && <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>}
+                                    Onayla ({selectedTeams.length} takım)
                                 </button>
                             </div>
                         </div>

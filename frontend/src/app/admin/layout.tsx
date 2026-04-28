@@ -47,6 +47,12 @@ export default function AdminLayout({
                                     Dashboard
                                 </Link>
                                 <Link 
+                                    href="/admin/users" 
+                                    className={`transition ${pathname.startsWith('/admin/users') ? 'text-violet-400' : 'text-white/50 hover:text-white/80'}`}
+                                >
+                                    Kullanıcılar
+                                </Link>
+                                <Link 
                                     href="/admin/teams" 
                                     className={`transition ${pathname.startsWith('/admin/teams') ? 'text-violet-400' : 'text-white/50 hover:text-white/80'}`}
                                 >

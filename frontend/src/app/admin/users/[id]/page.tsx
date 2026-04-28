@@ -15,7 +15,10 @@ interface UserDetailData {
         is_active: boolean;
         is_superuser: boolean;
         created_at: string;
+        team_count: number;
     };
+    created_tasks_count: number;
+    last_login_at: string | null;
     teams: any[];
     activities: AdminLogItem[];
 }
@@ -160,6 +163,34 @@ export default function AdminUserDetailPage() {
                     </div>
                 </div>
 
+                {/* Stats Row */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-5 flex flex-col">
+                        <span className="text-white/40 text-xs font-medium uppercase tracking-wider mb-2">Kayıt Tarihi</span>
+                        <span className="text-white text-lg font-semibold">
+                            {user.created_at ? new Date(user.created_at).toLocaleDateString('tr-TR') : 'Bilinmiyor'}
+                        </span>
+                    </div>
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-5 flex flex-col">
+                        <span className="text-white/40 text-xs font-medium uppercase tracking-wider mb-2">Son Giriş</span>
+                        <span className="text-white text-lg font-semibold">
+                            {data.last_login_at ? new Date(data.last_login_at).toLocaleDateString('tr-TR') : 'Bilinmiyor'}
+                        </span>
+                    </div>
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-5 flex flex-col">
+                        <span className="text-white/40 text-xs font-medium uppercase tracking-wider mb-2">Oluşturduğu Görevler</span>
+                        <span className="text-white text-lg font-semibold">
+                            {data.created_tasks_count}
+                        </span>
+                    </div>
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-5 flex flex-col">
+                        <span className="text-white/40 text-xs font-medium uppercase tracking-wider mb-2">Aktif Takımlar</span>
+                        <span className="text-white text-lg font-semibold">
+                            {user.team_count}
+                        </span>
+                    </div>
+                </div>
+
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                     {/* Teams Section */}
                     <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-6">
@@ -170,7 +201,12 @@ export default function AdminUserDetailPage() {
                                     <div key={team.id} className="p-4 rounded-xl border border-white/[0.04] bg-white/[0.02] flex items-center justify-between hover:bg-white/[0.04] transition-colors">
                                         <div>
                                             <h3 className="font-medium text-white/90">{team.name}</h3>
-                                            <p className="text-xs text-white/40 mt-1">Sahibi: {team.owner?.full_name || team.owner?.email || 'Bilinmiyor'}</p>
+                                            <div className="flex flex-col gap-1 mt-1">
+                                                <p className="text-xs text-white/40">Sahibi: {team.owner?.full_name || team.owner?.email || 'Bilinmiyor'}</p>
+                                                <p className="text-xs text-violet-400 font-medium">
+                                                    Takım Rolü: <span className="capitalize">{team.role === 'owner' ? 'Sahibi' : team.role === 'admin' ? 'Yönetici' : 'Üye'}</span>
+                                                </p>
+                                            </div>
                                         </div>
                                         <div className="flex items-center gap-4 text-sm">
                                             <div className="flex flex-col items-center">

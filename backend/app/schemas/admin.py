@@ -10,6 +10,7 @@ class AdminUser(BaseModel):
     is_active: bool
     is_superuser: bool
     created_at: Optional[datetime] = None
+    team_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -34,6 +35,8 @@ class AdminTeamListItem(BaseModel):
     task_count: int
     created_at: datetime
     status: str
+    role: Optional[str] = None
+    deleted_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -119,3 +122,5 @@ class AdminUserDetailResponse(BaseModel):
     user: AdminUser
     teams: List[AdminTeamListItem]
     activities: List[AdminLogItem]
+    created_tasks_count: int = 0
+    last_login_at: Optional[datetime] = None

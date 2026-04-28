@@ -122,7 +122,11 @@ async def admin_list_users(
     """List all users with their superuser status (paginated)."""
     offset = (page - 1) * size
 
-    query = select(User)
+    query = (
+        select(User, func.count(TeamMember.team_id).label("team_count"))
+        .outerjoin(TeamMember, User.id == TeamMember.user_id)
+        .group_by(User.id)
+    )
     
     if search:
         query = query.where(
@@ -147,7 +151,7 @@ async def admin_list_users(
     result = await db.execute(
         query.order_by(User.created_at.desc()).offset(offset).limit(size)
     )
-    users = result.scalars().all()
+    users_with_counts = result.all()
 
     items = [
         {
@@ -157,8 +161,9 @@ async def admin_list_users(
             "is_active": u.is_active,
             "is_superuser": u.is_superuser,
             "created_at": u.created_at,
+            "team_count": team_count,
         }
-        for u in users
+        for u, team_count in users_with_counts
     ]
 
     return AdminUserListResponse(
@@ -182,11 +187,11 @@ async def admin_get_user_detail(
 
     # Get user's teams
     teams_result = await db.execute(
-        select(Team).join(TeamMember).where(TeamMember.user_id == user_id).options(selectinload(Team.owner))
+        select(Team, TeamMember.role).join(TeamMember).where(TeamMember.user_id == user_id).options(selectinload(Team.owner))
     )
-    db_teams = teams_result.scalars().all()
+    db_teams_roles = teams_result.all()
     teams = []
-    for t in db_teams:
+    for t, role in db_teams_roles:
         member_count = (await db.execute(select(func.count(TeamMember.id)).where(TeamMember.team_id == t.id))).scalar() or 0
         task_count = (await db.execute(select(func.count(Task.id)).where(Task.team_id == t.id))).scalar() or 0
         teams.append(AdminTeamListItem(
@@ -200,8 +205,12 @@ async def admin_get_user_detail(
             member_count=member_count,
             task_count=task_count,
             created_at=t.created_at,
-            status=getattr(t, "status", "active")
+            status=getattr(t, "status", "active"),
+            role=str(role.value if hasattr(role, 'value') else role)
         ))
+
+    # Get user's created tasks count
+    created_tasks_count = (await db.execute(select(func.count(Task.id)).where(Task.created_by_id == user_id))).scalar() or 0
 
     # Get user's recent activities
     activity_query = (
@@ -238,9 +247,12 @@ async def admin_get_user_detail(
             "is_active": user.is_active,
             "is_superuser": user.is_superuser,
             "created_at": user.created_at,
+            "team_count": len(teams),
         },
         teams=teams,
-        activities=activities
+        activities=activities,
+        created_tasks_count=created_tasks_count,
+        last_login_at=user.last_login_at
     )
 
 @router.post("/users/bulk-action")
@@ -493,7 +505,8 @@ async def admin_list_teams(
             member_count=member_count,
             task_count=task_count,
             created_at=t.created_at,
-            status=getattr(t, "status", "active")
+            status=getattr(t, "status", "active"),
+            deleted_at=getattr(t, "deleted_at", None)
         ))
         
     return AdminTeamListResponse(
@@ -593,53 +606,125 @@ async def admin_get_team_detail(
 async def admin_delete_team(
     team_id: str,
     admin: Annotated[User, Depends(require_superuser)],
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     redis_client: redis.Redis = Depends(get_redis)
 ):
-    """Soft delete a team (application-level block)."""
+    """Soft delete a team and cascade to tasks, columns."""
     result = await db.execute(select(Team).where(Team.id == team_id))
     team = result.scalar_one_or_none()
     
     if not team:
         raise HTTPException(status_code=404, detail="Takım bulunamadı")
-        
-    team.status = "deleted"
     
-    # Audit log
+    if team.status == "deleted":
+        raise HTTPException(status_code=400, detail="Bu takım zaten silinmiş durumda")
+        
+    now = datetime.utcnow()
+    
+    # 1. Soft-delete the team
+    team.status = "deleted"
+    team.deleted_at = now
+    db.add(team)
+    
+    # 2. Soft-delete all tasks belonging to this team
+    tasks_result = await db.execute(
+        select(Task).where(Task.team_id == team_id, Task.deleted_at.is_(None))
+    )
+    tasks = tasks_result.scalars().all()
+    for task in tasks:
+        task.deleted_at = now
+        db.add(task)
+    
+    # 3. Soft-delete all columns belonging to this team
+    columns_result = await db.execute(
+        select(Column).where(Column.team_id == team_id, Column.deleted_at.is_(None))
+    )
+    columns = columns_result.scalars().all()
+    for col in columns:
+        col.deleted_at = now
+        db.add(col)
+    
+    # Audit log with cascade details
     audit_log = ActivityLog(
         team_id=team.id,
         user_id=admin.id,
         action="admin_team_deleted",
         entity_type="team",
-        entity_id=team.id
+        entity_id=team.id,
+        metadata_={
+            "team_name": team.name,
+            "tasks_affected": len(tasks),
+            "columns_affected": len(columns),
+        }
     )
     db.add(audit_log)
-    db.add(team)
     await db.commit()
     
-    try:
-        await redis_client.delete("admin:stats:summary")
-    except Exception as e:
-        print(f"Redis cache delete error: {e}")
+    invalidate_admin_stats_cache(background_tasks)
     
-    return {"message": "Team deleted successfully", "status": team.status}
+    return {
+        "message": f"Takım başarıyla silindi. {len(tasks)} görev, {len(columns)} kolon etkilendi.",
+        "status": team.status,
+        "tasks_affected": len(tasks),
+        "columns_affected": len(columns),
+    }
 
 
 @router.post("/teams/{team_id}/restore")
 async def admin_restore_team(
     team_id: str,
     admin: Annotated[User, Depends(require_superuser)],
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     redis_client: redis.Redis = Depends(get_redis)
 ):
-    """Restore a soft deleted team."""
+    """Restore a soft deleted team and cascade-restore tasks, columns."""
     result = await db.execute(select(Team).where(Team.id == team_id))
     team = result.scalar_one_or_none()
     
     if not team:
         raise HTTPException(status_code=404, detail="Takım bulunamadı")
-        
+    
+    if team.status != "deleted":
+        raise HTTPException(status_code=400, detail="Bu takım silinmiş durumda değil")
+    
+    deleted_at_threshold = team.deleted_at
+    
+    # 1. Restore the team
     team.status = "active"
+    team.deleted_at = None
+    db.add(team)
+    
+    # 2. Restore tasks that were deleted at the same time as the team
+    tasks_restored = 0
+    if deleted_at_threshold:
+        tasks_result = await db.execute(
+            select(Task).where(
+                Task.team_id == team_id,
+                Task.deleted_at == deleted_at_threshold
+            )
+        )
+        tasks = tasks_result.scalars().all()
+        for task in tasks:
+            task.deleted_at = None
+            db.add(task)
+        tasks_restored = len(tasks)
+    
+    # 3. Restore columns that were deleted at the same time as the team
+    columns_restored = 0
+    if deleted_at_threshold:
+        columns_result = await db.execute(
+            select(Column).where(
+                Column.team_id == team_id,
+                Column.deleted_at == deleted_at_threshold
+            )
+        )
+        columns = columns_result.scalars().all()
+        for col in columns:
+            col.deleted_at = None
+            db.add(col)
+        columns_restored = len(columns)
     
     # Audit log
     audit_log = ActivityLog(
@@ -647,18 +732,24 @@ async def admin_restore_team(
         user_id=admin.id,
         action="admin_team_restored",
         entity_type="team",
-        entity_id=team.id
+        entity_id=team.id,
+        metadata_={
+            "team_name": team.name,
+            "tasks_restored": tasks_restored,
+            "columns_restored": columns_restored,
+        }
     )
     db.add(audit_log)
-    db.add(team)
     await db.commit()
     
-    try:
-        await redis_client.delete("admin:stats:summary")
-    except Exception as e:
-        print(f"Redis cache delete error: {e}")
+    invalidate_admin_stats_cache(background_tasks)
     
-    return {"message": "Team restored successfully", "status": team.status}
+    return {
+        "message": f"Takım başarıyla kurtarıldı. {tasks_restored} görev, {columns_restored} kolon geri yüklendi.",
+        "status": team.status,
+        "tasks_restored": tasks_restored,
+        "columns_restored": columns_restored,
+    }
 
 
 @router.patch("/teams/{team_id}/freeze")
@@ -666,15 +757,19 @@ async def admin_freeze_team(
     team_id: str,
     freeze_update: AdminTeamFreezeUpdate,
     admin: Annotated[User, Depends(require_superuser)],
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     redis_client: redis.Redis = Depends(get_redis)
 ):
     """Freeze or unfreeze a team."""
-    result = await db.execute(select(Team).where(Team.id == team_id))
+    result = await db.execute(select(Team).where(Team.id == team_id).options(selectinload(Team.members)))
     team = result.scalar_one_or_none()
     
     if not team:
         raise HTTPException(status_code=404, detail="Takım bulunamadı")
+    
+    if team.status == "deleted":
+        raise HTTPException(status_code=400, detail="Silinmiş takımlar dondurulup çözülemez. Önce kurtarma işlemi yapın.")
         
     team.status = "frozen" if freeze_update.is_frozen else "active"
     
@@ -684,15 +779,45 @@ async def admin_freeze_team(
         user_id=admin.id,
         action="admin_team_frozen" if freeze_update.is_frozen else "admin_team_unfrozen",
         entity_type="team",
-        entity_id=team.id
+        entity_id=team.id,
+        metadata_={"team_name": team.name}
     )
     db.add(audit_log)
     db.add(team)
     await db.commit()
     
-    try:
-        await redis_client.delete("admin:stats:summary")
-    except Exception as e:
-        print(f"Redis cache delete error: {e}")
+    invalidate_admin_stats_cache(background_tasks)
     
-    return {"message": "Team freeze status updated", "status": team.status}
+    # Collect member emails and dispatch notification (async Celery task)
+    member_emails = []
+    for member in team.members:
+        if member.user and hasattr(member.user, "email"):
+            member_emails.append(member.user.email)
+    
+    if member_emails:
+        from app.workers.team_tasks import send_team_freeze_notification
+        send_team_freeze_notification.delay(
+            team_name=team.name,
+            team_id=str(team.id),
+            is_frozen=freeze_update.is_frozen,
+            member_emails=member_emails,
+        )
+    
+    action_label = "donduruldu" if freeze_update.is_frozen else "çözüldü"
+    return {
+        "message": f"Takım başarıyla {action_label}. {len(member_emails)} üyeye bildirim gönderildi.",
+        "status": team.status,
+    }
+
+
+@router.post("/teams/purge")
+async def admin_purge_deleted_teams(
+    admin: Annotated[User, Depends(require_superuser)],
+):
+    """Manually trigger auto-purge of teams deleted more than 30 days ago."""
+    from app.workers.team_tasks import auto_purge_deleted_teams
+    task = auto_purge_deleted_teams.delay()
+    return {
+        "message": "Otomatik temizleme görevi başlatıldı. Sonuçlar sistem kayıtlarında görünecektir.",
+        "task_id": task.id,
+    }

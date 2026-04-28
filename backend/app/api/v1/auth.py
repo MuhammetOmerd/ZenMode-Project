@@ -132,6 +132,12 @@ async def login(
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
 
+    # Update last login
+    from datetime import datetime
+    user.last_login_at = datetime.utcnow()
+    db.add(user)
+    await db.commit()
+
     return Token(access_token=access_token)
 
 

@@ -983,6 +983,7 @@ export interface AdminUser {
     is_active: boolean
     is_superuser: boolean
     created_at: string | null
+    team_count: number
 }
 
 export interface AdminUserListResponse {
@@ -1017,6 +1018,8 @@ export interface AdminTeamListItem {
     member_count: number
     task_count: number
     created_at: string
+    role?: string
+    deleted_at?: string | null
 }
 
 export interface AdminTeamListResponse {
