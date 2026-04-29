@@ -1176,5 +1176,12 @@ export const adminApi = {
             headers: { Authorization: `Bearer ${token}` },
         })
         return response.data
+    },
+    settingsHistory: async (token: string, params?: { page?: number; size?: number }): Promise<AdminAuditLogListResponse> => {
+        const response = await api.get<AdminAuditLogListResponse>('/admin/settings/history', {
+            headers: { Authorization: `Bearer ${token}` },
+            params
+        })
+        return response.data
     }
 }

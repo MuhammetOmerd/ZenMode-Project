@@ -913,28 +913,45 @@ async def admin_get_audit_logs(
 async def admin_get_settings(
     _admin: Annotated[User, Depends(require_superuser)],
     db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis)
 ):
-    """Get system settings."""
+    """Get system settings with Redis caching."""
+    cache_key = "system:settings"
+    try:
+        cached_data = await redis_client.get(cache_key)
+        if cached_data:
+            return json.loads(cached_data)
+    except Exception as e:
+        print(f"Redis cache error: {e}")
+
     result = await db.execute(select(SystemSettings).where(SystemSettings.key == "global_settings"))
     settings_obj = result.scalar_one_or_none()
     
+    current_values = {
+        "registration_enabled": True,
+        "max_teams_per_user": 5,
+        "ai_features_enabled": True,
+        "announcement_message": None
+    }
+    
     if settings_obj and settings_obj.value:
-        return AdminSettingsResponse(**settings_obj.value)
+        current_values.update(settings_obj.value)
         
-    return AdminSettingsResponse(
-        registration_enabled=True,
-        max_teams_per_user=5,
-        ai_features_enabled=True,
-        announcement_message=None
-    )
+    try:
+        await redis_client.set(cache_key, json.dumps(current_values))
+    except Exception as e:
+        print(f"Redis cache save error: {e}")
+        
+    return AdminSettingsResponse(**current_values)
 
 @router.patch("/settings", response_model=AdminSettingsResponse)
 async def admin_update_settings(
     settings_update: AdminSettingsUpdate,
     admin: Annotated[User, Depends(require_superuser)],
     db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis)
 ):
-    """Update system settings."""
+    """Update system settings, update cache, and broadcast."""
     result = await db.execute(select(SystemSettings).where(SystemSettings.key == "global_settings"))
     settings_obj = result.scalar_one_or_none()
     
@@ -975,4 +992,57 @@ async def admin_update_settings(
     
     await db.commit()
     
+    # Update cache and broadcast
+    cache_key = "system:settings"
+    try:
+        await redis_client.set(cache_key, json.dumps(current_values))
+        message = {
+            "type": "system.settings_updated",
+            "payload": current_values
+        }
+        await redis_client.publish("zenmode:system:broadcast", json.dumps(message))
+    except Exception as e:
+        print(f"Redis cache update/publish error: {e}")
+    
     return AdminSettingsResponse(**current_values)
+
+@router.get("/settings/history", response_model=AdminAuditLogListResponse)
+async def admin_settings_history(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    page: int = 1,
+    size: int = 20,
+):
+    """Get history of system settings updates."""
+    query = (
+        select(AdminAuditLog, User.email.label("admin_email"))
+        .outerjoin(User, AdminAuditLog.admin_user_id == User.id)
+        .where(AdminAuditLog.action == "admin_settings_updated")
+    )
+    
+    count_query = select(func.count()).select_from(query.subquery())
+    total_count = (await db.execute(count_query)).scalar() or 0
+    
+    query = query.order_by(AdminAuditLog.created_at.desc()).offset((page - 1) * size).limit(size)
+    result = await db.execute(query)
+    rows = result.all()
+    
+    items = []
+    for log, email in rows:
+        items.append(AdminAuditLogItem(
+            id=str(log.id),
+            admin_user_id=str(log.admin_user_id),
+            action=log.action,
+            target_type=log.target_type,
+            target_id=str(log.target_id),
+            detail=log.detail,
+            created_at=log.created_at,
+            admin_email=email
+        ))
+        
+    return AdminAuditLogListResponse(
+        items=items,
+        total=total_count,
+        page=page,
+        size=size
+    )

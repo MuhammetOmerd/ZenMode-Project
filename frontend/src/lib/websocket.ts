@@ -97,6 +97,12 @@ export class ZenSocket {
         const msg: WsMessage = JSON.parse(event.data)
         // pong is handled silently (heartbeat ACK)
         if ((msg as unknown as { type: string }).type === 'pong') return
+        
+        // Dispatch globally for components not using hooks
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(msg.type, { detail: msg.payload }))
+        }
+
         const handlers = this.handlers.get(msg.type)
         if (handlers) {
           handlers.forEach((h) => h(msg.payload, msg.user_id))

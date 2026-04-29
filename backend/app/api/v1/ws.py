@@ -156,6 +156,7 @@ async def _redis_listener(team_id: str) -> None:
     )
     pubsub = client.pubsub()
     await pubsub.subscribe(f"zenmode:team:{team_id}")
+    await pubsub.subscribe("zenmode:system:broadcast")
     try:
         async for message in pubsub.listen():
             # Stop if nobody is listening anymore
@@ -168,6 +169,7 @@ async def _redis_listener(team_id: str) -> None:
     finally:
         with contextlib.suppress(Exception):
             await pubsub.unsubscribe(f"zenmode:team:{team_id}")
+            await pubsub.unsubscribe("zenmode:system:broadcast")
             await pubsub.aclose()
             await client.aclose()
         _listener_tasks.pop(team_id, None)

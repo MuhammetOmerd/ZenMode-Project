@@ -1,8 +1,0 @@
-özellik(admin): Sistem ayarları sayfası ve backend entegrasyonu eklendi
-
-- Yeni SystemSettings model ve PostgreSQL JSONB tablosu oluşturuldu.
-- GET ve PATCH /api/v1/admin/settings endpointleri eklendi.
-- Admin action enum içerisine UPDATE_SETTINGS log eylemi dahil edildi.
-- frontend/src/app/admin/settings sayfasına aç/kapat butonları ve input formları eklendi.
-- Admin arayüzü yan menüsüne (sidebar) "Ayarlar" yönlendirmesi eklendi.
-- Veritabanı modeli için Alembic migrasyonu üretildi.

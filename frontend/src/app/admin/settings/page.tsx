@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { adminApi, AdminSettings, AdminSettingsUpdate } from '@/lib/api'
+import { adminApi, AdminSettings, AdminSettingsUpdate, AdminAuditLogItem } from '@/lib/api'
 import { useAdminStore } from '@/stores/admin-store'
 
 export default function AdminSettingsPage() {
@@ -10,6 +10,7 @@ export default function AdminSettingsPage() {
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
+    const [history, setHistory] = useState<AdminAuditLogItem[]>([])
 
     const [formState, setFormState] = useState<AdminSettingsUpdate>({
         registration_enabled: true,
@@ -23,7 +24,10 @@ export default function AdminSettingsPage() {
 
         const fetchSettings = async () => {
             try {
-                const data = await adminApi.getSettings(token)
+                const [data, historyData] = await Promise.all([
+                    adminApi.getSettings(token),
+                    adminApi.settingsHistory(token, { size: 10 })
+                ])
                 setSettings(data)
                 setFormState({
                     registration_enabled: data.registration_enabled,
@@ -31,9 +35,10 @@ export default function AdminSettingsPage() {
                     ai_features_enabled: data.ai_features_enabled,
                     announcement_message: data.announcement_message || ''
                 })
+                setHistory(historyData.items)
             } catch (error) {
-                console.error("Failed to fetch settings:", error)
-                showToast("Ayarlar yüklenirken bir hata oluştu.", "error")
+                console.error("Failed to fetch settings or history:", error)
+                showToast("Veriler yüklenirken bir hata oluştu.", "error")
             } finally {
                 setLoading(false)
             }
@@ -61,6 +66,10 @@ export default function AdminSettingsPage() {
             const updated = await adminApi.updateSettings(token, updateData)
             setSettings(updated)
             showToast("Ayarlar başarıyla güncellendi.", "success")
+            
+            // Refresh history
+            const historyData = await adminApi.settingsHistory(token, { size: 10 })
+            setHistory(historyData.items)
         } catch (error) {
             console.error("Failed to update settings:", error)
             showToast("Ayarlar güncellenirken bir hata oluştu.", "error")
@@ -172,6 +181,44 @@ export default function AdminSettingsPage() {
                     </button>
                 </div>
             </form>
+
+            <div className="mt-12">
+                <h2 className="text-lg font-medium text-white mb-4">Geçmiş Değişiklikler</h2>
+                <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm overflow-hidden">
+                    {history.length > 0 ? (
+                        <table className="w-full text-left text-sm text-white/70">
+                            <thead className="bg-white/[0.02] text-xs uppercase text-white/50 border-b border-white/[0.06]">
+                                <tr>
+                                    <th className="px-6 py-4 font-medium">Tarih</th>
+                                    <th className="px-6 py-4 font-medium">Yönetici</th>
+                                    <th className="px-6 py-4 font-medium">Detay</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/[0.06]">
+                                {history.map((log) => (
+                                    <tr key={log.id} className="hover:bg-white/[0.02] transition-colors">
+                                        <td className="px-6 py-4 whitespace-nowrap">
+                                            {new Date(log.created_at).toLocaleString('tr-TR')}
+                                        </td>
+                                        <td className="px-6 py-4 whitespace-nowrap">
+                                            {log.admin_email}
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="max-w-md truncate text-xs font-mono text-white/50 bg-white/[0.05] p-1.5 rounded">
+                                                {JSON.stringify(log.detail)}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    ) : (
+                        <div className="p-8 text-center text-sm text-white/50">
+                            Geçmiş ayar değişikliği bulunmuyor.
+                        </div>
+                    )}
+                </div>
+            </div>
 
             {/* Toast Notification */}
             {toast && (
