@@ -17,6 +17,7 @@ from app.models.team import Team, TeamMember
 from app.models.task import Task
 from app.models.column import Column
 from app.models.activity_log import ActivityLog
+from app.models.admin_audit_log import AdminAuditLog
 from app.schemas.admin import (
     AdminTeamListResponse,
     AdminTeamDetailResponse,
@@ -29,9 +30,21 @@ from app.schemas.admin import (
     AdminUserListResponse,
     AdminUserUpdate,
     BulkActionRequest,
-    AdminUserDetailResponse
+    AdminUserDetailResponse,
+    AdminAuditLogListResponse,
+    AdminAuditLogItem
 )
 from app.workers.email_tasks import send_account_status_email
+
+def log_admin_action(db: AsyncSession, admin_id: str, action: str, target_type: str, target_id: str, detail: Optional[dict] = None):
+    log = AdminAuditLog(
+        admin_user_id=str(admin_id),
+        action=action,
+        target_type=target_type,
+        target_id=str(target_id),
+        detail=detail or {}
+    )
+    db.add(log)
 
 router = APIRouter()
 
@@ -310,6 +323,7 @@ async def admin_bulk_user_action(
                 metadata_={"email": user.email, "bulk": True}
             )
             db.add(audit_log)
+            log_admin_action(db, str(admin.id), audit_action, "user", str(user.id), {"email": user.email, "bulk": True})
             
             # Send simulated email asynchronously
             is_active_change = user.is_active if request.action in ["suspend", "activate"] else None
@@ -401,15 +415,17 @@ async def update_user(
         changes_made = True
         
         # Log active status change
+        action_name = "admin_user_activated" if user.is_active else "admin_user_suspended"
         audit_log = ActivityLog(
             user_id=admin.id,
-            action="admin_user_activated" if user.is_active else "admin_user_suspended",
+            action=action_name,
             entity_type="user",
             entity_id=user.id,
             team_id=user.id, # team_id is required by DB, using user.id as fallback or creating a dummy. Wait, let's look at ActivityLog model.
             metadata_={"email": user.email}
         )
         db.add(audit_log)
+        log_admin_action(db, str(admin.id), action_name, "user", str(user.id), {"email": user.email})
 
     if update_data.is_superuser is not None and update_data.is_superuser != user.is_superuser:
         if str(admin.id) == user_id:
@@ -421,15 +437,17 @@ async def update_user(
         changes_made = True
         
         # Log superuser status change
+        action_name = "admin_superuser_granted" if user.is_superuser else "admin_superuser_revoked"
         audit_log = ActivityLog(
             user_id=admin.id,
-            action="admin_superuser_granted" if user.is_superuser else "admin_superuser_revoked",
+            action=action_name,
             entity_type="user",
             entity_id=user.id,
             team_id=user.id, # team_id is required by DB. Wait, is team_id required?
             metadata_={"email": user.email}
         )
         db.add(audit_log)
+        log_admin_action(db, str(admin.id), action_name, "user", str(user.id), {"email": user.email})
 
     if changes_made:
         db.add(user)
@@ -659,6 +677,11 @@ async def admin_delete_team(
         }
     )
     db.add(audit_log)
+    log_admin_action(db, str(admin.id), "admin_team_deleted", "team", str(team.id), {
+        "team_name": team.name,
+        "tasks_affected": len(tasks),
+        "columns_affected": len(columns),
+    })
     await db.commit()
     
     invalidate_admin_stats_cache(background_tasks)
@@ -740,6 +763,11 @@ async def admin_restore_team(
         }
     )
     db.add(audit_log)
+    log_admin_action(db, str(admin.id), "admin_team_restored", "team", str(team.id), {
+        "team_name": team.name,
+        "tasks_restored": tasks_restored,
+        "columns_restored": columns_restored,
+    })
     await db.commit()
     
     invalidate_admin_stats_cache(background_tasks)
@@ -774,15 +802,17 @@ async def admin_freeze_team(
     team.status = "frozen" if freeze_update.is_frozen else "active"
     
     # Audit log
+    action_name = "admin_team_frozen" if freeze_update.is_frozen else "admin_team_unfrozen"
     audit_log = ActivityLog(
         team_id=team.id,
         user_id=admin.id,
-        action="admin_team_frozen" if freeze_update.is_frozen else "admin_team_unfrozen",
+        action=action_name,
         entity_type="team",
         entity_id=team.id,
         metadata_={"team_name": team.name}
     )
     db.add(audit_log)
+    log_admin_action(db, str(admin.id), action_name, "team", str(team.id), {"team_name": team.name})
     db.add(team)
     await db.commit()
     
@@ -821,3 +851,57 @@ async def admin_purge_deleted_teams(
         "message": "Otomatik temizleme görevi başlatıldı. Sonuçlar sistem kayıtlarında görünecektir.",
         "task_id": task.id,
     }
+
+
+@router.get("/audit-logs", response_model=AdminAuditLogListResponse)
+async def admin_get_audit_logs(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    page: int = 1,
+    size: int = 50,
+    admin_id: Optional[str] = None,
+    action: Optional[str] = None,
+    date_from: Optional[datetime] = None,
+    date_to: Optional[datetime] = None,
+):
+    """Get admin audit logs with filtering and pagination."""
+    query = (
+        select(AdminAuditLog, User.email.label("admin_email"))
+        .outerjoin(User, AdminAuditLog.admin_user_id == User.id)
+    )
+    
+    if admin_id:
+        query = query.where(AdminAuditLog.admin_user_id == admin_id)
+    if action:
+        query = query.where(AdminAuditLog.action == action)
+    if date_from:
+        query = query.where(AdminAuditLog.created_at >= date_from)
+    if date_to:
+        query = query.where(AdminAuditLog.created_at <= date_to)
+        
+    count_query = select(func.count()).select_from(query.subquery())
+    total_count = (await db.execute(count_query)).scalar() or 0
+    
+    query = query.order_by(AdminAuditLog.created_at.desc()).offset((page - 1) * size).limit(size)
+    result = await db.execute(query)
+    rows = result.all()
+    
+    items = []
+    for log, email in rows:
+        items.append(AdminAuditLogItem(
+            id=str(log.id),
+            admin_user_id=str(log.admin_user_id),
+            action=log.action,
+            target_type=log.target_type,
+            target_id=str(log.target_id),
+            detail=log.detail,
+            created_at=log.created_at,
+            admin_email=email
+        ))
+        
+    return AdminAuditLogListResponse(
+        items=items,
+        total=total_count,
+        page=page,
+        size=size
+    )

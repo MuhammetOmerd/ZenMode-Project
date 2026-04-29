@@ -64,6 +64,12 @@ export default function AdminLayout({
                                 >
                                     Sistem Kayıtları
                                 </Link>
+                                <Link 
+                                    href="/admin/audit-logs" 
+                                    className={`transition ${pathname.startsWith('/admin/audit-logs') ? 'text-violet-400' : 'text-white/50 hover:text-white/80'}`}
+                                >
+                                    Denetim Kayıtları
+                                </Link>
                             </nav>
                         </div>
                         <button

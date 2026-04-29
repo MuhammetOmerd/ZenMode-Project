@@ -124,3 +124,23 @@ class AdminUserDetailResponse(BaseModel):
     activities: List[AdminLogItem]
     created_tasks_count: int = 0
     last_login_at: Optional[datetime] = None
+
+class AdminAuditLogItem(BaseModel):
+    id: str
+    admin_user_id: str
+    action: str
+    target_type: str
+    target_id: str
+    detail: Optional[dict] = None
+    created_at: datetime
+    
+    admin_email: Optional[str] = None
+    target_name: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class AdminAuditLogListResponse(BaseModel):
+    items: List[AdminAuditLogItem]
+    total: int
+    page: int
+    size: int
