@@ -1081,6 +1081,20 @@ export interface AdminLogListResponse {
     size: number
 }
 
+export interface AdminSettings {
+    registration_enabled: boolean;
+    max_teams_per_user: number;
+    ai_features_enabled: boolean;
+    announcement_message: string | null;
+}
+
+export interface AdminSettingsUpdate {
+    registration_enabled?: boolean;
+    max_teams_per_user?: number;
+    ai_features_enabled?: boolean;
+    announcement_message?: string | null;
+}
+
 export const adminApi = {
     stats: async (token: string): Promise<AdminStats> => {
         const response = await api.get<AdminStats>('/admin/stats', {
@@ -1148,6 +1162,18 @@ export const adminApi = {
     restoreTeam: async (token: string, teamId: string): Promise<{ message: string, status: string }> => {
         const response = await api.post<{ message: string, status: string }>(`/admin/teams/${teamId}/restore`, null, {
             headers: { Authorization: `Bearer ${token}` }
+        })
+        return response.data
+    },
+    getSettings: async (token: string): Promise<AdminSettings> => {
+        const response = await api.get<AdminSettings>('/admin/settings', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    updateSettings: async (token: string, data: AdminSettingsUpdate): Promise<AdminSettings> => {
+        const response = await api.patch<AdminSettings>('/admin/settings', data, {
+            headers: { Authorization: `Bearer ${token}` },
         })
         return response.data
     }

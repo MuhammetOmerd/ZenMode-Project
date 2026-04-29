@@ -144,3 +144,15 @@ class AdminAuditLogListResponse(BaseModel):
     total: int
     page: int
     size: int
+
+class AdminSettingsUpdate(BaseModel):
+    registration_enabled: Optional[bool] = None
+    max_teams_per_user: Optional[int] = None
+    ai_features_enabled: Optional[bool] = None
+    announcement_message: Optional[str] = None
+
+class AdminSettingsResponse(BaseModel):
+    registration_enabled: bool
+    max_teams_per_user: int
+    ai_features_enabled: bool
+    announcement_message: Optional[str] = None

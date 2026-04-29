@@ -18,6 +18,7 @@ from app.models.task import Task
 from app.models.column import Column
 from app.models.activity_log import ActivityLog
 from app.models.admin_audit_log import AdminAuditLog
+from app.models.system_settings import SystemSettings
 from app.schemas.admin import (
     AdminTeamListResponse,
     AdminTeamDetailResponse,
@@ -32,7 +33,9 @@ from app.schemas.admin import (
     BulkActionRequest,
     AdminUserDetailResponse,
     AdminAuditLogListResponse,
-    AdminAuditLogItem
+    AdminAuditLogItem,
+    AdminSettingsResponse,
+    AdminSettingsUpdate
 )
 from app.workers.email_tasks import send_account_status_email
 
@@ -899,9 +902,77 @@ async def admin_get_audit_logs(
             admin_email=email
         ))
         
-    return AdminAuditLogListResponse(
+        return AdminAuditLogListResponse(
         items=items,
         total=total_count,
         page=page,
         size=size
     )
+
+@router.get("/settings", response_model=AdminSettingsResponse)
+async def admin_get_settings(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Get system settings."""
+    result = await db.execute(select(SystemSettings).where(SystemSettings.key == "global_settings"))
+    settings_obj = result.scalar_one_or_none()
+    
+    if settings_obj and settings_obj.value:
+        return AdminSettingsResponse(**settings_obj.value)
+        
+    return AdminSettingsResponse(
+        registration_enabled=True,
+        max_teams_per_user=5,
+        ai_features_enabled=True,
+        announcement_message=None
+    )
+
+@router.patch("/settings", response_model=AdminSettingsResponse)
+async def admin_update_settings(
+    settings_update: AdminSettingsUpdate,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Update system settings."""
+    result = await db.execute(select(SystemSettings).where(SystemSettings.key == "global_settings"))
+    settings_obj = result.scalar_one_or_none()
+    
+    current_values = {
+        "registration_enabled": True,
+        "max_teams_per_user": 5,
+        "ai_features_enabled": True,
+        "announcement_message": None
+    }
+    
+    if settings_obj and settings_obj.value:
+        current_values.update(settings_obj.value)
+    else:
+        settings_obj = SystemSettings(
+            key="global_settings",
+            value=current_values,
+            description="Global platform settings"
+        )
+        db.add(settings_obj)
+        
+    update_data = settings_update.model_dump(exclude_unset=True)
+    current_values.update(update_data)
+    
+    settings_obj.value = current_values
+    db.add(settings_obj)
+    
+    # Log the action
+    audit_log = ActivityLog(
+        user_id=admin.id,
+        action="admin_settings_updated",
+        entity_type="system_settings",
+        entity_id="global_settings",
+        team_id=admin.id,  # team_id might be needed by DB constraint, using user id
+        metadata_=update_data
+    )
+    db.add(audit_log)
+    log_admin_action(db, str(admin.id), "admin_settings_updated", "system_settings", "global_settings", update_data)
+    
+    await db.commit()
+    
+    return AdminSettingsResponse(**current_values)
