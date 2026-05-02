@@ -1121,6 +1121,12 @@ export const adminApi = {
         })
         return response.data
     },
+    awardBadgeToUser: async (token: string, userId: string, data: { team_id: string; badge_type: string; points?: number; reason?: string }) => {
+        const response = await api.post(`/admin/users/${userId}/award`, data, {
+            headers: { Authorization: `Bearer ${token}` }
+        })
+        return response.data
+    },
     updateUser: async (token: string, userId: string, data: { is_active?: boolean, is_superuser?: boolean }): Promise<AdminUser> => {
         const response = await api.patch<AdminUser>(`/admin/users/${userId}`, data, {
             headers: { Authorization: `Bearer ${token}` },

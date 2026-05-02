@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 import asyncio
 from sqlalchemy import delete
-from app.core.database import SessionLocal
+from app.core.database import async_session_maker
 from app.workers.celery_app import celery_app
 from app.models.admin_audit_log import AdminAuditLog
 import logging
@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 async def _purge_old_audit_logs():
     """Delete audit logs older than 6 months (180 days)."""
-    async with SessionLocal() as db:
+    async with async_session_maker() as db:
         try:
             six_months_ago = datetime.utcnow() - timedelta(days=180)
             result = await db.execute(

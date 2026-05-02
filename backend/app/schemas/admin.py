@@ -118,12 +118,24 @@ class BulkActionRequest(BaseModel):
     user_ids: List[str]
     action: str
 
+class AdminUserBadge(BaseModel):
+    id: str
+    badge_type: str
+    points: int
+    awarded_at: datetime
+    team_name: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
 class AdminUserDetailResponse(BaseModel):
     user: AdminUser
     teams: List[AdminTeamListItem]
     activities: List[AdminLogItem]
     created_tasks_count: int = 0
     last_login_at: Optional[datetime] = None
+    total_points: int = 0
+    total_badges: int = 0
+    badges: List[AdminUserBadge] = []
 
 class AdminAuditLogItem(BaseModel):
     id: str

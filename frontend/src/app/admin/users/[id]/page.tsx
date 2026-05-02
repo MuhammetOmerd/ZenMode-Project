@@ -21,7 +21,27 @@ interface UserDetailData {
     last_login_at: string | null;
     teams: any[];
     activities: AdminLogItem[];
+    total_points: number;
+    total_badges: number;
+    badges: {
+        id: string;
+        badge_type: string;
+        points: number;
+        awarded_at: string;
+        team_name?: string;
+    }[];
 }
+
+const AVAILABLE_BADGES = [
+    { id: 'top_performer', name: 'Ayın Elemanı', defaultPoints: 500, emoji: '🌟' },
+    { id: 'team_player', name: 'Takım Oyuncusu', defaultPoints: 300, emoji: '🤝' },
+    { id: 'speed_solver', name: 'Hızlı Çözücü', defaultPoints: 200, emoji: '⚡' },
+    { id: 'consistent', name: 'Tutarlı Performans', defaultPoints: 400, emoji: '🎯' },
+    { id: 'innovator', name: 'Yenilikçi', defaultPoints: 250, emoji: '💡' },
+    { id: 'mentor', name: 'Mentor', defaultPoints: 350, emoji: '🏅' },
+    { id: 'streak_7', name: '7 Günlük Seri', defaultPoints: 150, emoji: '🔥' },
+    { id: 'perfect_week', name: 'Mükemmel Hafta', defaultPoints: 600, emoji: '💎' },
+]
 
 export default function AdminUserDetailPage() {
     const router = useRouter()
@@ -33,6 +53,15 @@ export default function AdminUserDetailPage() {
     const [loading, setLoading] = useState(true)
     const [toggling, setToggling] = useState(false)
     const [confirmModal, setConfirmModal] = useState<{ action: 'suspend' | 'activate' | 'make_admin' | 'remove_admin' } | null>(null)
+
+    const [awardModal, setAwardModal] = useState(false)
+    const [awarding, setAwarding] = useState(false)
+    const [awardForm, setAwardForm] = useState({
+        team_id: '',
+        badge_type: 'top_performer',
+        points: 500,
+        reason: ''
+    })
 
     const fetchUserDetail = useCallback(async () => {
         if (!adminToken || !userId) return
@@ -81,6 +110,34 @@ export default function AdminUserDetailPage() {
         } finally {
             setToggling(false);
             setConfirmModal(null);
+        }
+    }
+
+    const handleAwardBadge = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!adminToken || !userId) return
+        if (!awardForm.team_id) {
+            useToastStore.getState().showToast('Lütfen bir takım seçin.', 'error')
+            return
+        }
+
+        setAwarding(true)
+        try {
+            await adminApi.awardBadgeToUser(adminToken, userId, awardForm)
+            useToastStore.getState().showToast('Rozet başarıyla verildi!', 'success')
+            setAwardModal(false)
+            fetchUserDetail() // Refresh data
+        } catch (err: any) {
+            useToastStore.getState().showToast(err.response?.data?.detail || 'Rozet verilemedi', 'error')
+        } finally {
+            setAwarding(false)
+        }
+    }
+
+    const handleBadgeSelect = (badgeId: string) => {
+        const badge = AVAILABLE_BADGES.find(b => b.id === badgeId)
+        if (badge) {
+            setAwardForm(prev => ({ ...prev, badge_type: badgeId, points: badge.defaultPoints }))
         }
     }
 
@@ -266,6 +323,55 @@ export default function AdminUserDetailPage() {
                             )}
                         </div>
                     </div>
+
+                    {/* Rewards & Badges Section */}
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-6 lg:col-span-2">
+                        <div className="flex items-center justify-between mb-6">
+                            <div>
+                                <h2 className="text-lg font-semibold text-white">Ödüller ve Başarılar</h2>
+                                <p className="text-sm text-white/50 mt-1">
+                                    Toplam <span className="text-amber-400 font-semibold">{data.total_points}</span> Puan, <span className="text-emerald-400 font-semibold">{data.total_badges}</span> Rozet
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setAwardModal(true)}
+                                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/30 text-amber-400 rounded-xl text-sm font-medium transition-all"
+                            >
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+                                </svg>
+                                Rozet/Puan Ver
+                            </button>
+                        </div>
+
+                        {data.badges.length > 0 ? (
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                {data.badges.map((badge) => {
+                                    const badgeDef = AVAILABLE_BADGES.find(b => b.id === badge.badge_type)
+                                    return (
+                                        <div key={badge.id} className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] flex flex-col items-center text-center hover:bg-white/[0.04] transition-colors relative group">
+                                            <div className="text-3xl mb-2">{badgeDef?.emoji || '🏅'}</div>
+                                            <h4 className="text-sm font-semibold text-white mb-1">
+                                                {badgeDef?.name || badge.badge_type}
+                                            </h4>
+                                            <div className="flex items-center gap-1.5 mt-1">
+                                                <span className="text-xs font-medium text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-md">+{badge.points} XP</span>
+                                            </div>
+                                            {badge.team_name && (
+                                                <p className="text-[10px] text-white/40 mt-2 truncate max-w-full px-2" title={badge.team_name}>
+                                                    {badge.team_name}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        ) : (
+                            <div className="text-center py-12 text-sm text-white/30 border border-dashed border-white/[0.05] rounded-xl bg-white/[0.01]">
+                                Kullanıcının henüz bir rozeti bulunmuyor.
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -306,6 +412,86 @@ export default function AdminUserDetailPage() {
                                 Onayla
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Award Badge Modal */}
+            {awardModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                    <div className="bg-[#09090b] border border-white/[0.06] rounded-2xl p-6 w-full max-w-md shadow-2xl relative">
+                        <h3 className="text-xl font-semibold text-white mb-1">Yeni Rozet Ver</h3>
+                        <p className="text-sm text-white/50 mb-6">Kullanıcıya özel bir başarı rozeti veya puan tanımlayın.</p>
+                        
+                        <form onSubmit={handleAwardBadge} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-white/80 mb-1.5">İlgili Takım *</label>
+                                <select 
+                                    required
+                                    value={awardForm.team_id}
+                                    onChange={(e) => setAwardForm(prev => ({ ...prev, team_id: e.target.value }))}
+                                    className="w-full bg-white/[0.03] border border-white/[0.1] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500 transition-colors"
+                                >
+                                    <option value="" disabled className="bg-[#09090b]">Takım Seçin</option>
+                                    {teams.map(t => (
+                                        <option key={t.id} value={t.id} className="bg-[#09090b]">{t.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-white/80 mb-1.5">Rozet Tipi *</label>
+                                <select 
+                                    required
+                                    value={awardForm.badge_type}
+                                    onChange={(e) => handleBadgeSelect(e.target.value)}
+                                    className="w-full bg-white/[0.03] border border-white/[0.1] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500 transition-colors"
+                                >
+                                    {AVAILABLE_BADGES.map(b => (
+                                        <option key={b.id} value={b.id} className="bg-[#09090b]">{b.emoji} {b.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-white/80 mb-1.5">Puan Miktarı</label>
+                                <input 
+                                    type="number" 
+                                    required
+                                    value={awardForm.points}
+                                    onChange={(e) => setAwardForm(prev => ({ ...prev, points: parseInt(e.target.value) || 0 }))}
+                                    className="w-full bg-white/[0.03] border border-white/[0.1] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500 transition-colors"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-white/80 mb-1.5">Açıklama / Neden (Opsiyonel)</label>
+                                <textarea 
+                                    value={awardForm.reason}
+                                    onChange={(e) => setAwardForm(prev => ({ ...prev, reason: e.target.value }))}
+                                    placeholder="Admin tarafından özel olarak verildi..."
+                                    className="w-full bg-white/[0.03] border border-white/[0.1] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500 transition-colors min-h-[80px]"
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/[0.06] mt-6">
+                                <button
+                                    type="button"
+                                    onClick={() => setAwardModal(false)}
+                                    disabled={awarding}
+                                    className="px-4 py-2 rounded-lg text-sm font-medium bg-white/[0.05] text-white/80 hover:bg-white/[0.1] transition-colors"
+                                >
+                                    İptal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={awarding || !awardForm.team_id}
+                                    className="px-5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white disabled:opacity-50"
+                                >
+                                    {awarding ? 'Veriliyor...' : 'Rozeti Ver'}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

@@ -19,6 +19,7 @@ from app.models.column import Column
 from app.models.activity_log import ActivityLog
 from app.models.admin_audit_log import AdminAuditLog
 from app.models.system_settings import SystemSettings
+from app.models.reward import Reward
 from app.schemas.admin import (
     AdminTeamListResponse,
     AdminTeamDetailResponse,
@@ -35,8 +36,10 @@ from app.schemas.admin import (
     AdminAuditLogListResponse,
     AdminAuditLogItem,
     AdminSettingsResponse,
-    AdminSettingsUpdate
+    AdminSettingsUpdate,
+    AdminUserBadge
 )
+from pydantic import BaseModel
 from app.workers.email_tasks import send_account_status_email
 
 def log_admin_action(db: AsyncSession, admin_id: str, action: str, target_type: str, target_id: str, detail: Optional[dict] = None):
@@ -255,6 +258,28 @@ async def admin_get_user_detail(
             team_name=t_name
         ))
 
+    # Get user's rewards
+    rewards_query = (
+        select(Reward, Team.name.label("team_name"))
+        .outerjoin(Team, Reward.team_id == Team.id)
+        .where(Reward.user_id == user_id)
+        .order_by(Reward.created_at.desc())
+    )
+    rewards_result = await db.execute(rewards_query)
+    rewards_rows = rewards_result.all()
+    
+    total_points = sum(reward.points for reward, _ in rewards_rows)
+    total_badges = len(rewards_rows)
+    badges = [
+        AdminUserBadge(
+            id=str(reward.id),
+            badge_type=reward.badge_type,
+            points=reward.points,
+            awarded_at=reward.created_at,
+            team_name=team_name
+        ) for reward, team_name in rewards_rows
+    ]
+
     return AdminUserDetailResponse(
         user={
             "id": str(user.id),
@@ -268,8 +293,56 @@ async def admin_get_user_detail(
         teams=teams,
         activities=activities,
         created_tasks_count=created_tasks_count,
-        last_login_at=user.last_login_at
+        last_login_at=user.last_login_at,
+        total_points=total_points,
+        total_badges=total_badges,
+        badges=badges
     )
+
+class AdminAwardRequest(BaseModel):
+    team_id: str
+    badge_type: str
+    points: Optional[int] = None
+    reason: Optional[str] = None
+
+@router.post("/users/{user_id}/award")
+async def admin_award_badge(
+    user_id: str,
+    reward_data: AdminAwardRequest,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db)
+):
+    """Admin endpoint to award a badge to a user."""
+    # check user exists
+    user_result = await db.execute(select(User).where(User.id == user_id))
+    if not user_result.scalar_one_or_none():
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+        
+    from app.api.v1.rewards import BADGE_POINTS
+    points = BADGE_POINTS.get(reward_data.badge_type.upper(), reward_data.points or 50)
+    
+    new_reward = Reward(
+        user_id=user_id,
+        team_id=reward_data.team_id,
+        badge_type=reward_data.badge_type,
+        points=points,
+        reason=reward_data.reason or "Admin tarafından verildi",
+    )
+    db.add(new_reward)
+    
+    audit_log = ActivityLog(
+        user_id=admin.id,
+        action="admin_awarded_badge",
+        entity_type="user",
+        entity_id=user_id,
+        team_id=reward_data.team_id,
+        metadata_={"badge_type": reward_data.badge_type, "points": points}
+    )
+    db.add(audit_log)
+    log_admin_action(db, str(admin.id), "admin_awarded_badge", "user", user_id, {"badge_type": reward_data.badge_type, "points": points})
+    
+    await db.commit()
+    return {"message": "Rozet/Puan başarıyla eklendi", "points": points}
 
 @router.post("/users/bulk-action")
 async def admin_bulk_user_action(
