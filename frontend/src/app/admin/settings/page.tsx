@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { adminApi } from '@/lib/api'
 import { useAdminStore } from '@/stores/admin-store'
 import { useRouter } from 'next/navigation'
+import { applyTheme, normalizeThemeMode } from '@/lib/theme'
 
 type SettingsState = {
     site_name: string
@@ -75,10 +76,7 @@ export default function AdminSettingsPage() {
 
         async function load() {
             try {
-                const [data, hist] = await Promise.all([
-                    adminApi.getSettings(adminToken!),
-                    adminApi.settingsHistory(adminToken!, { size: 10 })
-                ])
+                const data = await adminApi.getSettings(adminToken!)
                 if (cancelled) return
                 setForm({
                     site_name: data.site_name ?? DEFAULT.site_name,
@@ -94,7 +92,12 @@ export default function AdminSettingsPage() {
                     system_email_sender: data.system_email_sender ?? 'noreply@zenmode.app',
                     announcement_message: data.announcement_message ?? '',
                 })
-                setHistory(hist.items ?? [])
+                try {
+                    const hist = await adminApi.settingsHistory(adminToken!, { size: 10 })
+                    if (!cancelled) setHistory(hist.items ?? [])
+                } catch {
+                    if (!cancelled) setHistory([])
+                }
             } catch (err: any) {
                 if (cancelled) return
                 notify('Ayarlar yüklenemedi: ' + (err?.response?.data?.detail ?? err?.message ?? 'Bilinmeyen hata'), false)
@@ -118,12 +121,32 @@ export default function AdminSettingsPage() {
         if (!adminToken) return
         setSaving(true)
         try {
-            await adminApi.updateSettings(adminToken, {
+            const updated = await adminApi.updateSettings(adminToken, {
                 ...form,
                 announcement_message: form.announcement_message.trim() || null,
             } as any)
-            const hist = await adminApi.settingsHistory(adminToken, { size: 10 })
-            setHistory(hist.items ?? [])
+            setForm({
+                site_name: updated.site_name ?? DEFAULT.site_name,
+                maintenance_mode: updated.maintenance_mode ?? false,
+                registration_enabled: updated.registration_enabled ?? true,
+                max_teams_per_user: updated.max_teams_per_user ?? 5,
+                require_email_verification: updated.require_email_verification ?? false,
+                session_timeout_minutes: updated.session_timeout_minutes ?? 1440,
+                max_login_attempts: updated.max_login_attempts ?? 5,
+                ai_features_enabled: updated.ai_features_enabled ?? true,
+                default_ai_model: updated.default_ai_model ?? 'gemini-1.5-pro',
+                default_theme: updated.default_theme ?? 'dark',
+                system_email_sender: updated.system_email_sender ?? 'noreply@zenmode.app',
+                announcement_message: updated.announcement_message ?? '',
+            })
+            applyTheme(normalizeThemeMode(updated.default_theme ?? form.default_theme), true)
+            window.dispatchEvent(new CustomEvent('system.settings_updated', { detail: updated }))
+            try {
+                const hist = await adminApi.settingsHistory(adminToken, { size: 10 })
+                setHistory(hist.items ?? [])
+            } catch {
+                // Settings save should stay successful even if history fetch fails.
+            }
             notify('Ayarlar başarıyla kaydedildi.', true)
         } catch (err: any) {
             notify('Kaydedilemedi: ' + (err?.response?.data?.detail ?? err?.message ?? 'Hata'), false)

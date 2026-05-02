@@ -162,9 +162,25 @@ class AdminSettingsUpdate(BaseModel):
     max_teams_per_user: Optional[int] = None
     ai_features_enabled: Optional[bool] = None
     announcement_message: Optional[str] = None
+    site_name: Optional[str] = None
+    maintenance_mode: Optional[bool] = None
+    require_email_verification: Optional[bool] = None
+    session_timeout_minutes: Optional[int] = None
+    max_login_attempts: Optional[int] = None
+    default_ai_model: Optional[str] = None
+    system_email_sender: Optional[str] = None
+    default_theme: Optional[str] = None
 
 class AdminSettingsResponse(BaseModel):
     registration_enabled: bool
     max_teams_per_user: int
     ai_features_enabled: bool
     announcement_message: Optional[str] = None
+    site_name: str
+    maintenance_mode: bool
+    require_email_verification: bool
+    session_timeout_minutes: int
+    max_login_attempts: int
+    default_ai_model: str
+    system_email_sender: str
+    default_theme: str

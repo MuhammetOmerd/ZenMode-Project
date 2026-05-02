@@ -1086,6 +1086,14 @@ export interface AdminSettings {
     max_teams_per_user: number;
     ai_features_enabled: boolean;
     announcement_message: string | null;
+    site_name: string;
+    maintenance_mode: boolean;
+    require_email_verification: boolean;
+    session_timeout_minutes: number;
+    max_login_attempts: number;
+    default_ai_model: string;
+    system_email_sender: string;
+    default_theme: string;
 }
 
 export interface AdminSettingsUpdate {
@@ -1093,6 +1101,14 @@ export interface AdminSettingsUpdate {
     max_teams_per_user?: number;
     ai_features_enabled?: boolean;
     announcement_message?: string | null;
+    site_name?: string;
+    maintenance_mode?: boolean;
+    require_email_verification?: boolean;
+    session_timeout_minutes?: number;
+    max_login_attempts?: number;
+    default_ai_model?: string;
+    system_email_sender?: string;
+    default_theme?: string;
 }
 
 export const adminApi = {

@@ -35,7 +35,15 @@ async def public_get_settings(
         "registration_enabled": True,
         "max_teams_per_user": 5,
         "ai_features_enabled": True,
-        "announcement_message": None
+        "announcement_message": None,
+        "site_name": "ZenMode",
+        "maintenance_mode": False,
+        "require_email_verification": False,
+        "session_timeout_minutes": 1440,
+        "max_login_attempts": 5,
+        "default_ai_model": "gemini-1.5-pro",
+        "system_email_sender": "noreply@zenmode.app",
+        "default_theme": "dark"
     }
     
     if settings_obj and settings_obj.value:

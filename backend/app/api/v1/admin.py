@@ -1,11 +1,11 @@
 """
 Admin-only endpoints — protected by require_superuser dependency.
 """
-from typing import Annotated, Optional
+from typing import Annotated, Optional, Union
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
-from sqlalchemy import select, func
+from sqlalchemy import select, func, cast, String
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,10 +42,30 @@ from app.schemas.admin import (
 from pydantic import BaseModel
 from app.workers.email_tasks import send_account_status_email
 
-def log_admin_action(db: AsyncSession, admin_id: str, action: str, target_type: str, target_id: str, detail: Optional[dict] = None):
+def _normalize_admin_action(action: Union[str, AdminActionEnum]) -> Optional[AdminActionEnum]:
+    if isinstance(action, AdminActionEnum):
+        return action
+    if not isinstance(action, str):
+        return None
+    # Support both enum names (e.g. "UPDATE_SETTINGS") and enum values
+    # (e.g. "admin_settings_updated") used across older call sites.
+    try:
+        return AdminActionEnum[action]
+    except KeyError:
+        pass
+    try:
+        return AdminActionEnum(action)
+    except ValueError:
+        return None
+
+
+def log_admin_action(db: AsyncSession, admin_id: str, action: Union[str, AdminActionEnum], target_type: str, target_id: str, detail: Optional[dict] = None):
+    normalized_action = _normalize_admin_action(action)
+    if normalized_action is None:
+        return
     log = AdminAuditLog(
         admin_user_id=str(admin_id),
-        action=action,
+        action=normalized_action,
         target_type=target_type,
         target_id=str(target_id),
         detail=detail or {}
@@ -249,7 +269,7 @@ async def admin_get_user_detail(
             id=str(log.id),
             team_id=str(log.team_id),
             user_id=str(log.user_id) if log.user_id else None,
-            action=log.action,
+            action=log.action.value if isinstance(log.action, AdminActionEnum) else str(log.action),
             entity_type=log.entity_type,
             entity_id=log.entity_id,
             metadata_=log.metadata_,
@@ -943,7 +963,7 @@ async def admin_get_audit_logs(
     """Get admin audit logs with filtering and pagination."""
     query = (
         select(AdminAuditLog, User.email.label("admin_email"))
-        .outerjoin(User, AdminAuditLog.admin_user_id == User.id)
+        .outerjoin(User, AdminAuditLog.admin_user_id == cast(User.id, String))
     )
     
     if admin_id:
@@ -1067,10 +1087,16 @@ async def admin_update_settings(
     settings_obj.value = current_values
     db.add(settings_obj)
     
-    # Log the action (AdminAuditLog is handled by log_admin_action)
-    log_admin_action(db, str(admin.id), AdminActionEnum.UPDATE_SETTINGS, "system_settings", "global_settings", update_data)
-    
+    # Persist settings first so an audit-log issue never blocks saving.
     await db.commit()
+
+    # Best-effort audit log write in a separate transaction.
+    try:
+        log_admin_action(db, str(admin.id), AdminActionEnum.UPDATE_SETTINGS, "system_settings", "global_settings", update_data)
+        await db.commit()
+    except Exception as audit_error:
+        await db.rollback()
+        print(f"Admin settings audit log error: {audit_error}")
     
     # Update cache and broadcast
     cache_key = "system:settings"
@@ -1096,8 +1122,8 @@ async def admin_settings_history(
     """Get history of system settings updates."""
     query = (
         select(AdminAuditLog, User.email.label("admin_email"))
-        .outerjoin(User, AdminAuditLog.admin_user_id == User.id)
-        .where(AdminAuditLog.action == "admin_settings_updated")
+        .outerjoin(User, AdminAuditLog.admin_user_id == cast(User.id, String))
+        .where(AdminAuditLog.action == AdminActionEnum.UPDATE_SETTINGS)
     )
     
     count_query = select(func.count()).select_from(query.subquery())
@@ -1112,7 +1138,7 @@ async def admin_settings_history(
         items.append(AdminAuditLogItem(
             id=str(log.id),
             admin_user_id=str(log.admin_user_id),
-            action=log.action,
+            action=log.action.value if isinstance(log.action, AdminActionEnum) else str(log.action),
             target_type=log.target_type,
             target_id=str(log.target_id),
             detail=log.detail,
