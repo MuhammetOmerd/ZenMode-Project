@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { AuthProvider } from './auth-provider'
 import { ToastProvider } from './shared/Toast'
 import { ErrorBoundary } from './ui/ErrorBoundary'
+import { ThemeSync } from './ThemeSync'
 
 export function Providers({ children }: { children: React.ReactNode }) {
     const [queryClient] = useState(() => new QueryClient({
@@ -20,6 +21,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ErrorBoundary>
             <QueryClientProvider client={queryClient}>
                 <ToastProvider>
+                    <ThemeSync />
                     <AuthProvider>
                         {children}
                     </AuthProvider>

@@ -8,9 +8,9 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { authApi } from '@/lib/api'
+import { applyTheme, readStoredTheme, type ThemeMode } from '@/lib/theme'
 
 type Section = 'profile' | 'security' | 'notifications' | 'appearance' | 'account'
-type ThemeMode = 'light' | 'dark' | 'system'
 
 const SECTIONS: { id: Section; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; desc: string }[] = [
     { id: 'profile',       label: 'Profil',      icon: User,    desc: 'Ad, email ve avatar' },
@@ -43,16 +43,13 @@ export default function SettingsPage() {
     const [themeSaved, setThemeSaved] = useState(false)
 
     useEffect(() => {
-        const saved = (localStorage.getItem('zenteam-theme') as ThemeMode) || 'light'
+        const saved = readStoredTheme() || 'light'
         setTheme(saved)
     }, [])
 
-    const applyTheme = (mode: ThemeMode) => {
+    const handleThemeChange = (mode: ThemeMode) => {
         setTheme(mode)
-        localStorage.setItem('zenteam-theme', mode)
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-        const isDark = mode === 'dark' || (mode === 'system' && prefersDark)
-        document.documentElement.classList.toggle('dark', isDark)
+        applyTheme(mode, true)
         setThemeSaved(true)
         setTimeout(() => setThemeSaved(false), 2000)
     }
@@ -393,7 +390,7 @@ export default function SettingsPage() {
                                 ).map((opt) => (
                                     <button
                                         key={opt.mode}
-                                        onClick={() => applyTheme(opt.mode)}
+                                        onClick={() => handleThemeChange(opt.mode)}
                                         className={`flex flex-col items-center gap-2.5 p-4 rounded-xl border-2 transition-all ${
                                             theme === opt.mode
                                                 ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
