@@ -17,7 +17,7 @@ from app.models.team import Team, TeamMember
 from app.models.task import Task
 from app.models.column import Column
 from app.models.activity_log import ActivityLog
-from app.models.admin_audit_log import AdminAuditLog
+from app.models.admin_audit_log import AdminAuditLog, AdminActionEnum
 from app.models.system_settings import SystemSettings
 from app.models.reward import Reward
 from app.schemas.admin import (
@@ -1004,7 +1004,15 @@ async def admin_get_settings(
         "registration_enabled": True,
         "max_teams_per_user": 5,
         "ai_features_enabled": True,
-        "announcement_message": None
+        "announcement_message": None,
+        "site_name": "ZenMode",
+        "maintenance_mode": False,
+        "require_email_verification": False,
+        "session_timeout_minutes": 1440,
+        "max_login_attempts": 5,
+        "default_ai_model": "gemini-1.5-pro",
+        "system_email_sender": "noreply@zenmode.app",
+        "default_theme": "dark"
     }
     
     if settings_obj and settings_obj.value:
@@ -1032,7 +1040,15 @@ async def admin_update_settings(
         "registration_enabled": True,
         "max_teams_per_user": 5,
         "ai_features_enabled": True,
-        "announcement_message": None
+        "announcement_message": None,
+        "site_name": "ZenMode",
+        "maintenance_mode": False,
+        "require_email_verification": False,
+        "session_timeout_minutes": 1440,
+        "max_login_attempts": 5,
+        "default_ai_model": "gemini-1.5-pro",
+        "system_email_sender": "noreply@zenmode.app",
+        "default_theme": "dark"
     }
     
     if settings_obj and settings_obj.value:
@@ -1051,17 +1067,8 @@ async def admin_update_settings(
     settings_obj.value = current_values
     db.add(settings_obj)
     
-    # Log the action
-    audit_log = ActivityLog(
-        user_id=admin.id,
-        action="admin_settings_updated",
-        entity_type="system_settings",
-        entity_id="global_settings",
-        team_id=admin.id,  # team_id might be needed by DB constraint, using user id
-        metadata_=update_data
-    )
-    db.add(audit_log)
-    log_admin_action(db, str(admin.id), "admin_settings_updated", "system_settings", "global_settings", update_data)
+    # Log the action (AdminAuditLog is handled by log_admin_action)
+    log_admin_action(db, str(admin.id), AdminActionEnum.UPDATE_SETTINGS, "system_settings", "global_settings", update_data)
     
     await db.commit()
     
