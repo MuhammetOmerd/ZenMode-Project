@@ -848,9 +848,11 @@ async def admin_team_license_overview(
         has_risk = ((await db.execute(select(func.count(RiskScenario.id)).where(RiskScenario.team_id == team.id))).scalar() or 0) > 0
         has_workflow = ((await db.execute(select(func.count(WorkflowNode.id)).where(WorkflowNode.team_id == team.id))).scalar() or 0) > 0
         has_sprint = ((await db.execute(select(func.count(Sprint.id)).where(Sprint.team_id == team.id))).scalar() or 0) > 0
+        # NOTE: time_entries.task_id may be stored as VARCHAR in existing DBs,
+        # while tasks.id is UUID. Compare via string cast to avoid UUID=VARCHAR error.
         has_time = ((await db.execute(
             select(func.count(TimeEntry.id))
-            .join(Task, Task.id == TimeEntry.task_id)
+            .join(Task, cast(Task.id, String) == TimeEntry.task_id)
             .where(Task.team_id == team.id)
         )).scalar() or 0) > 0
 

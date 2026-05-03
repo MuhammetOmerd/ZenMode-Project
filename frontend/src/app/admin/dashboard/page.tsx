@@ -114,21 +114,7 @@ export default function AdminDashboardPage() {
         }
 
         try {
-            const [
-                statsData,
-                healthData,
-                securityData,
-                securityEventsData,
-                ipRiskData,
-                teamLicenseData,
-                usersData,
-                logsData,
-                forecastData,
-                scorecardData,
-                simData,
-                prefData,
-                heatmapData,
-            ] = await Promise.all([
+            const results = await Promise.allSettled([
                 adminApi.stats(adminToken),
                 adminApi.health(adminToken),
                 adminApi.securityOverview(adminToken),
@@ -150,21 +136,47 @@ export default function AdminDashboardPage() {
                 adminApi.riskHeatmap(adminToken, 7),
             ])
 
-            setStats(statsData)
-            setHealth(healthData)
-            setSecurityOverview(securityData)
-            setSecurityEvents(securityEventsData.items ?? [])
-            setIpRiskItems(ipRiskData.items ?? [])
-            setTeamLicenseItems(teamLicenseData.items ?? [])
-            setUsers(usersData.items)
-            setUserTotal(usersData.total)
-            setUserTotalPages(Math.ceil(usersData.total / 10) || 1)
-            setLogs(logsData.items)
-            setLicenseForecastItems(forecastData.items ?? [])
-            setScorecard(scorecardData)
-            setAnnouncementSim(simData)
-            setTablePrefs({ ...defaultTablePrefs, ...(prefData.dashboard_table || {}) })
-            setRiskHeatmap(heatmapData)
+            const ok = <T,>(idx: number): T | null => {
+                const r = results[idx]
+                return r.status === 'fulfilled' ? (r.value as T) : null
+            }
+
+            const statsData = ok<AdminStats>(0)
+            const healthData = ok<AdminHealth>(1)
+            const securityData = ok<AdminSecurityOverview>(2)
+            const securityEventsData = ok<{ items: AdminSecurityEvent[] }>(3)
+            const ipRiskData = ok<{ items: AdminIpRiskItem[] }>(4)
+            const teamLicenseData = ok<{ items: AdminTeamLicenseItem[] }>(5)
+            const usersData = ok<{ items: AdminUser[]; total: number }>(6)
+            const logsData = ok<{ items: AdminLogItem[] }>(7)
+            const forecastData = ok<{ items: LicenseCapacityForecastItem[] }>(8)
+            const scorecardData = ok<AdminScorecardResponse>(9)
+            const simData = ok<AnnouncementSimulationResponse>(10)
+            const prefData = ok<{ dashboard_table: AdminDashboardTablePreferences }>(11)
+            const heatmapData = ok<AdminRiskHeatmapResponse>(12)
+
+            if (statsData) setStats(statsData)
+            if (healthData) setHealth(healthData)
+            if (securityData) setSecurityOverview(securityData)
+            if (securityEventsData) setSecurityEvents(securityEventsData.items ?? [])
+            if (ipRiskData) setIpRiskItems(ipRiskData.items ?? [])
+            if (teamLicenseData) setTeamLicenseItems(teamLicenseData.items ?? [])
+            if (usersData) {
+                setUsers(usersData.items ?? [])
+                setUserTotal(usersData.total ?? 0)
+                setUserTotalPages(Math.ceil((usersData.total ?? 0) / 10) || 1)
+            }
+            if (logsData) setLogs(logsData.items ?? [])
+            if (forecastData) setLicenseForecastItems(forecastData.items ?? [])
+            if (scorecardData) setScorecard(scorecardData)
+            if (simData) setAnnouncementSim(simData)
+            if (prefData) setTablePrefs({ ...defaultTablePrefs, ...(prefData.dashboard_table || {}) })
+            if (heatmapData) setRiskHeatmap(heatmapData)
+
+            const failedCount = results.filter((r) => r.status === 'rejected').length
+            if (failedCount > 0) {
+                useToastStore.getState().showToast(`Bazi dashboard verileri su an alinamadi (${failedCount}).`, 'error')
+            }
         } catch (err: any) {
             const status = err?.response?.status
             const detail = err?.response?.data?.detail
@@ -349,6 +361,22 @@ export default function AdminDashboardPage() {
         }
     }
 
+    const handleEnableCrisisMode = async () => {
+        if (!adminToken) return
+        const confirmed = window.confirm('Kriz modu aktif edilsin mi? Bu islem yeni kayitlari kapatir ve 2FA zorunlu yapar.')
+        if (!confirmed) return
+        try {
+            const res = await adminApi.enableCrisisMode(adminToken, {
+                banner_message: 'Kriz modu aktif: Yeni kayitlar gecici olarak kapatildi.',
+                force_2fa_for_all_users: true,
+            })
+            useToastStore.getState().showToast(`${res.message} · Zorunlu 2FA: ${res.forced_2fa_users}`, 'success')
+            await fetchData(false)
+        } catch (err: any) {
+            useToastStore.getState().showToast(err?.response?.data?.detail || 'Kriz modu aktif edilemedi', 'error')
+        }
+    }
+
     const onToggleColumn = async (key: ColumnKey) => {
         const hidden = new Set(tablePrefs.hidden_columns)
         if (hidden.has(key)) hidden.delete(key)
@@ -422,6 +450,44 @@ export default function AdminDashboardPage() {
                     <button onClick={() => setPanelMode('summary')} className={`px-4 py-2 rounded-xl text-sm transition-colors duration-150 ${panelMode === 'summary' ? 'bg-[hsl(var(--accent))]/20 text-[hsl(var(--accent))]' : 'text-white/60 hover:text-white'}`}>Ozet</button>
                     <button onClick={() => setPanelMode('operations')} className={`px-4 py-2 rounded-xl text-sm transition-colors duration-150 ${panelMode === 'operations' ? 'bg-[hsl(var(--accent))]/20 text-[hsl(var(--accent))]' : 'text-white/60 hover:text-white'}`}>Operasyon</button>
                     <button onClick={() => setPanelMode('risk')} className={`px-4 py-2 rounded-xl text-sm transition-colors duration-150 ${panelMode === 'risk' ? 'bg-[hsl(var(--accent))]/20 text-[hsl(var(--accent))]' : 'text-white/60 hover:text-white'}`}>Risk</button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+                    <button
+                        onClick={handleEnableCrisisMode}
+                        className="text-left rounded-2xl border border-red-500/30 bg-red-500/10 p-4 hover:bg-red-500/15 transition-colors duration-150"
+                    >
+                        <p className="text-[11px] uppercase tracking-wider text-red-200/80">Kriz Modu</p>
+                        <p className="text-sm font-semibold text-red-100 mt-1">Tek tikla guvenlik kilidi</p>
+                        <p className="text-xs text-red-100/70 mt-2">Yeni kayit kapat + zorunlu 2FA + global banner</p>
+                    </button>
+
+                    <div className="rounded-2xl border border-white/10 bg-[hsl(var(--surface-2))]/80 p-4">
+                        <p className="text-[11px] uppercase tracking-wider text-[hsl(var(--text-muted))]">Lisans Kapasite Tahmini</p>
+                        <p className="text-sm font-semibold mt-1">
+                            {licenseForecastItems[0]?.estimated_days_to_limit !== null && licenseForecastItems[0]?.estimated_days_to_limit !== undefined
+                                ? `Bu hizla ${licenseForecastItems[0].estimated_days_to_limit} gunde limit dolabilir`
+                                : 'Tahmin icin yeterli veri yok'}
+                        </p>
+                        <p className="text-xs text-[hsl(var(--text-muted))] mt-2">{licenseForecastItems[0]?.team_name || 'Takim verisi yok'}</p>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/10 bg-[hsl(var(--surface-2))]/80 p-4">
+                        <p className="text-[11px] uppercase tracking-wider text-[hsl(var(--text-muted))]">Planli Duyuru Simulasyonu</p>
+                        <p className="text-sm font-semibold mt-1">
+                            {announcementSim ? `${announcementSim.estimated_reach_users} kullanici gorecek` : 'Hesaplaniyor...'}
+                        </p>
+                        <p className="text-xs text-[hsl(var(--text-muted))] mt-2">
+                            {announcementSim ? `${announcementSim.estimated_reach_teams} takim kapsami` : '---'}
+                        </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/10 bg-[hsl(var(--surface-2))]/80 p-4">
+                        <p className="text-[11px] uppercase tracking-wider text-[hsl(var(--text-muted))]">Admin Skor Karti</p>
+                        <p className="text-xs mt-2">Cozulen security event: <span className="font-semibold">{scorecard?.resolved_security_events_week ?? 0}</span></p>
+                        <p className="text-xs">Kapatilan risk: <span className="font-semibold">{scorecard?.mitigated_high_risk_events_week ?? 0}</span></p>
+                        <p className="text-xs">Tamamlanan bulk islem: <span className="font-semibold">{scorecard?.completed_bulk_actions_week ?? 0}</span></p>
+                    </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-8">
