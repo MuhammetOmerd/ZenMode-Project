@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bell, CheckCheck, Info, AlertTriangle, CheckCircle2, XCircle, Zap, Loader2 } from 'lucide-react'
-import { notificationsApi } from '@/lib/api'
+import { notificationsApi, type Notification as ApiNotification } from '@/lib/api'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { useRealtimeStore } from '@/stores/realtime-store'
 
@@ -23,6 +23,13 @@ const TYPE_CONFIG: Record<NotifType, { icon: React.ReactNode; text: string; dot:
     error:   { icon: <XCircle size={12} />,       text: 'text-red-500',     dot: 'bg-red-400',     bg: 'bg-red-50'     },
     success: { icon: <CheckCircle2 size={12} />,  text: 'text-emerald-500', dot: 'bg-emerald-400', bg: 'bg-emerald-50' },
     alert:   { icon: <Zap size={12} />,           text: 'text-violet-500',  dot: 'bg-violet-400',  bg: 'bg-violet-50'  },
+}
+
+function normalizeNotifType(value: string): NotifType {
+    if (value === 'info' || value === 'warning' || value === 'error' || value === 'success' || value === 'alert') {
+        return value
+    }
+    return 'info'
 }
 
 function timeAgo(dateStr: string) {
@@ -71,7 +78,11 @@ export default function NotificationBell() {
         if (!socket) return
 
         const handleNew = (payload: any) => {
-            const notif: Notification = payload?.notification ?? payload
+            const raw: ApiNotification = payload?.notification ?? payload
+            const notif: Notification = {
+                ...raw,
+                type: normalizeNotifType(raw?.type ?? 'info'),
+            }
             if (!notif?.message) return
 
             // Unread sayacı artır
@@ -102,8 +113,12 @@ export default function NotificationBell() {
         setLoading(true)
         try {
             const data = await notificationsApi.list(teamId)
-            setNotifications((data || []).slice(0, 6))
-            const count = (data || []).filter((n: Notification) => n.is_read === 0).length
+            const normalized: Notification[] = (data || []).map((item: ApiNotification) => ({
+                ...item,
+                type: normalizeNotifType(item.type),
+            }))
+            setNotifications(normalized.slice(0, 6))
+            const count = normalized.filter((n: Notification) => n.is_read === 0).length
             setUnreadCount(count)
         } finally {
             setLoading(false)

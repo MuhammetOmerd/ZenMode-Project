@@ -25,7 +25,13 @@ type HistoryItem = {
     id: string
     admin_email: string
     created_at: string
-    detail: any
+    detail: {
+        changed_fields?: Record<string, { before: unknown; after: unknown }>
+        before?: Record<string, unknown>
+        after?: Record<string, unknown>
+        is_rollback?: boolean
+        rollback_from_audit_log_id?: string
+    } | null
 }
 
 const DEFAULT: SettingsState = {
@@ -56,6 +62,7 @@ export default function AdminSettingsPage() {
     const [history, setHistory] = useState<HistoryItem[]>([])
     const [tab, setTab] = useState<Tab>('Genel')
     const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
+    const [rollingBackId, setRollingBackId] = useState<string | null>(null)
     const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
     // Step 1: mark as mounted (client-only)
@@ -114,6 +121,43 @@ export default function AdminSettingsPage() {
         if (toastTimer.current) clearTimeout(toastTimer.current)
         setToast({ msg, ok })
         toastTimer.current = setTimeout(() => setToast(null), 4000)
+    }
+
+    async function handleRollback(auditLogId: string) {
+        if (!adminToken) return
+        const confirmed = window.confirm('Bu kaydın öncesindeki ayar durumuna geri dönmek istiyor musunuz?')
+        if (!confirmed) return
+        setRollingBackId(auditLogId)
+        try {
+            const updated = await adminApi.rollbackSettings(adminToken, auditLogId)
+            setForm({
+                site_name: updated.site_name ?? DEFAULT.site_name,
+                maintenance_mode: updated.maintenance_mode ?? false,
+                registration_enabled: updated.registration_enabled ?? true,
+                max_teams_per_user: updated.max_teams_per_user ?? 5,
+                require_email_verification: updated.require_email_verification ?? false,
+                session_timeout_minutes: updated.session_timeout_minutes ?? 1440,
+                max_login_attempts: updated.max_login_attempts ?? 5,
+                ai_features_enabled: updated.ai_features_enabled ?? true,
+                default_ai_model: updated.default_ai_model ?? 'gemini-1.5-pro',
+                default_theme: updated.default_theme ?? 'dark',
+                system_email_sender: updated.system_email_sender ?? 'noreply@zenmode.app',
+                announcement_message: updated.announcement_message ?? '',
+            })
+            applyTheme(normalizeThemeMode(updated.default_theme ?? 'dark'), true)
+            window.dispatchEvent(new CustomEvent('system.settings_updated', { detail: updated }))
+            try {
+                const hist = await adminApi.settingsHistory(adminToken, { size: 10 })
+                setHistory(hist.items ?? [])
+            } catch {
+                setHistory([])
+            }
+            notify('Ayarlar başarıyla geri alındı.', true)
+        } catch (err: any) {
+            notify('Rollback başarısız: ' + (err?.response?.data?.detail ?? err?.message ?? 'Hata'), false)
+        } finally {
+            setRollingBackId(null)
+        }
     }
 
     async function handleSave(e: React.FormEvent) {
@@ -346,9 +390,49 @@ export default function AdminSettingsPage() {
                                         <td style={{ padding: '12px 16px', color: '#94a3b8' }}>{new Date(h.created_at).toLocaleString('tr-TR')}</td>
                                         <td style={{ padding: '12px 16px', color: '#94a3b8' }}>{h.admin_email}</td>
                                         <td style={{ padding: '12px 16px' }}>
-                                            <code style={{ background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: 4, fontSize: 11, color: '#64748b' }}>
-                                                {JSON.stringify(h.detail).slice(0, 80)}
-                                            </code>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                                {h.detail?.is_rollback && (
+                                                    <span style={{ fontSize: 11, color: '#c4b5fd', background: 'rgba(124,58,237,0.2)', padding: '2px 8px', borderRadius: 999, width: 'fit-content' }}>
+                                                        Rollback
+                                                    </span>
+                                                )}
+                                                {h.detail?.changed_fields && Object.entries(h.detail.changed_fields).length > 0 ? (
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                                        {Object.entries(h.detail.changed_fields).slice(0, 3).map(([key, values]) => (
+                                                            <div key={key} style={{ fontSize: 11, color: '#94a3b8' }}>
+                                                                <strong style={{ color: '#e2e8f0' }}>{key}</strong>: {String(values.before)} → {String(values.after)}
+                                                            </div>
+                                                        ))}
+                                                        {Object.entries(h.detail.changed_fields).length > 3 && (
+                                                            <span style={{ fontSize: 11, color: '#64748b' }}>
+                                                                +{Object.entries(h.detail.changed_fields).length - 3} alan daha
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <code style={{ background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: 4, fontSize: 11, color: '#64748b' }}>
+                                                        {JSON.stringify(h.detail).slice(0, 80)}
+                                                    </code>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRollback(h.id)}
+                                                    disabled={rollingBackId === h.id}
+                                                    style={{
+                                                        alignSelf: 'flex-start',
+                                                        background: 'rgba(124,58,237,0.2)',
+                                                        color: '#c4b5fd',
+                                                        border: '1px solid rgba(124,58,237,0.35)',
+                                                        borderRadius: 8,
+                                                        padding: '4px 10px',
+                                                        fontSize: 11,
+                                                        cursor: rollingBackId === h.id ? 'not-allowed' : 'pointer',
+                                                        opacity: rollingBackId === h.id ? 0.7 : 1,
+                                                    }}
+                                                >
+                                                    {rollingBackId === h.id ? 'Geri alınıyor...' : 'Bu Kayda Geri Dön'}
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}

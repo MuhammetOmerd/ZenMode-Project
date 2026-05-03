@@ -35,7 +35,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
             try {
                 const user = await authApi.me()
-                setAuth(storedToken, user)
+                const normalizedUser = {
+                    ...user,
+                    preferences: user.preferences ?? undefined,
+                }
+                setAuth(storedToken, normalizedUser)
             } catch (error) {
                 // Token invalid - clear everything
                 logout()

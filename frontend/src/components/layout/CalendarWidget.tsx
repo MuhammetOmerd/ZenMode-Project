@@ -78,9 +78,17 @@ export default function CalendarWidget() {
                 tasksApi.list(teamId, { limit: 200 }),
                 sprintsApi.list(teamId),
             ])
-            const rawTasks   = taskRes.status   === 'fulfilled' ? (taskRes.value?.tasks   || taskRes.value   || []) : []
+            const rawTasks   = taskRes.status   === 'fulfilled' && Array.isArray(taskRes.value) ? taskRes.value : []
             const rawSprints = sprintRes.status === 'fulfilled' ? (Array.isArray(sprintRes.value) ? sprintRes.value : []) : []
-            setTasks(rawTasks.filter((t: any) => t.due_date))
+            const calendarTasks: CalTask[] = (rawTasks as any[])
+                .filter((t) => t?.due_date)
+                .map((t) => ({
+                    id: String(t.id),
+                    title: String(t.title ?? ''),
+                    priority: String(t.priority ?? 'medium'),
+                    due_date: String(t.due_date),
+                }))
+            setTasks(calendarTasks)
             setSprints(rawSprints)
         } finally {
             setLoading(false)

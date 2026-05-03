@@ -125,7 +125,11 @@ export default function NewTaskModal({ isOpen, onClose, onTaskCreated, columns, 
                 points,
                 tags: selectedTags,
             }, teamId);
-            onTaskCreated(newTask);
+            const normalizedTask: Task = {
+                ...newTask,
+                column_id: newTask.column_id ?? (columnId || columns[0]?.id || ''),
+            };
+            onTaskCreated(normalizedTask);
             setTitle('');
             setDescription('');
             setColumnId(defaultColumnId || (columns[0]?.id || ''));

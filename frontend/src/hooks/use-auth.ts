@@ -12,8 +12,12 @@ export function useAuth() {
         const tokenResponse = await authApi.login(email, password)
         localStorage.setItem('token', tokenResponse.access_token)
         const userData = await authApi.me()
-        setAuth(tokenResponse.access_token, userData)
-        return userData
+        const normalizedUser = {
+            ...userData,
+            preferences: userData.preferences ?? undefined,
+        }
+        setAuth(tokenResponse.access_token, normalizedUser)
+        return normalizedUser
     }
 
     const register = async (data: { email: string; password: string; full_name: string }) => {

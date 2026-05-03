@@ -47,12 +47,16 @@ export default function LoginPage() {
 
             // Pass token directly — avoids writing to localStorage before setAuth
             const user = await authApi.me(tokenResponse.access_token)
+            const normalizedUser = {
+                ...user,
+                preferences: user.preferences ?? undefined,
+            }
 
             // Save to store (also persists to localStorage)
-            setAuth(tokenResponse.access_token, user)
+            setAuth(tokenResponse.access_token, normalizedUser)
 
             // Redirect: if onboarding not done, send there first
-            const onboardingDone = user.preferences?.onboarding_completed
+            const onboardingDone = normalizedUser.preferences?.onboarding_completed
             router.replace(onboardingDone ? '/workspaces' : '/onboarding')
         } catch (err: any) {
             if (err.response?.status === 401) {
@@ -138,3 +142,4 @@ export default function LoginPage() {
         </main>
     )
 }
+

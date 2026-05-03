@@ -3,9 +3,10 @@ Admin-only endpoints — protected by require_superuser dependency.
 """
 from typing import Annotated, Optional, Union
 from datetime import datetime, timedelta
+from time import perf_counter
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
-from sqlalchemy import select, func, cast, String
+from sqlalchemy import select, func, cast, String, text
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +19,7 @@ from app.models.task import Task
 from app.models.column import Column
 from app.models.activity_log import ActivityLog
 from app.models.admin_audit_log import AdminAuditLog, AdminActionEnum
+from app.models.security_event import SecurityEvent
 from app.models.system_settings import SystemSettings
 from app.models.reward import Reward
 from app.schemas.admin import (
@@ -37,7 +39,14 @@ from app.schemas.admin import (
     AdminAuditLogItem,
     AdminSettingsResponse,
     AdminSettingsUpdate,
-    AdminUserBadge
+    AdminUserBadge,
+    AdminHealthCacheStatus,
+    AdminHealthDependency,
+    AdminHealthResponse,
+    AdminSecurityEventItem,
+    AdminSecurityEventListResponse,
+    AdminSecurityOverviewResponse,
+    AdminSettingsRollbackRequest,
 )
 from pydantic import BaseModel
 from app.workers.email_tasks import send_account_status_email
@@ -72,12 +81,48 @@ def log_admin_action(db: AsyncSession, admin_id: str, action: Union[str, AdminAc
     )
     db.add(log)
 
+
+SYSTEM_SETTINGS_DEFAULTS = {
+    "registration_enabled": True,
+    "max_teams_per_user": 5,
+    "ai_features_enabled": True,
+    "announcement_message": None,
+    "site_name": "ZenMode",
+    "maintenance_mode": False,
+    "require_email_verification": False,
+    "session_timeout_minutes": 1440,
+    "max_login_attempts": 5,
+    "default_ai_model": "gemini-1.5-pro",
+    "system_email_sender": "noreply@zenmode.app",
+    "default_theme": "dark",
+}
+
+
+async def _load_system_settings(db: AsyncSession) -> tuple[SystemSettings | None, dict]:
+    result = await db.execute(select(SystemSettings).where(SystemSettings.key == "global_settings"))
+    settings_obj = result.scalar_one_or_none()
+    current_values = dict(SYSTEM_SETTINGS_DEFAULTS)
+    if settings_obj and settings_obj.value:
+        current_values.update(settings_obj.value)
+    return settings_obj, current_values
+
+
+def _build_settings_diff(previous_values: dict, new_values: dict) -> dict:
+    diff: dict = {}
+    for key, before_value in previous_values.items():
+        after_value = new_values.get(key)
+        if before_value != after_value:
+            diff[key] = {"before": before_value, "after": after_value}
+    return diff
+
 router = APIRouter()
 
 
 import json
 from app.core.redis import get_redis
 import redis.asyncio as redis
+
+ADMIN_API_START_TIME = datetime.utcnow()
 
 @router.get("/stats")
 async def admin_stats(
@@ -146,6 +191,203 @@ async def admin_stats(
         print(f"Redis cache save error: {e}")
 
     return stats
+
+
+@router.get("/health", response_model=AdminHealthResponse)
+async def admin_health(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis),
+):
+    """Live dependency health checks for admin panel."""
+    generated_at = datetime.utcnow()
+
+    db_latency_ms: Optional[float] = None
+    db_status = "healthy"
+    db_detail: Optional[str] = None
+    db_started = perf_counter()
+    try:
+        await db.execute(text("SELECT 1"))
+        db_latency_ms = round((perf_counter() - db_started) * 1000, 2)
+    except Exception as exc:
+        db_status = "unhealthy"
+        db_detail = str(exc)
+
+    redis_latency_ms: Optional[float] = None
+    redis_status = "healthy"
+    redis_detail: Optional[str] = None
+    admin_stats_cached = False
+    system_settings_cached = False
+    active_ws_connections = 0
+    redis_started = perf_counter()
+    try:
+        await redis_client.ping()
+        redis_latency_ms = round((perf_counter() - redis_started) * 1000, 2)
+        admin_stats_cached = bool(await redis_client.exists("admin:stats:summary:v2"))
+        system_settings_cached = bool(await redis_client.exists("system:settings"))
+        ws_count = await redis_client.get("zenmode:ws:active_connections")
+        active_ws_connections = int(ws_count) if ws_count and ws_count.isdigit() else 0
+    except Exception as exc:
+        redis_status = "unhealthy"
+        redis_detail = str(exc)
+
+    uptime_seconds = int((generated_at - ADMIN_API_START_TIME).total_seconds())
+    return AdminHealthResponse(
+        generated_at=generated_at,
+        api_uptime_seconds=max(uptime_seconds, 0),
+        database=AdminHealthDependency(status=db_status, latency_ms=db_latency_ms, detail=db_detail),
+        redis=AdminHealthDependency(status=redis_status, latency_ms=redis_latency_ms, detail=redis_detail),
+        cache=AdminHealthCacheStatus(
+            admin_stats_cached=admin_stats_cached,
+            system_settings_cached=system_settings_cached,
+        ),
+        active_ws_connections=active_ws_connections,
+    )
+
+
+@router.get("/security/overview", response_model=AdminSecurityOverviewResponse)
+async def admin_security_overview(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Aggregated security KPIs for last 24 hours."""
+    generated_at = datetime.utcnow()
+    since = generated_at - timedelta(hours=24)
+
+    failed_logins_24h = (
+        await db.execute(
+            select(func.count(SecurityEvent.id)).where(
+                SecurityEvent.event_type == "LOGIN_FAILED_INVALID_CREDENTIALS",
+                SecurityEvent.occurred_at >= since,
+            )
+        )
+    ).scalar() or 0
+    blocked_logins_24h = (
+        await db.execute(
+            select(func.count(SecurityEvent.id)).where(
+                SecurityEvent.event_type == "LOGIN_BLOCKED_SUSPENDED",
+                SecurityEvent.occurred_at >= since,
+            )
+        )
+    ).scalar() or 0
+    successful_logins_24h = (
+        await db.execute(
+            select(func.count(SecurityEvent.id)).where(
+                SecurityEvent.event_type == "LOGIN_SUCCESS",
+                SecurityEvent.occurred_at >= since,
+            )
+        )
+    ).scalar() or 0
+    unresolved_events = (
+        await db.execute(
+            select(func.count(SecurityEvent.id)).where(SecurityEvent.status == "open")
+        )
+    ).scalar() or 0
+    high_severity_open_events = (
+        await db.execute(
+            select(func.count(SecurityEvent.id)).where(
+                SecurityEvent.status == "open",
+                SecurityEvent.severity.in_(["high", "critical"]),
+            )
+        )
+    ).scalar() or 0
+    suspended_users = (
+        await db.execute(select(func.count(User.id)).where(User.is_active == False))
+    ).scalar() or 0
+    frozen_teams = (
+        await db.execute(select(func.count(Team.id)).where(Team.status == "frozen"))
+    ).scalar() or 0
+
+    return AdminSecurityOverviewResponse(
+        generated_at=generated_at,
+        failed_logins_24h=failed_logins_24h,
+        blocked_logins_24h=blocked_logins_24h,
+        successful_logins_24h=successful_logins_24h,
+        unresolved_events=unresolved_events,
+        high_severity_open_events=high_severity_open_events,
+        suspended_users=suspended_users,
+        frozen_teams=frozen_teams,
+    )
+
+
+@router.get("/security/events", response_model=AdminSecurityEventListResponse)
+async def admin_security_events(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    page: int = 1,
+    size: int = 25,
+    severity: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    event_type: Optional[str] = None,
+):
+    """List security events with filtering."""
+    safe_page = max(page, 1)
+    safe_size = min(max(size, 1), 100)
+    offset = (safe_page - 1) * safe_size
+
+    query = select(SecurityEvent)
+    if severity:
+        query = query.where(SecurityEvent.severity == severity)
+    if status_filter:
+        query = query.where(SecurityEvent.status == status_filter)
+    if event_type:
+        query = query.where(SecurityEvent.event_type == event_type)
+
+    total_count = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar() or 0
+    result = await db.execute(
+        query.order_by(SecurityEvent.occurred_at.desc()).offset(offset).limit(safe_size)
+    )
+    events = result.scalars().all()
+
+    items = [
+        AdminSecurityEventItem(
+            id=str(event.id),
+            event_type=event.event_type,
+            severity=event.severity,
+            status=event.status,
+            email=event.email,
+            user_id=str(event.user_id) if event.user_id else None,
+            ip_address=event.ip_address,
+            user_agent=event.user_agent,
+            reason=event.reason,
+            metadata_=event.metadata_,
+            resolved_at=event.resolved_at,
+            resolved_by_admin_id=str(event.resolved_by_admin_id) if event.resolved_by_admin_id else None,
+            occurred_at=event.occurred_at,
+            created_at=event.created_at,
+            updated_at=event.updated_at,
+        )
+        for event in events
+    ]
+
+    return AdminSecurityEventListResponse(
+        items=items,
+        total=total_count,
+        page=safe_page,
+        size=safe_size,
+    )
+
+
+@router.patch("/security/events/{event_id}/resolve")
+async def admin_resolve_security_event(
+    event_id: str,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark a security event as resolved."""
+    result = await db.execute(select(SecurityEvent).where(SecurityEvent.id == event_id))
+    event = result.scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="Security event bulunamadı")
+
+    if event.status != "resolved":
+        event.status = "resolved"
+        event.resolved_at = datetime.utcnow()
+        event.resolved_by_admin_id = str(admin.id)
+        db.add(event)
+        await db.commit()
+
+    return {"message": "Security event çözüldü", "id": str(event.id)}
 
 
 @router.get("/users", response_model=AdminUserListResponse)
@@ -987,15 +1229,15 @@ async def admin_get_audit_logs(
         items.append(AdminAuditLogItem(
             id=str(log.id),
             admin_user_id=str(log.admin_user_id),
-            action=log.action,
+            action=log.action.value if isinstance(log.action, AdminActionEnum) else str(log.action),
             target_type=log.target_type,
             target_id=str(log.target_id),
             detail=log.detail,
             created_at=log.created_at,
             admin_email=email
         ))
-        
-        return AdminAuditLogListResponse(
+
+    return AdminAuditLogListResponse(
         items=items,
         total=total_count,
         page=page,
@@ -1017,26 +1259,7 @@ async def admin_get_settings(
     except Exception as e:
         print(f"Redis cache error: {e}")
 
-    result = await db.execute(select(SystemSettings).where(SystemSettings.key == "global_settings"))
-    settings_obj = result.scalar_one_or_none()
-    
-    current_values = {
-        "registration_enabled": True,
-        "max_teams_per_user": 5,
-        "ai_features_enabled": True,
-        "announcement_message": None,
-        "site_name": "ZenMode",
-        "maintenance_mode": False,
-        "require_email_verification": False,
-        "session_timeout_minutes": 1440,
-        "max_login_attempts": 5,
-        "default_ai_model": "gemini-1.5-pro",
-        "system_email_sender": "noreply@zenmode.app",
-        "default_theme": "dark"
-    }
-    
-    if settings_obj and settings_obj.value:
-        current_values.update(settings_obj.value)
+    _, current_values = await _load_system_settings(db)
         
     try:
         await redis_client.set(cache_key, json.dumps(current_values))
@@ -1053,30 +1276,13 @@ async def admin_update_settings(
     redis_client: redis.Redis = Depends(get_redis)
 ):
     """Update system settings, update cache, and broadcast."""
-    result = await db.execute(select(SystemSettings).where(SystemSettings.key == "global_settings"))
-    settings_obj = result.scalar_one_or_none()
-    
-    current_values = {
-        "registration_enabled": True,
-        "max_teams_per_user": 5,
-        "ai_features_enabled": True,
-        "announcement_message": None,
-        "site_name": "ZenMode",
-        "maintenance_mode": False,
-        "require_email_verification": False,
-        "session_timeout_minutes": 1440,
-        "max_login_attempts": 5,
-        "default_ai_model": "gemini-1.5-pro",
-        "system_email_sender": "noreply@zenmode.app",
-        "default_theme": "dark"
-    }
-    
-    if settings_obj and settings_obj.value:
-        current_values.update(settings_obj.value)
-    else:
+    settings_obj, current_values = await _load_system_settings(db)
+    previous_values = dict(current_values)
+
+    if not settings_obj:
         settings_obj = SystemSettings(
             key="global_settings",
-            value=current_values,
+            value=dict(previous_values),
             description="Global platform settings"
         )
         db.add(settings_obj)
@@ -1092,7 +1298,20 @@ async def admin_update_settings(
 
     # Best-effort audit log write in a separate transaction.
     try:
-        log_admin_action(db, str(admin.id), AdminActionEnum.UPDATE_SETTINGS, "system_settings", "global_settings", update_data)
+        log_admin_action(
+            db,
+            str(admin.id),
+            AdminActionEnum.UPDATE_SETTINGS,
+            "system_settings",
+            "global_settings",
+            {
+                "changed_fields": _build_settings_diff(previous_values, current_values),
+                "before": previous_values,
+                "after": current_values,
+                "request_payload": update_data,
+                "is_rollback": False,
+            },
+        )
         await db.commit()
     except Exception as audit_error:
         await db.rollback()
@@ -1111,6 +1330,79 @@ async def admin_update_settings(
         print(f"Redis cache update/publish error: {e}")
     
     return AdminSettingsResponse(**current_values)
+
+
+@router.post("/settings/rollback", response_model=AdminSettingsResponse)
+async def admin_rollback_settings(
+    rollback_request: AdminSettingsRollbackRequest,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis),
+):
+    """Rollback settings to the state before the selected audit log entry."""
+    audit_result = await db.execute(
+        select(AdminAuditLog).where(
+            AdminAuditLog.id == rollback_request.audit_log_id,
+            AdminAuditLog.action == AdminActionEnum.UPDATE_SETTINGS,
+        )
+    )
+    audit_log = audit_result.scalar_one_or_none()
+    if not audit_log:
+        raise HTTPException(status_code=404, detail="Rollback kaydı bulunamadı")
+
+    detail = audit_log.detail or {}
+    before_values = detail.get("before")
+    if not isinstance(before_values, dict):
+        raise HTTPException(
+            status_code=400,
+            detail="Seçilen kayıt rollback için yeterli veri içermiyor",
+        )
+
+    settings_obj, current_values = await _load_system_settings(db)
+    if not settings_obj:
+        settings_obj = SystemSettings(
+            key="global_settings",
+            value=dict(SYSTEM_SETTINGS_DEFAULTS),
+            description="Global platform settings",
+        )
+        db.add(settings_obj)
+
+    rollback_target = dict(SYSTEM_SETTINGS_DEFAULTS)
+    rollback_target.update(before_values)
+
+    settings_obj.value = rollback_target
+    db.add(settings_obj)
+    await db.commit()
+
+    try:
+        log_admin_action(
+            db,
+            str(admin.id),
+            AdminActionEnum.UPDATE_SETTINGS,
+            "system_settings",
+            "global_settings",
+            {
+                "changed_fields": _build_settings_diff(current_values, rollback_target),
+                "before": current_values,
+                "after": rollback_target,
+                "is_rollback": True,
+                "rollback_from_audit_log_id": str(audit_log.id),
+            },
+        )
+        await db.commit()
+    except Exception as audit_error:
+        await db.rollback()
+        print(f"Admin settings rollback audit log error: {audit_error}")
+
+    cache_key = "system:settings"
+    try:
+        await redis_client.set(cache_key, json.dumps(rollback_target))
+        message = {"type": "system.settings_updated", "payload": rollback_target}
+        await redis_client.publish("zenmode:system:broadcast", json.dumps(message))
+    except Exception as cache_error:
+        print(f"Redis cache update/publish error: {cache_error}")
+
+    return AdminSettingsResponse(**rollback_target)
 
 @router.get("/settings/history", response_model=AdminAuditLogListResponse)
 async def admin_settings_history(

@@ -116,7 +116,7 @@ export function TeamPerformanceView() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard title="Average Score" value="8.4" trend="+2.1%" isPositive={true} subtitle="vs. last week" icon={<Activity className="text-blue-500" size={20} />} />
         <StatCard title="Submission Rate" value="94%" trend="+5%" isPositive={true} subtitle="vs. last week" icon={<CheckCircle className="text-blue-500" size={20} />} />
-        <StatCard title="Active Streak" value="5 Days" trend="avg per user" isPositive={null} subtitle="Daily consistency metric" icon={<Flame className="text-orange-500" size={20} />} />
+        <StatCard title="Active Streak" value="5 Days" trend="avg per user" isPositive={undefined} subtitle="Daily consistency metric" icon={<Flame className="text-orange-500" size={20} />} />
         <StatCard title="Tasks Completed" value="142" trend="+12%" isPositive={true} subtitle="Total output volume" icon={<Target className="text-blue-500" size={20} />} />
       </div>
 
@@ -308,3 +308,4 @@ function StatCard({ title, value, trend, isPositive, subtitle, icon }: {
     </div>
   );
 }
+

@@ -11,7 +11,9 @@ import {
     ChevronDown, ChevronUp, User,
 } from 'lucide-react';
 import { useMultiApi } from '@/hooks/useTasksApi';
-import { tasksApi, dashboardApi, type Task, type Column } from '@/lib/tasks-api';
+import { tasksApi, dashboardApi } from '@/lib/tasks-api';
+import type { Task, Column } from '@/lib/api';
+import type { Task as ModalTask } from '@/lib/tasks-api';
 import NewTaskModal from '@/components/tasks/NewTaskModal';
 import { AiTaskDialog } from '@/features/ai-task-creator/components/AiTaskDialog';
 import { KanbanColumnSkeleton } from '@/components/ui/skeleton';
@@ -42,7 +44,11 @@ export default function TasksPage() {
     });
 
     const columns: Column[] = data.columns || [];
-    const tasks: Task[] = data.tasks || [];
+    const rawTasks = (data.tasks || []) as Array<Omit<Task, 'column_id'> & { column_id: string | null }>;
+    const tasks: Task[] = rawTasks.map((task) => ({
+        ...task,
+        column_id: task.column_id ?? columns[0]?.id ?? 'backlog',
+    }));
     const summary = data.summary;
 
     // ── Real-time ──────────────────────────────────────────────────
@@ -149,6 +155,13 @@ export default function TasksPage() {
                 || t.tags.some(tag => tag.toLowerCase().includes(q));
           })
         : displayedTasks;
+
+    const selectedTaskForModal: ModalTask | null = selectedTask
+        ? {
+            ...selectedTask,
+            column_id: selectedTask.column_id ?? columns[0]?.id ?? 'backlog',
+        }
+        : null;
 
     const tableTasks = [...filteredTasks].sort((a, b) => {
         let av: string | number | undefined, bv: string | number | undefined;
@@ -727,14 +740,14 @@ export default function TasksPage() {
                                                                 <ListChecks size={12} />
                                                                 {taskSubs.length > 0 ? `${doneSubs}/${taskSubs.length}` : ''}
                                                             </button>
-                                                            {task.comments_count > 0 && (
+                                                            {(task.comments_count ?? 0) > 0 && (
                                                                 <div className="flex items-center gap-1 text-[11px] font-medium">
-                                                                    <MessageSquare size={14} strokeWidth={1.5} /> <span>{task.comments_count}</span>
+                                                                    <MessageSquare size={14} strokeWidth={1.5} /> <span>{task.comments_count ?? 0}</span>
                                                                 </div>
                                                             )}
-                                                            {task.attachments_count > 0 && (
+                                                            {(task.attachments_count ?? 0) > 0 && (
                                                                 <div className="flex items-center gap-1 text-[11px] font-medium">
-                                                                    <Paperclip size={14} strokeWidth={1.5} /> <span>{task.attachments_count}</span>
+                                                                    <Paperclip size={14} strokeWidth={1.5} /> <span>{task.attachments_count ?? 0}</span>
                                                                 </div>
                                                             )}
                                                         </div>
@@ -846,13 +859,13 @@ export default function TasksPage() {
             <NewTaskModal
                 isOpen={isNewTaskOpen}
                 onClose={() => setIsNewTaskOpen(false)}
-                onTaskCreated={(task: Task) => { refetch(); showToast(`"${task.title}" oluşturuldu`, 'success'); }}
+                onTaskCreated={(task) => { refetch(); showToast(`"${task.title}" oluşturuldu`, 'success'); }}
                 columns={columns}
                 defaultColumnId={defaultColumnId}
             />
             <TaskDetailModal
-                task={selectedTask}
-                isOpen={!!selectedTask}
+                task={selectedTaskForModal}
+                isOpen={!!selectedTaskForModal}
                 onClose={() => setSelectedTask(null)}
                 onUpdated={() => { setSelectedTask(null); refetch(); }}
                 columns={columns}

@@ -130,7 +130,13 @@ function WorkspaceSettingsPanel({
         setSaveMsg('')
         try {
             const updated = await teamsApi.update(team.id, settingsForm)
-            onUpdated(updated)
+            const normalized: TeamDetail = {
+                ...team,
+                ...updated,
+                member_count: team.member_count ?? team.members?.length ?? 0,
+                members: team.members || [],
+            }
+            onUpdated(normalized)
             setSaveMsg('Kaydedildi!')
             setTimeout(() => setSaveMsg(''), 2000)
         } catch {
@@ -388,7 +394,12 @@ export default function WorkspacesPage() {
         setError('')
         try {
             const data = await teamsApi.list()
-            setTeams(data || [])
+            const normalized: TeamDetail[] = (data || []).map((team) => ({
+                ...team,
+                member_count: (team as TeamDetail).member_count ?? (team as TeamDetail).members?.length ?? 0,
+                members: (team as TeamDetail).members ?? [],
+            }))
+            setTeams(normalized)
         } catch (e: any) {
             setError(e?.response?.data?.detail || 'Workspace\'ler yüklenemedi.')
         } finally {
@@ -398,7 +409,7 @@ export default function WorkspacesPage() {
 
     useEffect(() => { loadTeams() }, [loadTeams])
 
-    const handleWizardCreated = async (_created: TeamDetail) => {
+    const handleWizardCreated = async (_created: unknown) => {
         setIsWizardOpen(false)
         await loadTeams()
     }

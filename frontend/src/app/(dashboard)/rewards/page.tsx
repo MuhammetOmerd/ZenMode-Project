@@ -21,7 +21,8 @@ interface LeaderboardEntry {
     user_id: string
     full_name: string
     total_points: number
-    badge_count: number
+    badge_count?: number
+    total_badges?: number
     avatar_url?: string
 }
 
@@ -434,7 +435,7 @@ export default function RewardsPage() {
                                                 {entry.full_name}
                                             </p>
                                             <p className="text-[11px] text-slate-500">
-                                                {entry.total_badges} rozet
+                                                {entry.total_badges ?? entry.badge_count ?? 0} rozet
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-1 shrink-0">

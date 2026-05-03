@@ -114,7 +114,7 @@ export function SettingsView() {
   );
 }
 
-function NavItem({ icon, label, active }: { icon: React.ReactNode; label: string; active: boolean }) {
+function NavItem({ icon, label, active = false }: { icon: React.ReactNode; label: string; active?: boolean }) {
   return (
     <button className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
       <span className={active ? 'text-indigo-600' : 'text-slate-400'}>{icon}</span>

@@ -200,8 +200,15 @@ export interface Task {
     assignee_avatar: string | null
     assignee_name: string | null
     team_id: string
+    status?: string
+    due_date?: string | null
+    completed_at?: string | null
     created_at: string
     updated_at: string
+    comments_count?: number
+    attachments_count?: number
+    ai_suggestion?: string | null
+    ai_warning?: string | null
 }
 
 /** Kanban column returned by GET /columns */
@@ -1005,6 +1012,60 @@ export interface AdminStats {
     superuser_count: number
 }
 
+export interface AdminHealthDependency {
+    status: string
+    latency_ms: number | null
+    detail?: string | null
+}
+
+export interface AdminHealth {
+    generated_at: string
+    api_uptime_seconds: number
+    database: AdminHealthDependency
+    redis: AdminHealthDependency
+    cache: {
+        admin_stats_cached: boolean
+        system_settings_cached: boolean
+    }
+    active_ws_connections: number
+}
+
+export interface AdminSecurityOverview {
+    generated_at: string
+    failed_logins_24h: number
+    blocked_logins_24h: number
+    successful_logins_24h: number
+    unresolved_events: number
+    high_severity_open_events: number
+    suspended_users: number
+    frozen_teams: number
+}
+
+export interface AdminSecurityEvent {
+    id: string
+    event_type: string
+    severity: string
+    status: string
+    email: string | null
+    user_id: string | null
+    ip_address: string | null
+    user_agent: string | null
+    reason: string | null
+    metadata_: Record<string, unknown> | null
+    resolved_at: string | null
+    resolved_by_admin_id: string | null
+    occurred_at: string
+    created_at: string
+    updated_at: string
+}
+
+export interface AdminSecurityEventListResponse {
+    items: AdminSecurityEvent[]
+    total: number
+    page: number
+    size: number
+}
+
 export interface AdminTeamOwner {
     id: string
     full_name: string
@@ -1018,6 +1079,7 @@ export interface AdminTeamListItem {
     member_count: number
     task_count: number
     created_at: string
+    status?: string
     role?: string
     deleted_at?: string | null
 }
@@ -1081,6 +1143,28 @@ export interface AdminLogListResponse {
     size: number
 }
 
+export interface AdminAuditLogDetail {
+    changed_fields?: Record<string, { before: unknown; after: unknown }>
+    before?: Record<string, unknown>
+    after?: Record<string, unknown>
+    is_rollback?: boolean
+    rollback_from_audit_log_id?: string
+}
+
+export interface AdminAuditLogItem {
+    id: string
+    admin_email: string
+    created_at: string
+    detail: AdminAuditLogDetail | null
+}
+
+export interface AdminAuditLogListResponse {
+    items: AdminAuditLogItem[]
+    total: number
+    page: number
+    size: number
+}
+
 export interface AdminSettings {
     registration_enabled: boolean;
     max_teams_per_user: number;
@@ -1114,6 +1198,34 @@ export interface AdminSettingsUpdate {
 export const adminApi = {
     stats: async (token: string): Promise<AdminStats> => {
         const response = await api.get<AdminStats>('/admin/stats', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    health: async (token: string): Promise<AdminHealth> => {
+        const response = await api.get<AdminHealth>('/admin/health', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    securityOverview: async (token: string): Promise<AdminSecurityOverview> => {
+        const response = await api.get<AdminSecurityOverview>('/admin/security/overview', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    securityEvents: async (
+        token: string,
+        params?: { page?: number; size?: number; severity?: string; status_filter?: string; event_type?: string }
+    ): Promise<AdminSecurityEventListResponse> => {
+        const response = await api.get<AdminSecurityEventListResponse>('/admin/security/events', {
+            headers: { Authorization: `Bearer ${token}` },
+            params,
+        })
+        return response.data
+    },
+    resolveSecurityEvent: async (token: string, eventId: string): Promise<{ message: string; id: string }> => {
+        const response = await api.patch<{ message: string; id: string }>(`/admin/security/events/${eventId}/resolve`, null, {
             headers: { Authorization: `Bearer ${token}` },
         })
         return response.data
@@ -1203,6 +1315,12 @@ export const adminApi = {
         const response = await api.get<AdminAuditLogListResponse>('/admin/settings/history', {
             headers: { Authorization: `Bearer ${token}` },
             params
+        })
+        return response.data
+    },
+    rollbackSettings: async (token: string, auditLogId: string): Promise<AdminSettings> => {
+        const response = await api.post<AdminSettings>('/admin/settings/rollback', { audit_log_id: auditLogId }, {
+            headers: { Authorization: `Bearer ${token}` },
         })
         return response.data
     }

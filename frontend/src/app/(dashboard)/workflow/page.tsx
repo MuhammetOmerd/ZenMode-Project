@@ -14,8 +14,11 @@ interface WorkflowNode {
   id: string
   name: string
   department_name?: string
+  phase?: number
+  phase_label?: string
   progress?: number
   status?: string
+  note?: string
   x?: number
   y?: number
 }
@@ -24,40 +27,55 @@ interface WorkflowDep {
   id: string
   source_id: string
   target_id: string
+  stroke_color?: string
+  is_dashed?: boolean
+  label?: string
 };
+
+interface WorkflowDashboardData {
+  nodes?: WorkflowNode[];
+  dependencies?: WorkflowDep[];
+  bottlenecks?: any[];
+  stats?: any[];
+  velocity?: any[];
+  aiInsights?: any[];
+  aiSuggestions?: any[];
+  summary?: any;
+  tasks?: any[];
+}
 
 export default function WorkflowPage() {
   const { showToast } = useToast();
   const { activeWorkspace } = useWorkspaceStore();
   const teamId = activeWorkspace?.id || '';
 
-  const [selectedNode, setSelectedNode] = useState(null);
+  const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const [headerVisible, setHeaderVisible] = useState(true);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [simulationRunning, setSimulationRunning] = useState(false);
-  const [simulationResult, setSimulationResult] = useState(null);
+  const [simulationResult, setSimulationResult] = useState<string | null>(null);
   const canvas = useCanvas();
 
   // Interactive states
-  const [localNodes, setLocalNodes] = useState([]);
-  const [localDeps, setLocalDeps] = useState([]);
-  const [dragNodeId, setDragNodeId] = useState(null);
+  const [localNodes, setLocalNodes] = useState<WorkflowNode[]>([]);
+  const [localDeps, setLocalDeps] = useState<WorkflowDep[]>([]);
+  const [dragNodeId, setDragNodeId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
-  const [editingNodeId, setEditingNodeId] = useState(null);
+  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: '', department_name: '', progress: 0, status: '', note: '' });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [arrowMode, setArrowMode] = useState(false);
-  const [arrowSource, setArrowSource] = useState(null);
+  const [arrowSource, setArrowSource] = useState<string | null>(null);
   const [arrowMouse, setArrowMouse] = useState({ x: 0, y: 0 });
-  const [contextMenu, setContextMenu] = useState(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; nodeId?: string; depId?: string } | null>(null);
   const [showNewNodeDialog, setShowNewNodeDialog] = useState(false);
   const [newNodePos, setNewNodePos] = useState({ x: 200, y: 200 });
   const [newNodeForm, setNewNodeForm] = useState({ name: '', team: '', phase: 1 });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [statsCollapsed, setStatsCollapsed] = useState(false);
-  const transformRef = useRef(null);
+  const transformRef = useRef<HTMLDivElement | null>(null);
 
   // ── Real-time: announce this page ────────────────────────────────
   usePagePresence('/workflow');
@@ -117,14 +135,15 @@ export default function WorkflowPage() {
     [teamId],
   );
 
-  const nodes = data.nodes || [];
-  const dependencies = data.dependencies || [];
-  const bottlenecks = data.bottlenecks || [];
-  const stats = data.stats || [];
-  const velocity = data.velocity || [];
-  const aiInsights = data.aiInsights || [];
-  const aiSuggestions = data.aiSuggestions || [];
-  const allTasks = data.tasks || [];
+  const dashboardData = data as WorkflowDashboardData;
+  const nodes = dashboardData.nodes || [];
+  const dependencies = dashboardData.dependencies || [];
+  const bottlenecks = dashboardData.bottlenecks || [];
+  const stats = dashboardData.stats || [];
+  const velocity = dashboardData.velocity || [];
+  const aiInsights = dashboardData.aiInsights || [];
+  const aiSuggestions = dashboardData.aiSuggestions || [];
+  const allTasks = dashboardData.tasks || [];
   const mainInsight = aiInsights[0];
 
   // Sync local nodes/deps from server data (must be before early returns)
@@ -182,15 +201,15 @@ export default function WorkflowPage() {
   }
 
   // Helper: compute SVG path between two nodes
-  const computePath = (from, to) => {
-    const fx = from.x + 100, fy = from.y + 50;
-    const tx = to.x + 100, ty = to.y + 50;
+  const computePath = (from: WorkflowNode, to: WorkflowNode) => {
+    const fx = (from.x ?? 0) + 100, fy = (from.y ?? 0) + 50;
+    const tx = (to.x ?? 0) + 100, ty = (to.y ?? 0) + 50;
     const cx = (fx + tx) / 2;
     return `M ${fx} ${fy} C ${cx} ${fy}, ${cx} ${ty}, ${tx} ${ty}`;
   };
 
   // Drag handlers
-  const handleNodePointerDown = (e, nodeId) => {
+  const handleNodePointerDown = (e: any, nodeId: string) => {
     if (arrowMode) { handleArrowClick(nodeId); return; }
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -200,12 +219,12 @@ export default function WorkflowPage() {
     if (!rect) return;
     const mx = (e.clientX - rect.left) / canvas.zoom;
     const my = (e.clientY - rect.top) / canvas.zoom;
-    setDragOffset({ x: mx - node.x, y: my - node.y });
+    setDragOffset({ x: mx - (node.x ?? 0), y: my - (node.y ?? 0) });
     setDragNodeId(nodeId);
     (e.target).setPointerCapture(e.pointerId);
   };
 
-  const handleCanvasPointerMove = (e) => {
+  const handleCanvasPointerMove = (e: any) => {
     if (arrowMode && arrowSource) {
       const rect = transformRef.current?.getBoundingClientRect();
       if (rect) setArrowMouse({ x: (e.clientX - rect.left) / canvas.zoom, y: (e.clientY - rect.top) / canvas.zoom });
@@ -235,7 +254,7 @@ export default function WorkflowPage() {
   };
 
   // Arrow drawing
-  const handleArrowClick = async (nodeId) => {
+  const handleArrowClick = async (nodeId: string) => {
     if (!arrowSource) { setArrowSource(nodeId); return; }
     if (arrowSource === nodeId) { setArrowSource(null); return; }
     try {
@@ -255,9 +274,15 @@ export default function WorkflowPage() {
   };
 
   // Inline editing
-  const startEditing = (node) => {
+  const startEditing = (node: WorkflowNode & { note?: string }) => {
     setEditingNodeId(node.id);
-    setEditForm({ name: node.name, department_name: node.department_name || '', progress: node.progress, status: node.status, note: (node).note || '' });
+    setEditForm({
+      name: node.name,
+      department_name: node.department_name || '',
+      progress: node.progress ?? 0,
+      status: node.status ?? 'on_track',
+      note: node.note || '',
+    });
   };
 
   const saveEditing = async () => {
@@ -289,7 +314,7 @@ export default function WorkflowPage() {
   };
 
   // Delete node or dependency
-  const deleteNode = async (nodeId) => {
+  const deleteNode = async (nodeId: string) => {
     try {
       await workflowApi.deleteNode(nodeId, teamId);
       setLocalNodes(prev => prev.filter(n => n.id !== nodeId));
@@ -302,7 +327,7 @@ export default function WorkflowPage() {
     setContextMenu(null);
   };
 
-  const deleteDep = async (depId) => {
+  const deleteDep = async (depId: string) => {
     try {
       await workflowApi.deleteDependency(depId, teamId);
       setLocalDeps(prev => prev.filter(d => d.id !== depId));
@@ -315,18 +340,18 @@ export default function WorkflowPage() {
   };
 
   // Context menu
-  const handleNodeContextMenu = (e, nodeId) => {
+  const handleNodeContextMenu = (e: any, nodeId: string) => {
     e.preventDefault(); e.stopPropagation();
     setContextMenu({ x: e.clientX, y: e.clientY, nodeId });
   };
 
-  const handleDepClick = (e, depId) => {
+  const handleDepClick = (e: any, depId: string) => {
     e.preventDefault(); e.stopPropagation();
     setContextMenu({ x: e.clientX, y: e.clientY, depId });
   };
 
   // Double-click on canvas to add new node
-  const handleCanvasDblClick = (e) => {
+  const handleCanvasDblClick = (e: any) => {
     if ((e.target).dataset.canvasBg !== 'true') return;
     const rect = transformRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -336,7 +361,7 @@ export default function WorkflowPage() {
     setShowNewNodeDialog(true);
   };
 
-  const getNodeBorderColor = (status) => {
+  const getNodeBorderColor = (status?: string) => {
     switch (status) {
       case 'completed': return 'border-emerald-500';
       case 'in-progress': return 'border-blue-500';
@@ -345,7 +370,7 @@ export default function WorkflowPage() {
     }
   };
 
-  const getNodeBarColor = (status) => {
+  const getNodeBarColor = (status?: string) => {
     switch (status) {
       case 'completed': return 'bg-emerald-500/100';
       case 'in-progress': return 'bg-blue-500/100';
@@ -354,7 +379,7 @@ export default function WorkflowPage() {
     }
   };
 
-  const getPhaseTextColor = (status) => {
+  const getPhaseTextColor = (status?: string) => {
     switch (status) {
       case 'completed': return 'text-emerald-600';
       case 'in-progress': return 'text-blue-600';
@@ -363,7 +388,7 @@ export default function WorkflowPage() {
     }
   };
 
-  const getStatusLabel = (status) => {
+  const getStatusLabel = (status?: string) => {
     switch (status) {
       case 'completed': return 'Tamamlandı';
       case 'in-progress': return 'Devam Ediyor';
@@ -372,7 +397,7 @@ export default function WorkflowPage() {
     }
   };
 
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status?: string) => {
     switch (status) {
       case 'completed': return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
       case 'in-progress': return 'bg-blue-500/10 text-blue-400 border-blue-500/30';
@@ -387,7 +412,8 @@ export default function WorkflowPage() {
     showToast('Simülasyon çalıştırılıyor...', 'info');
     setTimeout(() => {
       const blocked = nodes.filter(n => n.status === 'blocked').length;
-      const avgProgress = Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length);
+      const totalProgress = nodes.reduce((s, n) => s + (n.progress ?? 0), 0);
+      const avgProgress = nodes.length > 0 ? Math.round(totalProgress / nodes.length) : 0;
       const result = `Simülasyon tamamlandı: ${blocked} engelli node, ortalama ilerleme %${avgProgress}. ` +
         `Proje tahmini tamamlanma: ${blocked > 0 ? '~3 hafta gecikme riski' : 'Hedef içinde'}.`;
       setSimulationResult(result);
@@ -515,7 +541,7 @@ export default function WorkflowPage() {
           {arrowMode && arrowSource && (() => {
             const src = localNodes.find(n => n.id === arrowSource);
             if (!src) return null;
-            const sx = src.x + 100, sy = src.y + 50;
+            const sx = (src.x ?? 0) + 100, sy = (src.y ?? 0) + 50;
             return <line x1={sx} y1={sy} x2={arrowMouse.x} y2={arrowMouse.y} stroke="#3b82f6" strokeWidth="2" strokeDasharray="6 4" markerEnd="url(#arrowhead)" />;
           })()}
         </svg>
@@ -603,11 +629,11 @@ export default function WorkflowPage() {
           {contextMenu.nodeId && (
             <>
               <button onClick={() => { const n = localNodes.find(nd => nd.id === contextMenu.nodeId); if (n) startEditing(n); setContextMenu(null); }} className="w-full px-3 py-2 text-left text-[12px] font-medium text-slate-600 hover:bg-slate-100 flex items-center gap-2"><Edit3 size={12} /> Düzenle</button>
-              <button onClick={() => deleteNode(contextMenu.nodeId)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-500/100/10 flex items-center gap-2"><Trash2 size={12} /> Sil</button>
+              <button onClick={() => (contextMenu.nodeId ? deleteNode(contextMenu.nodeId) : undefined)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-500/100/10 flex items-center gap-2"><Trash2 size={12} /> Sil</button>
             </>
           )}
           {contextMenu.depId && (
-            <button onClick={() => deleteDep(contextMenu.depId)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-500/100/10 flex items-center gap-2"><Trash2 size={12} /> Bağlantıyı Sil</button>
+            <button onClick={() => (contextMenu.depId ? deleteDep(contextMenu.depId) : undefined)} className="w-full px-3 py-2 text-left text-[12px] font-medium text-red-600 hover:bg-red-500/100/10 flex items-center gap-2"><Trash2 size={12} /> Bağlantıyı Sil</button>
           )}
         </div>
       )}
@@ -722,8 +748,8 @@ export default function WorkflowPage() {
   );
 
   const renderGantt = () => {
-    const sortedNodes = [...nodes].sort((a, b) => a.phase - b.phase);
-    const maxPhase = Math.max(...nodes.map(n => n.phase), 4);
+    const sortedNodes = [...nodes].sort((a, b) => (a.phase ?? 0) - (b.phase ?? 0));
+    const maxPhase = Math.max(...nodes.map(n => n.phase ?? 0), 4);
     const phaseLabels = Array.from({ length: maxPhase }, (_, i) => `Faz ${i + 1}`);
 
     return (
@@ -762,8 +788,8 @@ export default function WorkflowPage() {
                 <div
                   className={`absolute top-1 h-8 ${getNodeBarColor(node.status)} rounded-lg flex items-center px-3 shadow-sm transition-all`}
                   style={{
-                    left: `${((node.phase - 1) / maxPhase) * 100}%`,
-                    width: `${Math.max((node.progress / 100) * (100 / maxPhase), 3)}%`,
+                    left: `${((((node.phase ?? 1) - 1) / maxPhase) * 100)}%`,
+                    width: `${Math.max(((node.progress ?? 0) / 100) * (100 / maxPhase), 3)}%`,
                   }}
                 >
                   <span className="text-[10px] font-bold text-white whitespace-nowrap">
@@ -786,7 +812,7 @@ export default function WorkflowPage() {
         <div className="mt-8 flex gap-4">
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex-1">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Toplam İlerleme</p>
-            <p className="text-xl font-bold text-slate-900">{Math.round(nodes.reduce((s, n) => s + n.progress, 0) / nodes.length)}%</p>
+            <p className="text-xl font-bold text-slate-900">{nodes.length > 0 ? Math.round(nodes.reduce((s, n) => s + (n.progress ?? 0), 0) / nodes.length) : 0}%</p>
           </div>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex-1">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Tamamlanan</p>
@@ -946,8 +972,8 @@ export default function WorkflowPage() {
               <div className="text-right">
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Global Sağlık Skoru</p>
                 <div className="flex items-baseline gap-1.5 justify-end">
-                  <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">{data.summary?.global?.healthScore ?? '—'}</span>
-                  <span className="text-[11px] font-medium text-emerald-500 flex items-center gap-0.5"><ArrowRight size={10} className="-rotate-45" /> {data.summary?.global?.healthTrend ?? '—'}</span>
+                  <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">{dashboardData.summary?.global?.healthScore ?? '—'}</span>
+                  <span className="text-[11px] font-medium text-emerald-500 flex items-center gap-0.5"><ArrowRight size={10} className="-rotate-45" /> {dashboardData.summary?.global?.healthTrend ?? '—'}</span>
                 </div>
               </div>
               <div className="h-10 w-px bg-slate-200 dark:bg-slate-700 mx-2"></div>
@@ -1220,3 +1246,5 @@ export default function WorkflowPage() {
     </div>
   );
 }
+
+

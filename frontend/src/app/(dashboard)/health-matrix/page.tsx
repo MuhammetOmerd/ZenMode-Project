@@ -1,12 +1,12 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, TrendingUp, Zap, Loader2, X, Activity } from 'lucide-react';
+import { Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, TrendingUp, Zap, Loader2, X, Activity, type LucideIcon } from 'lucide-react';
 import { healthApi, dashboardApi } from '@/lib/api';
 import HealthReportModal from '@/components/shared/HealthReportModal';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
-const iconMap: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
+const iconMap: Record<string, LucideIcon> = {
   Heart, AlertTriangle, DollarSign, Rocket, BrainCircuit, Zap,
 };
 
@@ -17,6 +17,7 @@ interface HealthStat {
   sub_text: string;
   trend: string;
   icon: string;
+  is_alert?: boolean;
 }
 
 interface HealthDepartment {
@@ -30,6 +31,8 @@ interface HealthDepartment {
 interface HealthBottleneckNode {
   id: string;
   name: string;
+  column_id?: string;
+  column_title?: string;
   task_count: number;
   status: string;
   is_center: boolean;
@@ -41,11 +44,23 @@ interface HealthROIItem {
   id: string;
   name: string;
   icon: string;
+  workspace?: string;
+  health_color?: string;
   dev_cost: string | number;
   adoption_rate: string | number;
   revenue_impact: string | number;
   health_status: string;
   period_days?: number;
+}
+
+interface AIInsight {
+  health_score?: number;
+  risk_level?: 'low' | 'medium' | 'high' | 'critical' | string;
+  summary?: string;
+  description?: string;
+  insights?: string[];
+  recommendations?: string[];
+  [key: string]: unknown;
 }
 
 interface AllDepartmentsModalProps {
@@ -110,7 +125,7 @@ export default function HealthMatrixPage() {
   const [departments, setDepartments] = useState<HealthDepartment[]>([]);
   const [roiItems, setRoiItems] = useState<HealthROIItem[]>([]);
   const [mapNodes, setMapNodes] = useState<HealthBottleneckNode[]>([]);
-  const [aiInsight, setAiInsight] = useState<Record<string, unknown> | null>(null);
+  const [aiInsight, setAiInsight] = useState<AIInsight | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [summary, setSummary] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -389,9 +404,9 @@ export default function HealthMatrixPage() {
                 const pct = Math.round((node.task_count / maxCount) * 100);
 
                 return (
-                  <div key={node.column_id} className={`flex items-center gap-4 p-3 rounded-xl border ${cfg.bg} ${cfg.border} transition-all`}>
+                  <div key={node.column_id ?? node.id} className={`flex items-center gap-4 p-3 rounded-xl border ${cfg.bg} ${cfg.border} transition-all`}>
                     <div className="w-28 shrink-0">
-                      <p className="text-[12px] font-semibold text-slate-800 dark:text-slate-200 truncate">{node.column_title}</p>
+                      <p className="text-[12px] font-semibold text-slate-800 dark:text-slate-200 truncate">{node.column_title ?? node.name}</p>
                       <span className={`text-[10px] font-bold ${cfg.text}`}>{cfg.label}</span>
                     </div>
                     <div className="flex-1">
@@ -445,7 +460,8 @@ export default function HealthMatrixPage() {
                   emerald: { text: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-200/60', dot: 'bg-emerald-500/100' },
                   blue: { text: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-200/60', dot: 'bg-blue-500/100' },
                 };
-                const colors = (colorMap as any)[item.health_color] || colorMap.emerald;
+                const colorKey = item.health_color ?? 'emerald';
+                const colors = (colorMap as Record<string, typeof colorMap.emerald>)[colorKey] ?? colorMap.emerald;
                 return (
                   <tr key={item.id} className={`${i < filteredRoi.length - 1 ? 'border-b border-slate-200 dark:border-slate-700' : ''} group hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors`}>
                     <td className="py-4 flex items-center gap-3 font-semibold text-slate-900 dark:text-slate-100">

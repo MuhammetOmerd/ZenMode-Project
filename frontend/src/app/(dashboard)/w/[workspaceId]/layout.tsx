@@ -41,7 +41,7 @@ export default function WorkspaceLayout({
                     id: team.id,
                     name: team.name,
                     role,
-                    industry: team.industry,
+                    industry: team.industry ?? undefined,
                     member_count: team.member_count ?? team.members?.length ?? 0,
                     status: (team as any).status || 'active',
                 })

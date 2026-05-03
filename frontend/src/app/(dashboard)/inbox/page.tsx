@@ -4,7 +4,7 @@ import {
     Bell, CheckCheck, Trash2, RefreshCw, Info, AlertTriangle,
     CheckCircle2, XCircle, Zap, Loader2, Inbox,
 } from 'lucide-react'
-import { notificationsApi } from '@/lib/api'
+import { notificationsApi, type Notification as ApiNotification } from '@/lib/api'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 
 type NotifType = 'info' | 'warning' | 'error' | 'success' | 'alert'
@@ -26,6 +26,13 @@ const TYPE_CONFIG: Record<NotifType, { icon: React.ReactNode; bg: string; border
     error:   { icon: <XCircle size={16} />,       bg: 'bg-red-50',     border: 'border-red-200',    text: 'text-red-600'    },
     success: { icon: <CheckCircle2 size={16} />,  bg: 'bg-emerald-50', border: 'border-emerald-200',text: 'text-emerald-600'},
     alert:   { icon: <Zap size={16} />,           bg: 'bg-violet-50',  border: 'border-violet-200', text: 'text-violet-600' },
+}
+
+function normalizeNotifType(value: string): NotifType {
+    if (value === 'info' || value === 'warning' || value === 'error' || value === 'success' || value === 'alert') {
+        return value
+    }
+    return 'info'
 }
 
 function timeAgo(dateStr: string) {
@@ -54,7 +61,11 @@ export default function InboxPage() {
         setLoading(true)
         try {
             const data = await notificationsApi.list(teamId)
-            setNotifications(data || [])
+            const normalized: Notification[] = (data || []).map((item: ApiNotification) => ({
+                ...item,
+                type: normalizeNotifType(item.type),
+            }))
+            setNotifications(normalized)
         } finally {
             setLoading(false)
         }

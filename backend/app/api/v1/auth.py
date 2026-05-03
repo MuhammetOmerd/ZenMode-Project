@@ -1,7 +1,7 @@
 """
 Authentication Routes
 """
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 import secrets
 
@@ -17,6 +17,7 @@ from app.core.security import verify_password, get_password_hash, create_access_
 from app.core.middleware import register_user_name
 from app.core.limiter import limiter
 from app.config import settings
+from app.models.security_event import SecurityEvent
 from app.models.user import User
 from app.schemas.user import UserCreate, UserResponse, Token, UserUpdate, UserPasswordUpdate
 
@@ -32,6 +33,45 @@ def _get_redis():
 router = APIRouter()
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+
+
+def _extract_client_ip(request: Request) -> str | None:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else None
+
+
+async def _record_security_event(
+    db: AsyncSession,
+    *,
+    request: Request,
+    event_type: str,
+    severity: str,
+    status_value: str,
+    email: str | None = None,
+    user_id: str | None = None,
+    reason: str | None = None,
+    metadata: dict | None = None,
+) -> None:
+    db.add(
+        SecurityEvent(
+            event_type=event_type,
+            severity=severity,
+            status=status_value,
+            email=email,
+            user_id=user_id,
+            ip_address=_extract_client_ip(request),
+            user_agent=request.headers.get("user-agent"),
+            reason=reason,
+            metadata_=metadata or {},
+            occurred_at=datetime.utcnow(),
+        )
+    )
+    try:
+        await db.commit()
+    except Exception:
+        await db.rollback()
 
 
 async def get_current_user(
@@ -110,6 +150,15 @@ async def login(
     user = result.scalar_one_or_none()
     
     if not user or not verify_password(form_data.password, user.hashed_password):
+        await _record_security_event(
+            db,
+            request=request,
+            event_type="LOGIN_FAILED_INVALID_CREDENTIALS",
+            severity="high",
+            status_value="open",
+            email=form_data.username,
+            reason="Incorrect email or password",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -117,6 +166,16 @@ async def login(
         )
         
     if not user.is_active:
+        await _record_security_event(
+            db,
+            request=request,
+            event_type="LOGIN_BLOCKED_SUSPENDED",
+            severity="critical",
+            status_value="open",
+            email=user.email,
+            user_id=str(user.id),
+            reason="Suspended account login attempt",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Hesabınız askıya alınmıştır",
@@ -132,10 +191,23 @@ async def login(
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
 
-    # Update last login
-    from datetime import datetime
+    # Update last login + store successful login security event.
     user.last_login_at = datetime.utcnow()
     db.add(user)
+    db.add(
+        SecurityEvent(
+            event_type="LOGIN_SUCCESS",
+            severity="low",
+            status="closed",
+            email=user.email,
+            user_id=str(user.id),
+            ip_address=_extract_client_ip(request),
+            user_agent=request.headers.get("user-agent"),
+            reason="Login successful",
+            metadata_={"is_superuser": user.is_superuser},
+            occurred_at=datetime.utcnow(),
+        )
+    )
     await db.commit()
 
     return Token(access_token=access_token)

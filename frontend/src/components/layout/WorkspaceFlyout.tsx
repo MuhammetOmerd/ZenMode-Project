@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { Loader2, ChevronRight, Crown, ExternalLink, Plus } from 'lucide-react'
-import { teamsApi, TeamDetail } from '@/lib/api'
+import { teamsApi, type Team } from '@/lib/api'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -24,7 +24,7 @@ function workspaceColor(name: string) {
 }
 
 // Basit modül-seviyesi cache — flyout kapanıp açıldığında tekrar fetch atmaz
-let _cache: TeamDetail[] | null = null
+let _cache: Team[] | null = null
 
 interface WorkspaceFlyoutProps {
     anchorY: number       // viewport Y — flyout'un üst konumu
@@ -37,7 +37,7 @@ export function WorkspaceFlyout({ anchorY, sidebarWidth, onMouseEnter, onMouseLe
     const router = useRouter()
     const { user } = useAuthStore()
     const { setActiveWorkspace, activeWorkspace } = useWorkspaceStore()
-    const [teams, setTeams] = useState<TeamDetail[]>(_cache ?? [])
+    const [teams, setTeams] = useState<Team[]>(_cache ?? [])
     const [loading, setLoading] = useState(_cache === null)
 
     useEffect(() => {
@@ -56,18 +56,16 @@ export function WorkspaceFlyout({ anchorY, sidebarWidth, onMouseEnter, onMouseLe
         return () => { cancelled = true }
     }, [])
 
-    const handleEnter = (team: TeamDetail) => {
+    const handleEnter = (team: Team) => {
         const role = team.owner_id === user?.id
             ? 'owner'
-            : (team.members?.find((m) => m.user_id === user?.id)?.role ?? 'member')
+            : 'member'
 
         setActiveWorkspace({
             id: team.id,
             name: team.name,
             role,
-            industry: team.industry,
-            member_count: team.member_count,
-        })
+            industry: team.industry ?? undefined,        })
         router.push(`/w/${team.id}/dashboard`)
     }
 
@@ -152,7 +150,7 @@ export function WorkspaceFlyout({ anchorY, sidebarWidth, onMouseEnter, onMouseLe
                                         )}
                                     </div>
                                     <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                                        {team.member_count} üye
+                                        Workspace
                                     </p>
                                 </div>
 
@@ -194,3 +192,4 @@ export function WorkspaceFlyout({ anchorY, sidebarWidth, onMouseEnter, onMouseLe
     if (typeof document === 'undefined') return null
     return createPortal(content, document.body)
 }
+

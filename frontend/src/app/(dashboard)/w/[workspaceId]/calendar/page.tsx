@@ -12,7 +12,7 @@ interface CalendarTask {
     id: string
     title: string
     priority: string
-    column_id: string
+    column_id: string | null
     due_date: string | null
 }
 
@@ -68,9 +68,18 @@ export default function CalendarPage() {
                 tasksApi.list(teamId, { limit: 200 }),
                 sprintsApi.list(teamId),
             ])
-            const rawTasks = taskData.status === 'fulfilled' ? (taskData.value?.tasks || taskData.value || []) : []
+            const rawTasks = taskData.status === 'fulfilled' && Array.isArray(taskData.value) ? taskData.value : []
             const rawSprints = sprintData.status === 'fulfilled' ? (Array.isArray(sprintData.value) ? sprintData.value : []) : []
-            setTasks(rawTasks.filter((t: any) => t.due_date))
+            const calendarTasks: CalendarTask[] = (rawTasks as any[])
+                .filter((t) => t?.due_date)
+                .map((t) => ({
+                    id: String(t.id),
+                    title: String(t.title ?? ''),
+                    priority: String(t.priority ?? 'medium'),
+                    column_id: t.column_id ?? null,
+                    due_date: String(t.due_date),
+                }))
+            setTasks(calendarTasks)
             setSprints(rawSprints)
         } finally {
             setLoading(false)

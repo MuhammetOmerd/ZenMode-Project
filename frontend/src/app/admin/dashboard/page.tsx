@@ -4,16 +4,20 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAdminStore } from '@/stores/admin-store'
-import { adminApi, type AdminStats, type AdminUser, type AdminLogItem } from '@/lib/api'
+import { adminApi, type AdminHealth, type AdminLogItem, type AdminSecurityEvent, type AdminSecurityOverview, type AdminStats, type AdminUser } from '@/lib/api'
 import { useToastStore } from '@/stores/toast-store'
 
 export default function AdminDashboardPage() {
     const router = useRouter()
     const { isAdminAuthenticated, _hasHydrated, adminToken } = useAdminStore()
     const [stats, setStats] = useState<AdminStats | null>(null)
+    const [health, setHealth] = useState<AdminHealth | null>(null)
+    const [securityOverview, setSecurityOverview] = useState<AdminSecurityOverview | null>(null)
+    const [securityEvents, setSecurityEvents] = useState<AdminSecurityEvent[]>([])
     const [users, setUsers] = useState<AdminUser[]>([])
     const [logs, setLogs] = useState<AdminLogItem[]>([])
     const [loading, setLoading] = useState(true)
+    const [resolvingSecurityEventId, setResolvingSecurityEventId] = useState<string | null>(null)
     const [toggling, setToggling] = useState<string | null>(null)
     const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean, userId: string, action: 'suspend' | 'activate' | 'make_admin' | 'remove_admin' } | null>(null)
     const [userPage, setUserPage] = useState(1)
@@ -44,8 +48,11 @@ export default function AdminDashboardPage() {
     const fetchData = useCallback(async (isInitial = false) => {
         if (!adminToken) return
         try {
-            const [statsData, usersData, logsData] = await Promise.all([
+            const [statsData, healthData, securityData, securityEventsData, usersData, logsData] = await Promise.all([
                 adminApi.stats(adminToken),
+                adminApi.health(adminToken),
+                adminApi.securityOverview(adminToken),
+                adminApi.securityEvents(adminToken, { page: 1, size: 8, status_filter: 'open' }),
                 adminApi.users(adminToken, { 
                     page: userPage, 
                     size: 10,
@@ -56,6 +63,9 @@ export default function AdminDashboardPage() {
                 adminApi.logs(adminToken, { page: 1, size: 20 })
             ])
             setStats(statsData)
+            setHealth(healthData)
+            setSecurityOverview(securityData)
+            setSecurityEvents(securityEventsData.items ?? [])
             setUsers(usersData.items)
             setUserTotal(usersData.total)
             setUserTotalPages(Math.ceil(usersData.total / 10) || 1)
@@ -140,6 +150,22 @@ export default function AdminDashboardPage() {
         } finally {
             setToggling(null);
             setConfirmModal(null);
+        }
+    }
+
+    const handleResolveSecurityEvent = async (eventId: string) => {
+        if (!adminToken) return
+        setResolvingSecurityEventId(eventId)
+        try {
+            await adminApi.resolveSecurityEvent(adminToken, eventId)
+            useToastStore.getState().showToast('Security event çözüldü.', 'success')
+            setSecurityEvents(prev => prev.filter(event => event.id !== eventId))
+            const freshOverview = await adminApi.securityOverview(adminToken)
+            setSecurityOverview(freshOverview)
+        } catch (err: any) {
+            useToastStore.getState().showToast(err?.response?.data?.detail || 'Security event çözülemedi', 'error')
+        } finally {
+            setResolvingSecurityEventId(null)
         }
     }
 
@@ -492,6 +518,100 @@ export default function AdminDashboardPage() {
                                 </div>
                             </div>
                         </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-6">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div>
+                                        <h2 className="text-base font-semibold text-white">Canlı Sistem Sağlığı</h2>
+                                        <p className="text-xs text-white/30 mt-0.5">DB, Redis ve cache durumu</p>
+                                    </div>
+                                    <span className="text-[11px] px-2 py-1 rounded-lg bg-white/[0.04] text-white/60">
+                                        {health ? `${health.api_uptime_seconds}s uptime` : 'Yükleniyor'}
+                                    </span>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <HealthRow
+                                        label="Database"
+                                        status={health?.database.status ?? 'unknown'}
+                                        latencyMs={health?.database.latency_ms ?? null}
+                                        detail={health?.database.detail ?? null}
+                                    />
+                                    <HealthRow
+                                        label="Redis"
+                                        status={health?.redis.status ?? 'unknown'}
+                                        latencyMs={health?.redis.latency_ms ?? null}
+                                        detail={health?.redis.detail ?? null}
+                                    />
+                                </div>
+
+                                <div className="mt-4 grid grid-cols-3 gap-3">
+                                    <MiniMetric
+                                        label="Stats Cache"
+                                        value={health?.cache.admin_stats_cached ? 'Warm' : 'Cold'}
+                                    />
+                                    <MiniMetric
+                                        label="Settings Cache"
+                                        value={health?.cache.system_settings_cached ? 'Warm' : 'Cold'}
+                                    />
+                                    <MiniMetric
+                                        label="WS Client"
+                                        value={String(health?.active_ws_connections ?? 0)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-6">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div>
+                                        <h2 className="text-base font-semibold text-white">Güvenlik Merkezi</h2>
+                                        <p className="text-xs text-white/30 mt-0.5">24 saatlik risk sinyalleri ve açık olaylar</p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3 mb-4">
+                                    <MiniMetric label="Başarısız Login" value={String(securityOverview?.failed_logins_24h ?? 0)} />
+                                    <MiniMetric label="Bloklanan Login" value={String(securityOverview?.blocked_logins_24h ?? 0)} />
+                                    <MiniMetric label="Açık Olay" value={String(securityOverview?.unresolved_events ?? 0)} />
+                                    <MiniMetric label="Yüksek Risk" value={String(securityOverview?.high_severity_open_events ?? 0)} />
+                                </div>
+
+                                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                                    {securityEvents.length > 0 ? (
+                                        securityEvents.map((event) => (
+                                            <div key={event.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <div>
+                                                        <p className="text-sm font-medium text-white/90">{event.event_type}</p>
+                                                        <p className="text-[11px] text-white/40 mt-0.5">
+                                                            {event.email || 'bilinmeyen kullanıcı'} · {event.ip_address || 'IP yok'}
+                                                        </p>
+                                                    </div>
+                                                    <button
+                                                        onClick={() => handleResolveSecurityEvent(event.id)}
+                                                        disabled={resolvingSecurityEventId === event.id}
+                                                        className="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-60 transition-colors"
+                                                    >
+                                                        {resolvingSecurityEventId === event.id ? 'Çözülüyor...' : 'Çözüldü İşaretle'}
+                                                    </button>
+                                                </div>
+                                                <div className="flex items-center gap-2 mt-2">
+                                                    <span className={`text-[10px] px-2 py-0.5 rounded-full ${event.severity === 'critical' ? 'bg-red-500/20 text-red-300' : event.severity === 'high' ? 'bg-amber-500/20 text-amber-300' : 'bg-blue-500/20 text-blue-300'}`}>
+                                                        {event.severity}
+                                                    </span>
+                                                    <span className="text-[10px] text-white/35">
+                                                        {new Date(event.occurred_at).toLocaleString('tr-TR')}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <div className="text-sm text-white/35 py-4 text-center">Açık security event yok.</div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
                     </>
                 )}
             </div>
@@ -644,6 +764,43 @@ function StatCard({
                     {subtext}
                 </div>
             )}
+        </div>
+    )
+}
+
+function HealthRow({
+    label,
+    status,
+    latencyMs,
+    detail,
+}: {
+    label: string
+    status: string
+    latencyMs: number | null
+    detail: string | null
+}) {
+    const ok = status === 'healthy'
+    return (
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+            <div className="flex items-center justify-between gap-2">
+                <p className="text-sm text-white/85 font-medium">{label}</p>
+                <span className={`text-[11px] px-2 py-0.5 rounded-full ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
+                    {ok ? 'healthy' : status}
+                </span>
+            </div>
+            <p className="text-[11px] text-white/40 mt-1">
+                {latencyMs !== null ? `${latencyMs} ms` : 'latency yok'}
+            </p>
+            {!ok && detail && <p className="text-[10px] text-red-300/80 mt-1 truncate">{detail}</p>}
+        </div>
+    )
+}
+
+function MiniMetric({ label, value }: { label: string; value: string }) {
+    return (
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+            <p className="text-[10px] uppercase tracking-wider text-white/35">{label}</p>
+            <p className="text-sm font-semibold text-white mt-1">{value}</p>
         </div>
     )
 }

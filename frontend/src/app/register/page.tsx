@@ -59,8 +59,12 @@ export default function RegisterPage() {
             const tokenResponse = await authApi.login(data.email, data.password)
             localStorage.setItem('token', tokenResponse.access_token)
             const user = await authApi.me()
+            const normalizedUser = {
+                ...user,
+                preferences: user.preferences ?? undefined,
+            }
 
-            setAuth(tokenResponse.access_token, user)
+            setAuth(tokenResponse.access_token, normalizedUser)
 
             // Yeni kullanıcı → onboarding'e gönder
             router.replace('/onboarding')

@@ -16,10 +16,10 @@ export function ModalManager() {
   return (
     <>
       <CreateWorkspaceModal isOpen={activeModal === 'create-workspace'} onClose={closeModal} />
-      <AIFeedbackModal isOpen={activeModal === 'ai-feedback'} onClose={closeModal} data={modalData} />
+      <AIFeedbackModal isOpen={activeModal === 'ai-feedback'} onClose={closeModal} data={modalData as any} />
       <EditProfileModal isOpen={activeModal === 'edit-profile'} onClose={closeModal} />
-      <TaskModal isOpen={activeModal === 'task'} onClose={closeModal} data={modalData} />
-      <LogModal isOpen={activeModal === 'log'} onClose={closeModal} data={modalData} />
+      <TaskModal isOpen={activeModal === 'task'} onClose={closeModal} data={modalData as any} />
+      <LogModal isOpen={activeModal === 'log'} onClose={closeModal} data={modalData as any} />
     </>
   );
 }

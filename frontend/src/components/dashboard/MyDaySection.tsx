@@ -161,8 +161,9 @@ function MoodMiniCard({ mood, onMoodSubmit }: {
     setSubmitting(true)
     try { await onMoodSubmit(score) } finally { setSubmitting(false) }
   }
-  const avg = mood.week.filter(Boolean).length > 0
-    ? (mood.week.filter(Boolean).reduce((a, b) => a + (b || 0), 0) / mood.week.filter(Boolean).length).toFixed(1)
+  const moodScores = mood.week.filter((score): score is number => score !== null)
+  const avg = moodScores.length > 0
+    ? (moodScores.reduce((a, b) => a + b, 0) / moodScores.length).toFixed(1)
     : null
 
   return (

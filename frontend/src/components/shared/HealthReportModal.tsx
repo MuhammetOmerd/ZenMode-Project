@@ -19,6 +19,7 @@ interface HealthStat {
     value: string | number;
     sub_text: string;
     trend: string;
+    is_alert?: boolean;
 }
 
 interface HealthDepartment {
@@ -53,8 +54,18 @@ interface ReportData {
     departments: HealthDepartment[];
     roi: HealthROIItem[];
     bottleneckMap: HealthBottleneck[];
-    aiInsight: Record<string, unknown>;
-    summary: Record<string, unknown>;
+    aiInsight: {
+        description?: string;
+        [key: string]: unknown;
+    };
+    summary: {
+        health?: {
+            score?: string | number;
+            trend?: string;
+        };
+        totalDelayDays?: string | number;
+        [key: string]: unknown;
+    };
     generatedAt: string;
 }
 

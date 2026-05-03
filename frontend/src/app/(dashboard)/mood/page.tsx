@@ -35,6 +35,13 @@ interface HealthIntegration {
     sample_size?: number
 }
 
+interface MoodHistoryStats {
+    avg_score?: number
+    avg_energy?: number
+    avg_stress?: number
+    streak?: number
+}
+
 const MOOD_OPTIONS = [
     { score: 1, emoji: '😫', label: 'Çok Kötü', color: '#ef4444', bg: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' },
     { score: 2, emoji: '😟', label: 'Kötü', color: '#f97316', bg: 'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800' },
@@ -46,7 +53,7 @@ const MOOD_OPTIONS = [
 export default function MoodPage() {
     const { user } = useAuthStore()
     const [todayMood, setTodayMood] = useState<{ submitted: boolean; entry: MoodEntry | null }>({ submitted: false, entry: null })
-    const [history, setHistory] = useState<{ entries: MoodEntry[]; stats: Record<string, unknown> }>({ entries: [], stats: {} })
+    const [history, setHistory] = useState<{ entries: MoodEntry[]; stats: MoodHistoryStats }>({ entries: [], stats: {} })
     const [trend, setTrend] = useState<{ trend: TrendPoint[]; team_wellbeing_score: number; total_responses: number }>({
         trend: [], team_wellbeing_score: 50, total_responses: 0
     })

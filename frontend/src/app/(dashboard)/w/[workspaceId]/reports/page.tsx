@@ -52,10 +52,10 @@ export default function ReportsPage() {
                 sprintsApi.list(teamId),
                 teamsApi.getMembers(teamId),
             ])
-            const rawTasks = taskRes.status === 'fulfilled' ? (taskRes.value?.tasks || taskRes.value || []) : []
+            const rawTasks = taskRes.status === 'fulfilled' && Array.isArray(taskRes.value) ? taskRes.value : []
             const rawSprints = sprintRes.status === 'fulfilled' ? (Array.isArray(sprintRes.value) ? sprintRes.value : []) : []
             const rawMembers = memberRes.status === 'fulfilled' ? (Array.isArray(memberRes.value) ? memberRes.value : []) : []
-            setTasks(rawTasks)
+            setTasks(rawTasks as Task[])
             setSprints(rawSprints)
             setMembers(rawMembers)
         } finally {
@@ -70,7 +70,7 @@ export default function ReportsPage() {
 
     const periodTasks = tasks.filter(t => new Date(t.created_at) >= periodStart)
     const completedTasks = tasks.filter(t =>
-        t.status === 'completed' || (t.column_id && ['done', 'completed'].some(s => t.column_id.toLowerCase().includes(s)))
+        t.status === 'completed' || ['done', 'completed'].some(s => (t.column_id ?? '').toLowerCase().includes(s))
     )
     const completedInPeriod = periodTasks.filter(t =>
         t.status === 'completed' || (t.completed_at && new Date(t.completed_at) >= periodStart)
@@ -316,7 +316,7 @@ export default function ReportsPage() {
                     </h3>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                         {members.map((m) => {
-                            const name = m.full_name || m.user?.full_name || 'Kullanıcı'
+                            const name = m.full_name || (m as any).user?.full_name || 'Kullanıcı'
                             const role = m.role || 'member'
                             return (
                                 <div key={m.user_id || m.id} className="flex items-center gap-2 p-3 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/30">
@@ -336,3 +336,4 @@ export default function ReportsPage() {
         </div>
     )
 }
+

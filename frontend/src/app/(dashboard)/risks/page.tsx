@@ -1,18 +1,100 @@
 'use client'
 import React, { useState, useCallback } from 'react';
 import { Download, Play, CheckCircle2, Zap, AlertTriangle, Heart, ArrowRight, Plus, TrendingUp, BarChart3, Loader2, X, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useMultiApi } from '@/components/shared/hooks/useApi';
 import { riskApi, exportApi } from '@/components/shared/lib/api';
 import { useToast } from '@/components/shared/Toast';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
-const iconMap = {
+const iconMap: Record<string, LucideIcon> = {
   CheckCircle2, Zap, AlertTriangle, Heart,
 };
 
+interface SimulationStatChange {
+  key: string;
+  title: string;
+  oldValue: string | number;
+  newValue: string | number;
+}
+
+interface SimulationScenarioChange {
+  name: string;
+  type: string;
+  oldConfidence: number;
+  newConfidence: number;
+}
+
+interface SimulationTimelineChange {
+  label: string;
+  oldValue: number;
+  newValue: number;
+}
+
+interface SimulationResult {
+  riskLevel: string;
+  statChanges?: SimulationStatChange[];
+  scenarioChanges?: SimulationScenarioChange[];
+  timelineChanges?: SimulationTimelineChange[];
+  summary: string;
+  timestamp: string;
+}
+
+interface RiskStat {
+  key: string;
+  title: string;
+  value: string | number;
+  unit?: string;
+  has_bar?: number;
+  trend_up?: boolean;
+  trend?: string;
+  icon: string;
+  icon_color?: string;
+}
+
+interface RiskTimelineItem {
+  id: string;
+  value: number;
+  is_current?: number;
+  label: string;
+}
+
+interface RiskHeatmapCell {
+  id: string;
+  value: number;
+  color_class: string;
+}
+
+interface RiskScenario {
+  id: string;
+  is_active?: boolean;
+  dot_color: string;
+  name: string;
+  estimated_end: string;
+  type: string;
+  cost_diff: string;
+  confidence: number;
+}
+
+interface RiskSuggestion {
+  id: string;
+  title: string;
+  impact?: string;
+  description: string;
+  recommendation?: string;
+}
+
+interface RiskDashboardData {
+  stats?: RiskStat[];
+  timeline?: RiskTimelineItem[];
+  heatmap?: RiskHeatmapCell[];
+  scenarios?: RiskScenario[];
+  suggestions?: RiskSuggestion[];
+}
+
 // ─── Simulation Result Modal ────────────────────────────────────
-function SimulationResultModal({ result, onClose }) {
-  const riskLevelColor = (level) => {
+function SimulationResultModal({ result, onClose }: { result: SimulationResult; onClose: () => void }) {
+  const riskLevelColor = (level: string) => {
     if (['Çok Düşük', 'Düşük'].includes(level)) return 'text-emerald-600 bg-emerald-500/10 border-emerald-500/30';
     if (level === 'Orta') return 'text-amber-600 bg-amber-500/10 border-amber-500/30';
     return 'text-red-600 bg-red-500/10 border-red-500/30';
@@ -180,13 +262,13 @@ export default function RisksPage() {
   );
 
   const [simulating, setSimulating] = useState(false);
-  const [simResult, setSimResult] = useState(null);
+  const [simResult, setSimResult] = useState<SimulationResult | null>(null);
 
   // New States for fixing buttons
-  const [timelineFilter, setTimelineFilter] = useState('daily');
+  const [timelineFilter, setTimelineFilter] = useState<'daily' | 'weekly'>('daily');
   const [showAllStrategies, setShowAllStrategies] = useState(false);
-  const [applyingScenarioId, setApplyingScenarioId] = useState(null);
-  const [localActiveScenarioIds, setLocalActiveScenarioIds] = useState(new Set());
+  const [applyingScenarioId, setApplyingScenarioId] = useState<string | null>(null);
+  const [localActiveScenarioIds, setLocalActiveScenarioIds] = useState<Set<string>>(new Set());
 
   const handleRunSimulation = useCallback(async () => {
     setSimulating(true);
@@ -217,7 +299,7 @@ export default function RisksPage() {
     }
   };
 
-  const handleApplyScenario = (id) => {
+  const handleApplyScenario = (id: string) => {
     setApplyingScenarioId(id);
     setTimeout(() => {
       setApplyingScenarioId(null);
@@ -261,11 +343,12 @@ export default function RisksPage() {
     );
   }
 
-  const stats = data.stats || [];
-  const timeline = data.timeline || [];
-  const heatmap = data.heatmap || [];
-  const scenarios = data.scenarios || [];
-  const suggestions = data.suggestions || [];
+  const dashboardData = data as RiskDashboardData;
+  const stats = dashboardData.stats || [];
+  const timeline = dashboardData.timeline || [];
+  const heatmap = dashboardData.heatmap || [];
+  const scenarios = dashboardData.scenarios || [];
+  const suggestions = dashboardData.suggestions || [];
 
   const displayedSuggestions = showAllStrategies ? suggestions : suggestions.slice(0, 2);
 

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, ConfigDict
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from datetime import datetime
 
 
@@ -184,3 +184,65 @@ class AdminSettingsResponse(BaseModel):
     default_ai_model: str
     system_email_sender: str
     default_theme: str
+
+
+class AdminHealthDependency(BaseModel):
+    status: str
+    latency_ms: Optional[float] = None
+    detail: Optional[str] = None
+
+
+class AdminHealthCacheStatus(BaseModel):
+    admin_stats_cached: bool
+    system_settings_cached: bool
+
+
+class AdminHealthResponse(BaseModel):
+    generated_at: datetime
+    api_uptime_seconds: int
+    database: AdminHealthDependency
+    redis: AdminHealthDependency
+    cache: AdminHealthCacheStatus
+    active_ws_connections: int
+
+
+class AdminSecurityOverviewResponse(BaseModel):
+    generated_at: datetime
+    failed_logins_24h: int
+    blocked_logins_24h: int
+    successful_logins_24h: int
+    unresolved_events: int
+    high_severity_open_events: int
+    suspended_users: int
+    frozen_teams: int
+
+
+class AdminSecurityEventItem(BaseModel):
+    id: str
+    event_type: str
+    severity: str
+    status: str
+    email: Optional[str] = None
+    user_id: Optional[str] = None
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    reason: Optional[str] = None
+    metadata_: Optional[Dict[str, Any]] = None
+    resolved_at: Optional[datetime] = None
+    resolved_by_admin_id: Optional[str] = None
+    occurred_at: datetime
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdminSecurityEventListResponse(BaseModel):
+    items: List[AdminSecurityEventItem]
+    total: int
+    page: int
+    size: int
+
+
+class AdminSettingsRollbackRequest(BaseModel):
+    audit_log_id: str

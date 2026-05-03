@@ -18,6 +18,7 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { tasksApi, dashboardApi } from '@/lib/api'
 import { Loader2 } from 'lucide-react'
+import { useWorkspaceStore } from '@/stores/workspace-store'
 
 // ─── Rozet Tanımları ────────────────────────────────────────────────────────
 // Her rozet tamamen sanal bir hedefe dayanır.
@@ -265,27 +266,34 @@ function resolveMetric(stats: Stats, metric: BadgeDef['metric']): number {
  * İstatistikleri mevcut API'den OKUR; hiçbir şey YAZMAZ.
  */
 export default function UserBadges() {
+    const { activeWorkspace } = useWorkspaceStore()
+    const teamId = activeWorkspace?.id ?? ''
     const [stats, setStats] = useState<Stats | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
+        if (!teamId) {
+            setLoading(false)
+            setError('Workspace bulunamadi')
+            return
+        }
+
         let cancelled = false
 
         const fetchStats = async () => {
             try {
                 // Sadece okuma — hiçbir şey yazmıyoruz
                 const [taskStats, summary] = await Promise.all([
-                    tasksApi.stats(),
-                    dashboardApi.summary(),
+                    tasksApi.stats(teamId),
+                    dashboardApi.summary(teamId),
                 ])
 
                 if (cancelled) return
 
-                const done: number = taskStats?.done ?? 0
+                const done: number = taskStats?.completed ?? 0
                 const total: number = taskStats?.total ?? 0
-                const inProgress: number =
-                    taskStats?.['in-progress'] ?? taskStats?.inprogress ?? 0
+                const inProgress: number = Math.max(0, total - done)
 
                 // Sağlık skoru: summary.health.score (string → number)
                 const rawScore = summary?.health?.score ?? '0'
@@ -310,7 +318,7 @@ export default function UserBadges() {
 
         fetchStats()
         return () => { cancelled = true }
-    }, [])
+    }, [teamId])
 
     if (loading) {
         return (
@@ -397,3 +405,5 @@ export default function UserBadges() {
         </div>
     )
 }
+
+
