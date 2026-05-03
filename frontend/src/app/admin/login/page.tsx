@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -9,8 +9,8 @@ import { authApi } from '@/lib/api'
 import { useAdminStore } from '@/stores/admin-store'
 
 const loginSchema = z.object({
-    email: z.string().email('Geçerli bir email adresi girin'),
-    password: z.string().min(6, 'Şifre en az 6 karakter olmalı'),
+    email: z.string().email('Gecerli bir email adresi girin'),
+    password: z.string().min(6, 'Sifre en az 6 karakter olmalÄ±'),
 })
 
 type LoginForm = z.infer<typeof loginSchema>
@@ -48,7 +48,7 @@ export default function AdminLoginPage() {
 
             // 3. Check superuser status
             if (!user.is_superuser) {
-                setError('Bu hesap admin yetkisine sahip değil.')
+                setError('Bu hesap admin yetkisine sahip degil.')
                 return
             }
 
@@ -63,11 +63,11 @@ export default function AdminLoginPage() {
             router.replace('/admin/dashboard')
         } catch (err: any) {
             if (err.response?.status === 401) {
-                setError('Email veya şifre hatalı')
+                setError('Email veya sifre hatalÄ±')
             } else if (err.response?.data?.detail) {
                 setError(err.response.data.detail)
             } else {
-                setError('Bağlantı hatası. Backend sunucusunun çalıştığından emin olun.')
+                setError('BaglantÄ± hatasÄ±. Backend sunucusunun calÄ±stÄ±gÄ±ndan emin olun.')
             }
         } finally {
             setIsLoading(false)
@@ -98,7 +98,7 @@ export default function AdminLoginPage() {
                     </div>
                     <div>
                         <h1 className="text-2xl font-bold text-white">Admin Paneli</h1>
-                        <p className="text-sm text-white/40 mt-1">Yönetim paneline erişmek için giriş yapın</p>
+                        <p className="text-sm text-white/40 mt-1">Yonetim paneline erismek icin giris yapÄ±n</p>
                     </div>
                 </div>
 
@@ -129,12 +129,12 @@ export default function AdminLoginPage() {
                             )}
                         </div>
                         <div>
-                            <label className="block text-xs font-medium text-white/50 mb-2 uppercase tracking-wider">Şifre</label>
+                            <label className="block text-xs font-medium text-white/50 mb-2 uppercase tracking-wider">Sifre</label>
                             <input
                                 type="password"
                                 {...register('password')}
                                 className="w-full p-3.5 bg-white/[0.03] border border-white/[0.08] rounded-xl text-white placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500/30 transition-all"
-                                placeholder="••••••••"
+                                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                                 disabled={isLoading}
                                 id="admin-password"
                             />
@@ -155,10 +155,10 @@ export default function AdminLoginPage() {
                                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                                     </svg>
-                                    Giriş yapılıyor...
+                                    Giris yapÄ±lÄ±yor...
                                 </span>
                             ) : (
-                                'Admin Girişi'
+                                'Admin Girisi'
                             )}
                         </button>
                     </form>
@@ -166,9 +166,10 @@ export default function AdminLoginPage() {
 
                 {/* Footer */}
                 <p className="text-center text-xs text-white/20">
-                    Bu panel yalnızca yetkili yöneticiler içindir.
+                    Bu panel yalnizca yetkili yoneticiler icindir.
                 </p>
             </div>
         </main>
     )
 }
+

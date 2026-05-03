@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
@@ -26,7 +26,7 @@ export default function AdminDashboardPage() {
     const [userTotal, setUserTotal] = useState(0)
     const [userTotalPages, setUserTotalPages] = useState(1)
 
-    // Arama, filtreleme ve toplu işlem state'leri
+    // Arama, filtreleme ve toplu islem state'leri
     const [searchQuery, setSearchQuery] = useState('')
     const [debouncedSearch, setDebouncedSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
@@ -35,6 +35,15 @@ export default function AdminDashboardPage() {
     const [bulkAction, setBulkAction] = useState<string | null>(null)
     const [bulkConfirmModalOpen, setBulkConfirmModalOpen] = useState(false)
     const usersTableScrollRef = useRef<HTMLDivElement | null>(null)
+    const [panelMode, setPanelMode] = useState<'summary' | 'operations' | 'risk'>('summary')
+    const [quickActionsOpen, setQuickActionsOpen] = useState(false)
+    const [trend, setTrend] = useState({
+        totalUsers: 0,
+        activeUsers: 0,
+        totalTeams: 0,
+        totalTasks: 0,
+        wsOrRisk: 0,
+    })
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -55,7 +64,10 @@ export default function AdminDashboardPage() {
     }, [users])
 
     const fetchData = useCallback(async (isInitial = false) => {
-        if (!adminToken) return
+        if (!adminToken) {
+            if (isInitial) setLoading(false)
+            return
+        }
         try {
             const [statsData, healthData, securityData, securityEventsData, ipRiskData, teamLicenseData, usersData, logsData] = await Promise.all([
                 adminApi.stats(adminToken),
@@ -83,12 +95,27 @@ export default function AdminDashboardPage() {
             setUserTotal(usersData.total)
             setUserTotalPages(Math.ceil(usersData.total / 10) || 1)
             setLogs(logsData.items)
-        } catch (err) {
+            setTrend({
+                totalUsers: stats ? statsData.total_users - stats.total_users : 0,
+                activeUsers: stats ? statsData.active_users - stats.active_users : 0,
+                totalTeams: stats ? statsData.total_teams - stats.total_teams : 0,
+                totalTasks: stats ? statsData.total_tasks - stats.total_tasks : 0,
+                wsOrRisk: securityOverview ? securityOverview.failed_logins_24h - securityData.failed_logins_24h : 0,
+            })
+        } catch (err: any) {
             console.error('Admin data fetch failed:', err)
+            const status = err?.response?.status
+            const detail = err?.response?.data?.detail
+            if (status === 401 || status === 403) {
+                useToastStore.getState().showToast('Oturum suresi doldu. Lutfen tekrar giris yapin.', 'error')
+                router.replace('/admin/login')
+                return
+            }
+            useToastStore.getState().showToast(detail || 'Dashboard verileri yuklenemedi.', 'error')
         } finally {
             if (isInitial) setLoading(false)
         }
-    }, [adminToken, userPage, debouncedSearch, statusFilter, roleFilter])
+    }, [adminToken, userPage, debouncedSearch, securityOverview, stats, statusFilter, roleFilter, router])
 
     useEffect(() => {
         if (_hasHydrated && !isAdminAuthenticated) {
@@ -137,7 +164,7 @@ export default function AdminDashboardPage() {
             setSelectedUsers([]);
             fetchData(false);
         } catch (err: any) {
-            useToastStore.getState().showToast(err.response?.data?.detail || 'Toplu işlem başarısız', 'error');
+            useToastStore.getState().showToast(err.response?.data?.detail || 'Toplu islem basarÄ±sÄ±z', 'error');
         } finally {
             setLoading(false);
             setBulkConfirmModalOpen(false);
@@ -166,9 +193,9 @@ export default function AdminDashboardPage() {
             // Fetch fresh stats immediately
             const newStats = await adminApi.stats(adminToken);
             setStats(newStats);
-            useToastStore.getState().showToast('Kullanıcı başarıyla güncellendi.', 'success');
+            useToastStore.getState().showToast('Kullanici basarÄ±yla guncellendi.', 'success');
         } catch (err: any) {
-            useToastStore.getState().showToast(err.response?.data?.detail || 'İşlem başarısız', 'error');
+            useToastStore.getState().showToast(err.response?.data?.detail || 'Islem basarÄ±sÄ±z', 'error');
         } finally {
             setToggling(null);
             setConfirmModal(null);
@@ -180,12 +207,12 @@ export default function AdminDashboardPage() {
         setResolvingSecurityEventId(eventId)
         try {
             await adminApi.resolveSecurityEvent(adminToken, eventId)
-            useToastStore.getState().showToast('Security event çözüldü.', 'success')
+            useToastStore.getState().showToast('Security event cozuldu.', 'success')
             setSecurityEvents(prev => prev.filter(event => event.id !== eventId))
             const freshOverview = await adminApi.securityOverview(adminToken)
             setSecurityOverview(freshOverview)
         } catch (err: any) {
-            useToastStore.getState().showToast(err?.response?.data?.detail || 'Security event çözülemedi', 'error')
+            useToastStore.getState().showToast(err?.response?.data?.detail || 'Security event cozulemedi', 'error')
         } finally {
             setResolvingSecurityEventId(null)
         }
@@ -193,13 +220,13 @@ export default function AdminDashboardPage() {
 
     const handleRevokeAllSessions = async () => {
         if (!adminToken) return
-        const confirmed = window.confirm('Tüm kullanıcı oturumlarını sonlandırmak istiyor musunuz?')
+        const confirmed = window.confirm('Tum kullanÄ±cÄ± oturumlarÄ±nÄ± sonlandÄ±rmak istiyor musunuz?')
         if (!confirmed) return
         try {
             const res = await adminApi.revokeSessions(adminToken)
-            useToastStore.getState().showToast(`${res.updated} oturum sürümü güncellendi`, 'success')
+            useToastStore.getState().showToast(`${res.updated} oturum surumu guncellendi`, 'success')
         } catch (err: any) {
-            useToastStore.getState().showToast(err?.response?.data?.detail || 'Oturumlar sonlandırılamadı', 'error')
+            useToastStore.getState().showToast(err?.response?.data?.detail || 'Oturumlar sonlandirilamadi', 'error')
         }
     }
 
@@ -221,15 +248,20 @@ export default function AdminDashboardPage() {
                 <div className="mb-8 flex items-center justify-between">
                     <div>
                         <h1 className="text-2xl font-bold text-white">Admin Dashboard</h1>
-                        <p className="text-sm text-white/40 mt-1">Sistem genelindeki istatistikler ve genel sağlık durumu</p>
+                        <p className="text-sm text-white/40 mt-1">Sistem genelindeki istatistikler ve genel saglÄ±k durumu</p>
                     </div>
                     <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.05]">
                         <span className="relative flex h-2 w-2">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                         </span>
-                        <span className="text-xs font-medium text-white/60">Canlı Veri (60s)</span>
+                        <span className="text-xs font-medium text-white/60">CanlÄ± Veri (60s)</span>
                     </div>
+                </div>
+                <div className="mb-6 inline-flex rounded-2xl border border-white/[0.06] bg-white/[0.02] p-2 gap-2">
+                    <button onClick={() => setPanelMode('summary')} className={`px-4 py-2 rounded-xl text-sm transition-colors ${panelMode === 'summary' ? 'bg-violet-500/20 text-violet-300' : 'text-white/50 hover:text-white/80'}`}>Ozet</button>
+                    <button onClick={() => setPanelMode('operations')} className={`px-4 py-2 rounded-xl text-sm transition-colors ${panelMode === 'operations' ? 'bg-violet-500/20 text-violet-300' : 'text-white/50 hover:text-white/80'}`}>Operasyon</button>
+                    <button onClick={() => setPanelMode('risk')} className={`px-4 py-2 rounded-xl text-sm transition-colors ${panelMode === 'risk' ? 'bg-violet-500/20 text-violet-300' : 'text-white/50 hover:text-white/80'}`}>Risk</button>
                 </div>
 
                 {loading ? (
@@ -243,8 +275,9 @@ export default function AdminDashboardPage() {
                         {/* Stats Cards */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
                             <StatCard
-                                label="Toplam Kullanıcı"
+                                label="Toplam Kullanici"
                                 value={stats?.total_users ?? 0}
+                                trendValue={trend.totalUsers}
                                 subtext={`${stats?.active_users ?? 0} Aktif, ${stats?.passive_users ?? 0} Pasif`}
                                 icon={
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -254,9 +287,10 @@ export default function AdminDashboardPage() {
                                 color="violet"
                             />
                             <StatCard
-                                label="Yeni Kayıt (Son 7 Gün)"
+                                label="Yeni Kayit (Son 7 Gun)"
                                 value={stats?.new_users_last_7_days ?? 0}
-                                subtext="Kayıt Olanlar"
+                                trendValue={trend.activeUsers}
+                                subtext="Kayit Olanlar"
                                 icon={
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
@@ -265,9 +299,10 @@ export default function AdminDashboardPage() {
                                 color="emerald"
                             />
                             <StatCard
-                                label="Toplam Takım"
+                                label="Toplam Takim"
                                 value={stats?.total_teams ?? 0}
-                                subtext="Sistemdeki Tüm Takımlar"
+                                trendValue={trend.totalTeams}
+                                subtext="Sistemdeki Tum Takimlar"
                                 icon={
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
@@ -276,12 +311,13 @@ export default function AdminDashboardPage() {
                                 color="blue"
                             />
                             <StatCard
-                                label="Toplam Görev"
+                                label="Toplam Gorev"
                                 value={stats?.total_tasks ?? 0}
+                                trendValue={trend.totalTasks}
                                 subtext={
                                     Object.entries(stats?.tasks_by_status || {})
                                         .map(([k, v]) => `${k}: ${v}`)
-                                        .join(' | ') || 'Kayıtlı görev yok'
+                                        .join(' | ') || 'KayitlÄ± gorev yok'
                                 }
                                 icon={
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -293,7 +329,8 @@ export default function AdminDashboardPage() {
                             <StatCard
                                 label="Aktif WebSocket"
                                 value={stats?.active_ws_connections ?? 0}
-                                subtext="Redis Üzerinden"
+                                trendValue={trend.wsOrRisk}
+                                subtext="Redis Uzerinden"
                                 icon={
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
@@ -303,20 +340,20 @@ export default function AdminDashboardPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                        <div id="operations-center" className={`grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 ${(panelMode === 'risk') ? 'hidden' : ''}`}>
                             {/* Users Table */}
                             <div className="lg:col-span-2 rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl flex flex-col h-[500px]">
                                 <div className="px-6 py-4 border-b border-white/[0.06] flex-shrink-0">
                                     <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-4">
                                         <div>
-                                            <h2 className="text-base font-semibold text-white">Kullanıcılar</h2>
-                                            <p className="text-xs text-white/30 mt-0.5">Sistemdeki tüm kayıtlı kullanıcılar ve yetki durumları</p>
+                                            <h2 className="text-base font-semibold text-white">Kullanicilar</h2>
+                                            <p className="text-xs text-white/30 mt-0.5">Sistemdeki tum kayÄ±tlÄ± kullanÄ±cÄ±lar ve yetki durumlarÄ±</p>
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <div className="relative">
                                                 <input 
                                                     type="text" 
-                                                    placeholder="Kullanıcı ara..." 
+                                                    placeholder="Kullanici ara..." 
                                                     value={searchQuery}
                                                     onChange={e => setSearchQuery(e.target.value)}
                                                     className="w-full md:w-48 bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-1.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-violet-500/50 transition-colors"
@@ -327,18 +364,18 @@ export default function AdminDashboardPage() {
                                                 onChange={e => setStatusFilter(e.target.value)}
                                                 className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-violet-500/50 appearance-none min-w-[100px]"
                                             >
-                                                <option value="" className="bg-[#09090b]">Tüm Durumlar</option>
+                                                <option value="" className="bg-[#09090b]">Tum Durumlar</option>
                                                 <option value="active" className="bg-[#09090b]">Aktif</option>
-                                                <option value="passive" className="bg-[#09090b]">Askıya Alınmış</option>
+                                                <option value="passive" className="bg-[#09090b]">AskÄ±ya AlÄ±nmÄ±s</option>
                                             </select>
                                             <select 
                                                 value={roleFilter} 
                                                 onChange={e => setRoleFilter(e.target.value)}
                                                 className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-violet-500/50 appearance-none min-w-[100px]"
                                             >
-                                                <option value="" className="bg-[#09090b]">Tüm Roller</option>
+                                                <option value="" className="bg-[#09090b]">Tum Roller</option>
                                                 <option value="admin" className="bg-[#09090b]">Admin</option>
-                                                <option value="user" className="bg-[#09090b]">Normal Üye</option>
+                                                <option value="user" className="bg-[#09090b]">Normal Uye</option>
                                             </select>
                                         </div>
                                     </div>
@@ -346,7 +383,7 @@ export default function AdminDashboardPage() {
                                     {selectedUsers.length > 0 && (
                                         <div className="bg-violet-500/10 border border-violet-500/20 rounded-lg p-2 px-4 flex items-center justify-between animate-in slide-in-from-top-2">
                                             <span className="text-sm font-medium text-violet-300">
-                                                {selectedUsers.length} kullanıcı seçildi
+                                                {selectedUsers.length} kullanÄ±cÄ± secildi
                                             </span>
                                             <div className="flex items-center gap-2">
                                                 <select
@@ -354,16 +391,16 @@ export default function AdminDashboardPage() {
                                                     onChange={e => setBulkAction(e.target.value)}
                                                     className="bg-white/[0.05] border border-white/[0.1] rounded-md px-2 py-1 text-xs text-white focus:outline-none"
                                                 >
-                                                    <option value="" disabled className="bg-[#09090b]">İşlem Seç</option>
-                                                    <option value="suspend" className="bg-[#09090b]">Askıya Al</option>
+                                                    <option value="" disabled className="bg-[#09090b]">Islem Sec</option>
+                                                    <option value="suspend" className="bg-[#09090b]">AskÄ±ya Al</option>
                                                     <option value="activate" className="bg-[#09090b]">Aktif Et</option>
                                                     <option value="make_admin" className="bg-[#09090b]">Admin Yap</option>
                                                     <option value="remove_admin" className="bg-[#09090b]">Yetkiyi Al</option>
                                                     <option value="role_admin" className="bg-[#09090b]">Rol: Admin</option>
-                                                    <option value="role_user" className="bg-[#09090b]">Rol: Kullanıcı</option>
+                                                    <option value="role_user" className="bg-[#09090b]">Rol: Kullanici</option>
                                                     <option value="force_2fa" className="bg-[#09090b]">2FA Zorunlu</option>
-                                                    <option value="send_reset_mail" className="bg-[#09090b]">Şifre Reset Maili</option>
-                                                    <option value="force_password_reset" className="bg-[#09090b]">Şifre Değişimi Zorunlu</option>
+                                                    <option value="send_reset_mail" className="bg-[#09090b]">Sifre Reset Maili</option>
+                                                    <option value="force_password_reset" className="bg-[#09090b]">Sifre Degisimi Zorunlu</option>
                                                 </select>
                                                 <button
                                                     onClick={() => setBulkConfirmModalOpen(true)}
@@ -388,10 +425,10 @@ export default function AdminDashboardPage() {
                                                         className="rounded border-white/[0.1] bg-white/[0.05] text-violet-500 focus:ring-violet-500/50 cursor-pointer"
                                                     />
                                                 </th>
-                                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Kullanıcı</th>
+                                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Kullanici</th>
                                                 <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Durum</th>
                                                 <th className="px-6 py-3 text-left text-[10px] font-semibold text-white/30 uppercase tracking-wider">Yetki</th>
-                                                <th className="px-6 py-3 text-right text-[10px] font-semibold text-white/30 uppercase tracking-wider">İşlem</th>
+                                                <th className="px-6 py-3 text-right text-[10px] font-semibold text-white/30 uppercase tracking-wider">Islem</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-white/[0.03]">
@@ -435,12 +472,12 @@ export default function AdminDashboardPage() {
                                                                 Admin
                                                             </span>
                                                         ) : (
-                                                            <span className="text-xs text-white/20">—</span>
+                                                            <span className="text-xs text-white/20">â€”</span>
                                                         )}
                                                     </td>
                                                     <td className="px-6 py-3.5">
                                                         <div className="flex items-center justify-end gap-4">
-                                                            <div className="flex items-center gap-1.5" title={user.is_active ? "Askıya Al" : "Aktif Et"}>
+                                                            <div className="flex items-center gap-1.5" title={user.is_active ? "AskÄ±ya Al" : "Aktif Et"}>
                                                                 <span className="text-[10px] font-medium text-white/40">Aktif</span>
                                                                 <button
                                                                     onClick={() => setConfirmModal({ isOpen: true, userId: user.id, action: user.is_active ? 'suspend' : 'activate' })}
@@ -469,7 +506,7 @@ export default function AdminDashboardPage() {
                                             {users.length === 0 && (
                                                 <tr>
                                                     <td colSpan={4} className="px-6 py-12 text-center text-sm text-white/20">
-                                                        Henüz kullanıcı bulunmuyor.
+                                                        Henuz kullanÄ±cÄ± bulunmuyor.
                                                     </td>
                                                 </tr>
                                             )}
@@ -479,7 +516,7 @@ export default function AdminDashboardPage() {
                                 {/* Pagination */}
                                 <div className="px-6 py-4 border-t border-white/[0.06] flex items-center justify-between flex-shrink-0 bg-white/[0.01]">
                                     <div className="text-xs text-white/40">
-                                        Toplam <span className="text-white font-medium">{userTotal}</span> kullanıcı
+                                        Toplam <span className="text-white font-medium">{userTotal}</span> kullanÄ±cÄ±
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <button 
@@ -487,7 +524,7 @@ export default function AdminDashboardPage() {
                                             disabled={userPage === 1}
                                             className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.03] text-white/60 hover:bg-white/[0.08] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                         >
-                                            Önceki
+                                            Onceki
                                         </button>
                                         <span className="text-xs font-medium text-white/60 min-w-[3rem] text-center">
                                             {userPage} / {userTotalPages}
@@ -551,22 +588,22 @@ export default function AdminDashboardPage() {
                                         ))
                                     ) : (
                                         <div className="py-12 text-center text-sm text-white/20">
-                                            Henüz aktivite bulunmuyor.
+                                            Henuz aktivite bulunmuyor.
                                         </div>
                                     )}
                                 </div>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                        <div id="risk-center" className={`grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 ${(panelMode === 'operations') ? 'hidden' : ''}`}>
                             <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-6">
                                 <div className="flex items-center justify-between mb-4">
                                     <div>
-                                        <h2 className="text-base font-semibold text-white">Canlı Sistem Sağlığı</h2>
+                                        <h2 className="text-base font-semibold text-white">CanlÄ± Sistem SaglÄ±gÄ±</h2>
                                         <p className="text-xs text-white/30 mt-0.5">DB, Redis ve cache durumu</p>
                                     </div>
                                     <span className="text-[11px] px-2 py-1 rounded-lg bg-white/[0.04] text-white/60">
-                                        {health ? `${health.api_uptime_seconds}s uptime` : 'Yükleniyor'}
+                                        {health ? `${health.api_uptime_seconds}s uptime` : 'Yukleniyor'}
                                     </span>
                                 </div>
 
@@ -604,22 +641,22 @@ export default function AdminDashboardPage() {
                             <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-6">
                                 <div className="flex items-center justify-between mb-4">
                                     <div>
-                                        <h2 className="text-base font-semibold text-white">Güvenlik Merkezi</h2>
-                                        <p className="text-xs text-white/30 mt-0.5">24 saatlik risk sinyalleri ve açık olaylar</p>
+                                        <h2 className="text-base font-semibold text-white">Guvenlik Merkezi</h2>
+                                        <p className="text-xs text-white/30 mt-0.5">24 saatlik risk sinyalleri ve acÄ±k olaylar</p>
                                     </div>
                                     <button
                                         onClick={handleRevokeAllSessions}
                                         className="text-[11px] px-2.5 py-1 rounded-lg bg-red-500/20 text-red-300 hover:bg-red-500/30 transition-colors"
                                     >
-                                        Tek Tıkla Oturumları Kapat
+                                        Tek TÄ±kla OturumlarÄ± Kapat
                                     </button>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-3 mb-4">
-                                    <MiniMetric label="Başarısız Login" value={String(securityOverview?.failed_logins_24h ?? 0)} />
+                                    <MiniMetric label="BasarÄ±sÄ±z Login" value={String(securityOverview?.failed_logins_24h ?? 0)} />
                                     <MiniMetric label="Bloklanan Login" value={String(securityOverview?.blocked_logins_24h ?? 0)} />
-                                    <MiniMetric label="Açık Olay" value={String(securityOverview?.unresolved_events ?? 0)} />
-                                    <MiniMetric label="Yüksek Risk" value={String(securityOverview?.high_severity_open_events ?? 0)} />
+                                    <MiniMetric label="AcÄ±k Olay" value={String(securityOverview?.unresolved_events ?? 0)} />
+                                    <MiniMetric label="Yuksek Risk" value={String(securityOverview?.high_severity_open_events ?? 0)} />
                                 </div>
 
                                 <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -630,7 +667,7 @@ export default function AdminDashboardPage() {
                                                     <div>
                                                         <p className="text-sm font-medium text-white/90">{event.event_type}</p>
                                                         <p className="text-[11px] text-white/40 mt-0.5">
-                                                            {event.email || 'bilinmeyen kullanıcı'} · {event.ip_address || 'IP yok'}
+                                                            {event.email || 'bilinmeyen kullanÄ±cÄ±'} - {event.ip_address || 'IP yok'}
                                                         </p>
                                                     </div>
                                                     <button
@@ -638,7 +675,7 @@ export default function AdminDashboardPage() {
                                                         disabled={resolvingSecurityEventId === event.id}
                                                         className="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-60 transition-colors"
                                                     >
-                                                        {resolvingSecurityEventId === event.id ? 'Çözülüyor...' : 'Çözüldü İşaretle'}
+                                                        {resolvingSecurityEventId === event.id ? 'Cozuluyor...' : 'Cozuldu Isaretle'}
                                                     </button>
                                                 </div>
                                                 <div className="flex items-center gap-2 mt-2">
@@ -652,7 +689,7 @@ export default function AdminDashboardPage() {
                                             </div>
                                         ))
                                     ) : (
-                                        <div className="text-sm text-white/35 py-4 text-center">Açık security event yok.</div>
+                                        <div className="text-sm text-white/35 py-4 text-center">AcÄ±k security event yok.</div>
                                     )}
                                 </div>
 
@@ -660,7 +697,7 @@ export default function AdminDashboardPage() {
                                     <p className="text-xs text-white/40 mb-2">IP Risk Skoru (24s)</p>
                                     <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
                                         {ipRiskItems.length === 0 ? (
-                                            <div className="text-xs text-white/30">Riskli IP kaydı bulunmuyor.</div>
+                                            <div className="text-xs text-white/30">Riskli IP kaydÄ± bulunmuyor.</div>
                                         ) : (
                                             ipRiskItems.slice(0, 6).map((ip) => (
                                                 <div key={ip.ip_address} className="flex items-center justify-between text-[11px] border border-white/[0.06] rounded-lg px-2 py-1.5">
@@ -675,20 +712,20 @@ export default function AdminDashboardPage() {
                         </div>
 
                         <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-6 mb-8">
-                            <h2 className="text-base font-semibold text-white mb-1">Takım ve Lisans Kontrolü</h2>
-                            <p className="text-xs text-white/30 mb-4">Takım kapasite ve modül kullanım görünümü</p>
+                            <h2 className="text-base font-semibold text-white mb-1">Takim ve Lisans Kontrolu</h2>
+                            <p className="text-xs text-white/30 mb-4">Takim kapasite ve modul kullanÄ±m gorunumu</p>
                             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                                 {teamLicenseItems.length === 0 ? (
-                                    <div className="text-sm text-white/35 py-4">Takım verisi bulunamadı.</div>
+                                    <div className="text-sm text-white/35 py-4">Takim verisi bulunamadÄ±.</div>
                                 ) : (
                                     teamLicenseItems.map((item) => (
                                         <div key={item.team_id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
                                             <div className="flex items-center justify-between">
                                                 <p className="text-sm font-medium text-white">{item.team_name}</p>
-                                                <span className="text-xs text-white/60">{item.member_count}/{item.member_limit} kişi</span>
+                                                <span className="text-xs text-white/60">{item.member_count}/{item.member_limit} kisi</span>
                                             </div>
                                             <p className="text-[11px] text-white/40 mt-1">
-                                                Doluluk: %{item.member_fill_ratio} · Modül: {item.modules.join(', ') || 'yok'}
+                                                Doluluk: %{item.member_fill_ratio} - Modul: {item.modules.join(', ') || 'yok'}
                                             </p>
                                         </div>
                                     ))
@@ -699,16 +736,51 @@ export default function AdminDashboardPage() {
                 )}
             </div>
 
+            <div className="fixed right-0 top-16 z-40">
+                <div className={`relative w-[240px] rounded-l-2xl border border-white/[0.08] bg-[#0c0c10]/95 p-3 shadow-2xl shadow-black/40 transition-transform duration-300 ${quickActionsOpen ? 'translate-x-0' : 'translate-x-[calc(100%-2rem)]'}`}>
+                    <button
+                        onClick={() => setQuickActionsOpen((prev) => !prev)}
+                        className="absolute left-0 top-6 -translate-x-full h-14 w-8 rounded-l-xl border border-r-0 border-white/[0.08] bg-[#151521] text-white/80 hover:text-white transition-colors"
+                        aria-label="Hizli aksiyon panelini ac kapa"
+                    >
+                        <svg
+                            className={`mx-auto h-4 w-4 transition-transform duration-300 ${quickActionsOpen ? 'rotate-180' : 'rotate-0'}`}
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={2.5}
+                            stroke="currentColor"
+                        >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                        </svg>
+                    </button>
+                    <p className="text-[10px] uppercase tracking-wider text-white/35 mb-2">Hizli Aksiyon</p>
+                    <div className="space-y-2">
+                        <button onClick={handleRevokeAllSessions} className="w-full text-left text-xs rounded-lg px-3 py-2 bg-red-500/15 text-red-300 hover:bg-red-500/25 transition-colors">
+                            Tum oturumlari kapat
+                        </button>
+                        <Link href="/admin/settings" className="block text-xs rounded-lg px-3 py-2 bg-white/[0.05] text-white/80 hover:bg-white/[0.1] transition-colors">
+                            Ayarlar ve duyuru planlayici
+                        </Link>
+                        <Link href="/admin/users" className="block text-xs rounded-lg px-3 py-2 bg-white/[0.05] text-white/80 hover:bg-white/[0.1] transition-colors">
+                            Toplu kullanici islemleri
+                        </Link>
+                        <button onClick={() => setPanelMode('risk')} className="w-full text-left text-xs rounded-lg px-3 py-2 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 transition-colors">
+                            Risk paneline gec
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             {/* Confirmation Modal */}
             {confirmModal && confirmModal.isOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
                     <div className="bg-[#09090b] border border-white/[0.06] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
                         <h3 className="text-lg font-semibold text-white mb-2">Onay Gerekiyor</h3>
                         <p className="text-sm text-white/60 mb-6">
-                            {confirmModal.action === 'suspend' && 'Bu kullanıcıyı askıya almak istediğinize emin misiniz? Kullanıcı sisteme giriş yapamayacak.'}
-                            {confirmModal.action === 'activate' && 'Bu kullanıcıyı aktif etmek istediğinize emin misiniz?'}
-                            {confirmModal.action === 'make_admin' && 'Bu kullanıcıya süper yönetici (admin) yetkisi vermek istediğinize emin misiniz?'}
-                            {confirmModal.action === 'remove_admin' && 'Bu kullanıcının süper yönetici yetkisini almak istediğinize emin misiniz?'}
+                            {confirmModal.action === 'suspend' && 'Bu kullanÄ±cÄ±yÄ± askÄ±ya almak istediginize emin misiniz? Kullanici sisteme giris yapamayacak.'}
+                            {confirmModal.action === 'activate' && 'Bu kullanÄ±cÄ±yÄ± aktif etmek istediginize emin misiniz?'}
+                            {confirmModal.action === 'make_admin' && 'Bu kullanÄ±cÄ±ya super yonetici (admin) yetkisi vermek istediginize emin misiniz?'}
+                            {confirmModal.action === 'remove_admin' && 'Bu kullanÄ±cÄ±nÄ±n super yonetici yetkisini almak istediginize emin misiniz?'}
                         </p>
                         <div className="flex items-center justify-end gap-3">
                             <button
@@ -716,7 +788,7 @@ export default function AdminDashboardPage() {
                                 disabled={toggling === confirmModal.userId}
                                 className="px-4 py-2 rounded-lg text-sm font-medium bg-white/[0.05] text-white/80 hover:bg-white/[0.1] transition-colors"
                             >
-                                İptal
+                                Iptal
                             </button>
                             <button
                                 onClick={handleAction}
@@ -744,19 +816,19 @@ export default function AdminDashboardPage() {
             {bulkConfirmModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
                     <div className="bg-[#09090b] border border-white/[0.06] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
-                        <h3 className="text-lg font-semibold text-white mb-2">Toplu İşlem Onayı</h3>
+                        <h3 className="text-lg font-semibold text-white mb-2">Toplu Islem OnayÄ±</h3>
                         <p className="text-sm text-white/60 mb-6">
-                            Seçili {selectedUsers.length} kullanıcı için <strong>
-                                {bulkAction === 'suspend' && 'Askıya Alma'}
+                            Secili {selectedUsers.length} kullanÄ±cÄ± icin <strong>
+                                {bulkAction === 'suspend' && 'AskÄ±ya Alma'}
                                 {bulkAction === 'activate' && 'Aktif Etme'}
                                 {bulkAction === 'make_admin' && 'Admin Yapma'}
                                 {bulkAction === 'remove_admin' && 'Admin Yetkisini Alma'}
-                                {bulkAction === 'role_admin' && 'Rolü Admin Yapma'}
-                                {bulkAction === 'role_user' && 'Rolü Kullanıcı Yapma'}
+                                {bulkAction === 'role_admin' && 'Rolu Admin Yapma'}
+                                {bulkAction === 'role_user' && 'Rolu Kullanici Yapma'}
                                 {bulkAction === 'force_2fa' && '2FA Zorunlu Yapma'}
-                                {bulkAction === 'send_reset_mail' && 'Şifre Reset Maili Gönderme'}
-                                {bulkAction === 'force_password_reset' && 'Şifre Değişimini Zorunlu Kılma'}
-                            </strong> işlemini uygulamak istediğinize emin misiniz?
+                                {bulkAction === 'send_reset_mail' && 'Sifre Reset Maili Gonderme'}
+                                {bulkAction === 'force_password_reset' && 'Sifre Degisimini Zorunlu KÄ±lma'}
+                            </strong> islemini uygulamak istediginize emin misiniz?
                         </p>
                         <div className="flex items-center justify-end gap-3">
                             <button
@@ -764,7 +836,7 @@ export default function AdminDashboardPage() {
                                 disabled={loading}
                                 className="px-4 py-2 rounded-lg text-sm font-medium bg-white/[0.05] text-white/80 hover:bg-white/[0.1] transition-colors"
                             >
-                                İptal
+                                Iptal
                             </button>
                             <button
                                 onClick={handleBulkAction}
@@ -787,16 +859,18 @@ export default function AdminDashboardPage() {
     )
 }
 
-/* ── Stat Card Component ─────────────────────────────────────────── */
+/* â”€â”€ Stat Card Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function StatCard({
     label,
     value,
+    trendValue,
     subtext,
     icon,
     color,
 }: {
     label: string
     value: number
+    trendValue?: number
     subtext?: string
     icon: React.ReactNode
     color: 'violet' | 'blue' | 'emerald' | 'amber' | 'rose'
@@ -848,8 +922,13 @@ function StatCard({
                 </div>
             </div>
             {subtext && (
-                <div className="mt-2 text-[10px] text-white/30 font-medium truncate max-w-full">
-                    {subtext}
+                <div className="mt-2">
+                    <div className="text-[10px] text-white/30 font-medium truncate max-w-full">{subtext}</div>
+                    {typeof trendValue === 'number' && (
+                        <span className={`inline-flex mt-2 text-[10px] px-2 py-0.5 rounded-full border ${trendValue >= 0 ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30' : 'text-red-300 bg-red-500/15 border-red-500/30'}`}>
+                            {trendValue >= 0 ? '+' : ''}{trendValue} degisim
+                        </span>
+                    )}
                 </div>
             )}
         </div>
@@ -892,3 +971,7 @@ function MiniMetric({ label, value }: { label: string; value: string }) {
         </div>
     )
 }
+
+
+
+
