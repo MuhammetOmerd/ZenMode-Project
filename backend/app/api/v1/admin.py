@@ -61,6 +61,13 @@ from app.schemas.admin import (
     AdminAnnouncementCreate,
     AdminAnnouncementItem,
     AdminAnnouncementListResponse,
+    CrisisModeRequest,
+    CrisisModeResponse,
+    LicenseCapacityForecastItem,
+    LicenseCapacityForecastResponse,
+    AnnouncementSimulationRequest,
+    AnnouncementSimulationResponse,
+    AdminScorecardResponse,
 )
 from pydantic import BaseModel
 from app.workers.email_tasks import send_account_status_email
@@ -948,6 +955,224 @@ async def admin_list_scheduled_announcements(
         for row in rows
     ]
     return AdminAnnouncementListResponse(items=items)
+
+
+@router.post("/crisis-mode/enable", response_model=CrisisModeResponse)
+async def admin_enable_crisis_mode(
+    payload: CrisisModeRequest,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis),
+):
+    """
+    One-click crisis mode:
+    - Disable new registration
+    - Force 2FA for all active users (optional)
+    - Set global announcement banner
+    """
+    settings_obj, current_values = await _load_system_settings(db)
+    if not settings_obj:
+        settings_obj = SystemSettings(
+            key="global_settings",
+            value=dict(SYSTEM_SETTINGS_DEFAULTS),
+            description="Global platform settings",
+        )
+        db.add(settings_obj)
+
+    current_values["registration_enabled"] = False
+    current_values["announcement_message"] = payload.banner_message
+    settings_obj.value = current_values
+    db.add(settings_obj)
+
+    forced_count = 0
+    if payload.force_2fa_for_all_users:
+        users = (await db.execute(select(User).where(User.is_active == True))).scalars().all()
+        for user in users:
+            pref = _user_pref_dict(user)
+            pref["two_factor_required"] = True
+            user.preferences = pref
+            if not bool(getattr(user, "two_factor_required", False)):
+                forced_count += 1
+            user.two_factor_required = True
+            db.add(user)
+
+    log_admin_action(
+        db,
+        str(admin.id),
+        AdminActionEnum.UPDATE_SETTINGS,
+        "system_settings",
+        "global_settings",
+        {
+            "crisis_mode": True,
+            "registration_enabled": False,
+            "announcement_message": payload.banner_message,
+            "force_2fa_for_all_users": payload.force_2fa_for_all_users,
+            "forced_2fa_users": forced_count,
+        },
+    )
+    await db.commit()
+
+    try:
+        await redis_client.set("system:settings", json.dumps(current_values))
+        message = {"type": "system.settings_updated", "payload": current_values}
+        await redis_client.publish("zenmode:system:broadcast", json.dumps(message))
+    except Exception:
+        pass
+
+    return CrisisModeResponse(
+        message="Kriz modu aktif edildi",
+        registration_enabled=False,
+        forced_2fa_users=forced_count,
+        announcement_message=current_values.get("announcement_message"),
+    )
+
+
+@router.get("/team-license-forecast", response_model=LicenseCapacityForecastResponse)
+async def admin_team_license_forecast(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Forecast license capacity usage based on last 30 days member growth."""
+    _, current_settings = await _load_system_settings(db)
+    member_limit = int(current_settings.get("team_member_limit", 25) or 25)
+    window_days = 30
+    since = datetime.utcnow() - timedelta(days=window_days)
+
+    teams = (await db.execute(select(Team).order_by(Team.created_at.desc()))).scalars().all()
+    items: list[LicenseCapacityForecastItem] = []
+
+    for team in teams:
+        member_count = (await db.execute(select(func.count(TeamMember.id)).where(TeamMember.team_id == team.id))).scalar() or 0
+        recent_added = (
+            await db.execute(
+                select(func.count(TeamMember.id)).where(
+                    TeamMember.team_id == team.id,
+                    TeamMember.created_at >= since,
+                )
+            )
+        ).scalar() or 0
+        avg_daily_growth = float(recent_added) / float(window_days) if window_days > 0 else 0.0
+        remaining = max(member_limit - int(member_count), 0)
+        est_days: Optional[int] = None
+        if avg_daily_growth > 0:
+            est_days = int(round(remaining / avg_daily_growth))
+        fill_ratio = round((float(member_count) / float(member_limit) * 100.0), 2) if member_limit > 0 else 0.0
+
+        items.append(
+            LicenseCapacityForecastItem(
+                team_id=str(team.id),
+                team_name=team.name,
+                member_count=int(member_count),
+                member_limit=member_limit,
+                fill_ratio=fill_ratio,
+                avg_daily_growth_30d=round(avg_daily_growth, 3),
+                estimated_days_to_limit=est_days,
+            )
+        )
+
+    return LicenseCapacityForecastResponse(generated_at=datetime.utcnow(), items=items)
+
+
+@router.post("/announcements/simulate", response_model=AnnouncementSimulationResponse)
+async def admin_announcement_simulate(
+    payload: AnnouncementSimulationRequest,
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Estimate how many users/teams would receive a scheduled announcement."""
+    target_type = (payload.target_type or "").strip().lower()
+    if target_type not in {"all", "team"}:
+        raise HTTPException(status_code=400, detail="target_type all|team olmalı")
+
+    if target_type == "all":
+        team_count = (await db.execute(select(func.count(Team.id)).where(Team.status != "deleted"))).scalar() or 0
+        user_count = (await db.execute(select(func.count(User.id)).where(User.is_active == True))).scalar() or 0
+        return AnnouncementSimulationResponse(
+            estimated_reach_users=int(user_count),
+            estimated_reach_teams=int(team_count),
+            target_type="all",
+            target_team_id=None,
+        )
+
+    if not payload.target_team_id:
+        raise HTTPException(status_code=400, detail="team hedefi için target_team_id zorunlu")
+
+    team_exists = (await db.execute(select(Team.id).where(Team.id == payload.target_team_id))).scalar_one_or_none()
+    if not team_exists:
+        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+    user_count = (
+        await db.execute(
+            select(func.count(func.distinct(TeamMember.user_id))).where(TeamMember.team_id == payload.target_team_id)
+        )
+    ).scalar() or 0
+
+    return AnnouncementSimulationResponse(
+        estimated_reach_users=int(user_count),
+        estimated_reach_teams=1,
+        target_type="team",
+        target_team_id=str(payload.target_team_id),
+    )
+
+
+@router.get("/scorecard", response_model=AdminScorecardResponse)
+async def admin_scorecard(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Weekly admin impact scorecard."""
+    now = datetime.utcnow()
+    week_start = now - timedelta(days=now.weekday())
+    week_start = datetime(week_start.year, week_start.month, week_start.day)
+    week_end = week_start + timedelta(days=7)
+
+    resolved_security = (
+        await db.execute(
+            select(func.count(SecurityEvent.id)).where(
+                SecurityEvent.status == "resolved",
+                SecurityEvent.resolved_at >= week_start,
+                SecurityEvent.resolved_at < week_end,
+            )
+        )
+    ).scalar() or 0
+
+    mitigated_high_risk = (
+        await db.execute(
+            select(func.count(SecurityEvent.id)).where(
+                SecurityEvent.status == "resolved",
+                SecurityEvent.severity.in_(["high", "critical"]),
+                SecurityEvent.resolved_at >= week_start,
+                SecurityEvent.resolved_at < week_end,
+            )
+        )
+    ).scalar() or 0
+
+    completed_bulk_actions = (
+        await db.execute(
+            select(func.count(AdminAuditLog.id)).where(
+                AdminAuditLog.created_at >= week_start,
+                AdminAuditLog.created_at < week_end,
+                AdminAuditLog.action.in_(
+                    [
+                        AdminActionEnum.SUSPEND_USER,
+                        AdminActionEnum.ACTIVATE_USER,
+                        AdminActionEnum.GRANT_SUPERUSER,
+                        AdminActionEnum.REVOKE_SUPERUSER,
+                        AdminActionEnum.FORCE_2FA,
+                        AdminActionEnum.FORCE_PASSWORD_RESET,
+                    ]
+                ),
+            )
+        )
+    ).scalar() or 0
+
+    return AdminScorecardResponse(
+        week_start=week_start,
+        week_end=week_end,
+        resolved_security_events_week=int(resolved_security),
+        mitigated_high_risk_events_week=int(mitigated_high_risk),
+        completed_bulk_actions_week=int(completed_bulk_actions),
+    )
+
 @router.get("/logs", response_model=AdminLogListResponse)
 async def admin_list_logs(
     _admin: Annotated[User, Depends(require_superuser)],

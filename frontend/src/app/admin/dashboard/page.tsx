@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAdminStore } from '@/stores/admin-store'
-import { adminApi, type AdminHealth, type AdminIpRiskItem, type AdminLogItem, type AdminSecurityEvent, type AdminSecurityOverview, type AdminStats, type AdminTeamLicenseItem, type AdminUser } from '@/lib/api'
+import { adminApi, type AdminHealth, type AdminIpRiskItem, type AdminLogItem, type AdminScorecardResponse, type AdminSecurityEvent, type AdminSecurityOverview, type AdminStats, type AdminTeamLicenseItem, type AdminUser, type AnnouncementSimulationResponse, type LicenseCapacityForecastItem } from '@/lib/api'
 import { useToastStore } from '@/stores/toast-store'
 
 export default function AdminDashboardPage() {
@@ -44,6 +44,9 @@ export default function AdminDashboardPage() {
         totalTasks: 0,
         wsOrRisk: 0,
     })
+    const [licenseForecastItems, setLicenseForecastItems] = useState<LicenseCapacityForecastItem[]>([])
+    const [scorecard, setScorecard] = useState<AdminScorecardResponse | null>(null)
+    const [announcementSim, setAnnouncementSim] = useState<AnnouncementSimulationResponse | null>(null)
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -69,7 +72,7 @@ export default function AdminDashboardPage() {
             return
         }
         try {
-            const [statsData, healthData, securityData, securityEventsData, ipRiskData, teamLicenseData, usersData, logsData] = await Promise.all([
+            const [statsData, healthData, securityData, securityEventsData, ipRiskData, teamLicenseData, usersData, logsData, forecastData, scorecardData, simData] = await Promise.all([
                 adminApi.stats(adminToken),
                 adminApi.health(adminToken),
                 adminApi.securityOverview(adminToken),
@@ -83,7 +86,10 @@ export default function AdminDashboardPage() {
                     status_filter: statusFilter || undefined,
                     role_filter: roleFilter || undefined
                 }),
-                adminApi.logs(adminToken, { page: 1, size: 20 })
+                adminApi.logs(adminToken, { page: 1, size: 20 }),
+                adminApi.teamLicenseForecast(adminToken),
+                adminApi.scorecard(adminToken),
+                adminApi.simulateAnnouncement(adminToken, { target_type: 'all' }),
             ])
             setStats(statsData)
             setHealth(healthData)
@@ -95,6 +101,9 @@ export default function AdminDashboardPage() {
             setUserTotal(usersData.total)
             setUserTotalPages(Math.ceil(usersData.total / 10) || 1)
             setLogs(logsData.items)
+            setLicenseForecastItems(forecastData.items ?? [])
+            setScorecard(scorecardData)
+            setAnnouncementSim(simData)
             setTrend({
                 totalUsers: stats ? statsData.total_users - stats.total_users : 0,
                 activeUsers: stats ? statsData.active_users - stats.active_users : 0,
@@ -262,6 +271,53 @@ export default function AdminDashboardPage() {
                     <button onClick={() => setPanelMode('summary')} className={`px-4 py-2 rounded-xl text-sm transition-colors ${panelMode === 'summary' ? 'bg-violet-500/20 text-violet-300' : 'text-white/50 hover:text-white/80'}`}>Ozet</button>
                     <button onClick={() => setPanelMode('operations')} className={`px-4 py-2 rounded-xl text-sm transition-colors ${panelMode === 'operations' ? 'bg-violet-500/20 text-violet-300' : 'text-white/50 hover:text-white/80'}`}>Operasyon</button>
                     <button onClick={() => setPanelMode('risk')} className={`px-4 py-2 rounded-xl text-sm transition-colors ${panelMode === 'risk' ? 'bg-violet-500/20 text-violet-300' : 'text-white/50 hover:text-white/80'}`}>Risk</button>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-8">
+                    <button
+                        onClick={async () => {
+                            if (!adminToken) return
+                            try {
+                                const res = await adminApi.enableCrisisMode(adminToken, {
+                                    banner_message: 'Kriz Modu aktif: kayitlar kapatildi, guvenlik arttirildi.',
+                                    force_2fa_for_all_users: true,
+                                })
+                                useToastStore.getState().showToast(`${res.message} · 2FA: ${res.forced_2fa_users}`, 'success')
+                                fetchData(false)
+                            } catch (err: any) {
+                                useToastStore.getState().showToast(err?.response?.data?.detail || 'Kriz modu aktif edilemedi', 'error')
+                            }
+                        }}
+                        className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-left hover:bg-red-500/15 transition-colors"
+                    >
+                        <p className="text-xs uppercase tracking-wider text-red-300/80">Kriz Modu</p>
+                        <p className="text-sm font-semibold text-red-200 mt-1">Tek tikla aktif et</p>
+                        <p className="text-xs text-red-200/70 mt-2">Kayit kapat + zorunlu 2FA + global banner</p>
+                    </button>
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+                        <p className="text-xs uppercase tracking-wider text-white/35">Lisans Kapasite Tahmini</p>
+                        <p className="text-sm font-semibold text-white mt-1">
+                            {licenseForecastItems[0]?.estimated_days_to_limit !== null && licenseForecastItems[0]?.estimated_days_to_limit !== undefined
+                                ? `Bu hizla ${licenseForecastItems[0].estimated_days_to_limit} gunde limit dolabilir`
+                                : 'Tahmin icin yeterli buyume verisi yok'}
+                        </p>
+                        <p className="text-xs text-white/45 mt-2">{licenseForecastItems[0]?.team_name || 'Takim verisi yok'}</p>
+                    </div>
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+                        <p className="text-xs uppercase tracking-wider text-white/35">Planli Duyuru Simulasyonu</p>
+                        <p className="text-sm font-semibold text-white mt-1">
+                            {announcementSim ? `${announcementSim.estimated_reach_users} kullanici gorecek` : 'Hesaplaniyor...'}
+                        </p>
+                        <p className="text-xs text-white/45 mt-2">
+                            {announcementSim ? `${announcementSim.estimated_reach_teams} takim kapsami` : ''}
+                        </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+                        <p className="text-xs uppercase tracking-wider text-white/35">Admin Skor Karti (Haftalik)</p>
+                        <p className="text-xs text-white/80 mt-2">Cozulen event: {scorecard?.resolved_security_events_week ?? 0}</p>
+                        <p className="text-xs text-white/80">Kapatilan yuksek risk: {scorecard?.mitigated_high_risk_events_week ?? 0}</p>
+                        <p className="text-xs text-white/80">Tamamlanan toplu islem: {scorecard?.completed_bulk_actions_week ?? 0}</p>
+                    </div>
                 </div>
 
                 {loading ? (

@@ -252,6 +252,53 @@ class AdminAnnouncementListResponse(BaseModel):
     items: List[AdminAnnouncementItem]
 
 
+class CrisisModeRequest(BaseModel):
+    banner_message: str = "Kriz Modu aktif: guvenlik ve kayit kisitlari devrede."
+    force_2fa_for_all_users: bool = True
+
+
+class CrisisModeResponse(BaseModel):
+    message: str
+    registration_enabled: bool
+    forced_2fa_users: int
+    announcement_message: Optional[str] = None
+
+
+class LicenseCapacityForecastItem(BaseModel):
+    team_id: str
+    team_name: str
+    member_count: int
+    member_limit: int
+    fill_ratio: float
+    avg_daily_growth_30d: float
+    estimated_days_to_limit: Optional[int] = None
+
+
+class LicenseCapacityForecastResponse(BaseModel):
+    generated_at: datetime
+    items: List[LicenseCapacityForecastItem]
+
+
+class AnnouncementSimulationRequest(BaseModel):
+    target_type: str  # all | team
+    target_team_id: Optional[str] = None
+
+
+class AnnouncementSimulationResponse(BaseModel):
+    estimated_reach_users: int
+    estimated_reach_teams: int
+    target_type: str
+    target_team_id: Optional[str] = None
+
+
+class AdminScorecardResponse(BaseModel):
+    week_start: datetime
+    week_end: datetime
+    resolved_security_events_week: int
+    mitigated_high_risk_events_week: int
+    completed_bulk_actions_week: int
+
+
 class AdminHealthDependency(BaseModel):
     status: str
     latency_ms: Optional[float] = None

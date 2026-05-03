@@ -1243,6 +1243,43 @@ export interface AdminAnnouncementItem {
     created_at: string
 }
 
+export interface CrisisModeResponse {
+    message: string
+    registration_enabled: boolean
+    forced_2fa_users: number
+    announcement_message: string | null
+}
+
+export interface LicenseCapacityForecastItem {
+    team_id: string
+    team_name: string
+    member_count: number
+    member_limit: number
+    fill_ratio: number
+    avg_daily_growth_30d: number
+    estimated_days_to_limit: number | null
+}
+
+export interface LicenseCapacityForecastResponse {
+    generated_at: string
+    items: LicenseCapacityForecastItem[]
+}
+
+export interface AnnouncementSimulationResponse {
+    estimated_reach_users: number
+    estimated_reach_teams: number
+    target_type: string
+    target_team_id: string | null
+}
+
+export interface AdminScorecardResponse {
+    week_start: string
+    week_end: string
+    resolved_security_events_week: number
+    mitigated_high_risk_events_week: number
+    completed_bulk_actions_week: number
+}
+
 export const adminApi = {
     stats: async (token: string): Promise<AdminStats> => {
         const response = await api.get<AdminStats>('/admin/stats', {
@@ -1406,5 +1443,32 @@ export const adminApi = {
             headers: { Authorization: `Bearer ${token}` },
         })
         return response.data
-    }
+    },
+    enableCrisisMode: async (token: string, payload: { banner_message: string; force_2fa_for_all_users: boolean }): Promise<CrisisModeResponse> => {
+        const response = await api.post<CrisisModeResponse>('/admin/crisis-mode/enable', payload, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    teamLicenseForecast: async (token: string): Promise<LicenseCapacityForecastResponse> => {
+        const response = await api.get<LicenseCapacityForecastResponse>('/admin/team-license-forecast', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    simulateAnnouncement: async (
+        token: string,
+        payload: { target_type: 'all' | 'team'; target_team_id?: string | null }
+    ): Promise<AnnouncementSimulationResponse> => {
+        const response = await api.post<AnnouncementSimulationResponse>('/admin/announcements/simulate', payload, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    scorecard: async (token: string): Promise<AdminScorecardResponse> => {
+        const response = await api.get<AdminScorecardResponse>('/admin/scorecard', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
 }
