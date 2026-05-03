@@ -1280,6 +1280,43 @@ export interface AdminScorecardResponse {
     completed_bulk_actions_week: number
 }
 
+export interface AdminTableViewPreset {
+    id: string
+    name: string
+    hidden_columns: string[]
+    sticky_first_column: boolean
+}
+
+export interface AdminDashboardTablePreferences {
+    hidden_columns: string[]
+    sticky_first_column: boolean
+    saved_views: AdminTableViewPreset[]
+    active_view_id: string | null
+}
+
+export interface AdminPreferencesResponse {
+    dashboard_table: AdminDashboardTablePreferences
+}
+
+export interface AdminRiskHeatmapDayRow {
+    day_key: string
+    day_label: string
+    hourly_scores: number[]
+    hourly_events: number[]
+}
+
+export interface AdminRiskTimelinePoint {
+    hour_label: string
+    risk_score: number
+    event_count: number
+}
+
+export interface AdminRiskHeatmapResponse {
+    generated_at: string
+    days: AdminRiskHeatmapDayRow[]
+    timeline: AdminRiskTimelinePoint[]
+}
+
 export const adminApi = {
     stats: async (token: string): Promise<AdminStats> => {
         const response = await api.get<AdminStats>('/admin/stats', {
@@ -1354,10 +1391,24 @@ export const adminApi = {
         })
         return response.data
     },
-    updateUser: async (token: string, userId: string, data: { is_active?: boolean, is_superuser?: boolean, two_factor_required?: boolean, force_password_reset?: boolean }): Promise<AdminUser> => {
+    updateUser: async (token: string, userId: string, data: { email?: string, full_name?: string, is_active?: boolean, is_superuser?: boolean, two_factor_required?: boolean, force_password_reset?: boolean }): Promise<AdminUser> => {
         const response = await api.patch<AdminUser>(`/admin/users/${userId}`, data, {
             headers: { Authorization: `Bearer ${token}` },
         })
+        return response.data
+    },
+    getPreferences: async (token: string): Promise<AdminPreferencesResponse> => {
+        const response = await api.get<AdminPreferencesResponse>('/admin/preferences', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    updatePreferences: async (token: string, dashboardTable: AdminDashboardTablePreferences): Promise<AdminPreferencesResponse> => {
+        const response = await api.patch<AdminPreferencesResponse>(
+            '/admin/preferences',
+            { dashboard_table: dashboardTable },
+            { headers: { Authorization: `Bearer ${token}` } }
+        )
         return response.data
     },
     teamLicenseOverview: async (token: string): Promise<AdminTeamLicenseResponse> => {
@@ -1468,6 +1519,13 @@ export const adminApi = {
     scorecard: async (token: string): Promise<AdminScorecardResponse> => {
         const response = await api.get<AdminScorecardResponse>('/admin/scorecard', {
             headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    riskHeatmap: async (token: string, days = 7): Promise<AdminRiskHeatmapResponse> => {
+        const response = await api.get<AdminRiskHeatmapResponse>('/admin/security/risk-heatmap', {
+            headers: { Authorization: `Bearer ${token}` },
+            params: { days },
         })
         return response.data
     },

@@ -84,7 +84,7 @@ services:
       - "3002:3000"
     depends_on:
       - backend
-    command: sh -c "npm run build && npm run start -- -p 3000 -H 0.0.0.0"
+    command: sh -c "npm run dev -- -p 3000 -H 0.0.0.0"
 
 volumes:
   postgres_data:

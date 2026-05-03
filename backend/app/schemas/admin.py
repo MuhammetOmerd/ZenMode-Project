@@ -113,6 +113,8 @@ class AdminLogListResponse(BaseModel):
     size: int
 
 class AdminUserUpdate(BaseModel):
+    email: Optional[str] = None
+    full_name: Optional[str] = None
     is_active: Optional[bool] = None
     is_superuser: Optional[bool] = None
     two_factor_required: Optional[bool] = None
@@ -297,6 +299,47 @@ class AdminScorecardResponse(BaseModel):
     resolved_security_events_week: int
     mitigated_high_risk_events_week: int
     completed_bulk_actions_week: int
+
+
+class AdminTableViewPreset(BaseModel):
+    id: str
+    name: str
+    hidden_columns: List[str] = []
+    sticky_first_column: bool = True
+
+
+class AdminDashboardTablePreferences(BaseModel):
+    hidden_columns: List[str] = []
+    sticky_first_column: bool = True
+    saved_views: List[AdminTableViewPreset] = []
+    active_view_id: Optional[str] = None
+
+
+class AdminPreferencesResponse(BaseModel):
+    dashboard_table: AdminDashboardTablePreferences
+
+
+class AdminPreferencesUpdate(BaseModel):
+    dashboard_table: AdminDashboardTablePreferences
+
+
+class AdminRiskHeatmapDayRow(BaseModel):
+    day_key: str
+    day_label: str
+    hourly_scores: List[int]
+    hourly_events: List[int]
+
+
+class AdminRiskTimelinePoint(BaseModel):
+    hour_label: str
+    risk_score: int
+    event_count: int
+
+
+class AdminRiskHeatmapResponse(BaseModel):
+    generated_at: datetime
+    days: List[AdminRiskHeatmapDayRow]
+    timeline: List[AdminRiskTimelinePoint]
 
 
 class AdminHealthDependency(BaseModel):

@@ -210,3 +210,51 @@ html.dark body {
 .animate-slideDown { animation: slideDown 0.25s ease-out forwards; overflow: hidden; }
 .animate-scaleIn { animation: scaleIn 0.2s ease-out forwards; }
 .animate-dropdownIn { animation: dropdownIn 0.15s ease-out forwards; }
+
+/* Admin design tokens */
+:root {
+  --surface-0: 220 20% 98%;
+  --surface-1: 220 18% 95%;
+  --surface-2: 220 14% 92%;
+  --text-primary: 222 47% 11%;
+  --text-muted: 215 16% 47%;
+  --danger: 0 72% 52%;
+  --warning: 36 96% 45%;
+  --accent: 214 85% 56%;
+}
+
+.dark {
+  --surface-0: 240 10% 4%;
+  --surface-1: 240 7% 8%;
+  --surface-2: 240 6% 11%;
+  --text-primary: 0 0% 98%;
+  --text-muted: 240 6% 68%;
+  --danger: 0 72% 55%;
+  --warning: 38 95% 58%;
+  --accent: 212 100% 62%;
+}
+
+/* Controlled micro animations (120-180ms) */
+@keyframes ux-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ux-success-glow {
+  0% { box-shadow: 0 0 0 rgba(56, 189, 248, 0); }
+  40% { box-shadow: 0 0 18px rgba(56, 189, 248, 0.28); }
+  100% { box-shadow: 0 0 0 rgba(56, 189, 248, 0); }
+}
+
+.ux-enter { animation: ux-enter 160ms ease-out both; }
+.ux-enter-delayed { animation: ux-enter 180ms ease-out both; }
+.ux-enter-fast { animation: ux-enter 130ms ease-out both; }
+.ux-success-glow { animation: ux-success-glow 760ms ease-out 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ux-enter,
+  .ux-enter-delayed,
+  .ux-enter-fast,
+  .ux-success-glow {
+    animation: none !important;
+  }
+}

@@ -68,6 +68,11 @@ from app.schemas.admin import (
     AnnouncementSimulationRequest,
     AnnouncementSimulationResponse,
     AdminScorecardResponse,
+    AdminPreferencesResponse,
+    AdminPreferencesUpdate,
+    AdminRiskHeatmapResponse,
+    AdminRiskHeatmapDayRow,
+    AdminRiskTimelinePoint,
 )
 from pydantic import BaseModel
 from app.workers.email_tasks import send_account_status_email
@@ -148,6 +153,15 @@ def _user_pref_dict(user: User) -> dict:
 def _safe_team_id_for_activity(user: User) -> str:
     # ActivityLog requires team_id; for global admin actions we use a stable pseudo id.
     return str(user.id)
+
+
+def _default_admin_dashboard_table_preferences() -> dict:
+    return {
+        "hidden_columns": [],
+        "sticky_first_column": True,
+        "saved_views": [],
+        "active_view_id": None,
+    }
 
 router = APIRouter()
 
@@ -1173,6 +1187,140 @@ async def admin_scorecard(
         completed_bulk_actions_week=int(completed_bulk_actions),
     )
 
+
+@router.get("/preferences", response_model=AdminPreferencesResponse)
+async def admin_get_preferences(
+    admin: Annotated[User, Depends(require_superuser)],
+):
+    """Return persisted admin dashboard preferences for current admin user."""
+    prefs = _user_pref_dict(admin)
+    table_prefs = prefs.get("admin_dashboard_table")
+    if not isinstance(table_prefs, dict):
+        table_prefs = _default_admin_dashboard_table_preferences()
+    merged = _default_admin_dashboard_table_preferences()
+    merged.update(table_prefs)
+    return AdminPreferencesResponse(dashboard_table=merged)
+
+
+@router.patch("/preferences", response_model=AdminPreferencesResponse)
+async def admin_update_preferences(
+    payload: AdminPreferencesUpdate,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Persist admin dashboard preferences for current admin user."""
+    prefs = _user_pref_dict(admin)
+    prefs["admin_dashboard_table"] = payload.dashboard_table.model_dump()
+    admin.preferences = prefs
+    db.add(admin)
+    log_admin_action(
+        db,
+        str(admin.id),
+        AdminActionEnum.UPDATE_SETTINGS,
+        "admin_preferences",
+        str(admin.id),
+        {"section": "admin_dashboard_table"},
+    )
+    await db.commit()
+
+    merged = _default_admin_dashboard_table_preferences()
+    merged.update(prefs.get("admin_dashboard_table") or {})
+    return AdminPreferencesResponse(dashboard_table=merged)
+
+
+@router.get("/security/risk-heatmap", response_model=AdminRiskHeatmapResponse)
+async def admin_security_risk_heatmap(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+    days: int = 7,
+):
+    """
+    Risk heatmap and hourly timeline:
+    - Heatmap: daily x hourly density for last N days
+    - Timeline: hourly risk for last 24 hours
+    """
+    safe_days = min(max(days, 3), 14)
+    now = datetime.utcnow()
+    start_day = datetime(now.year, now.month, now.day) - timedelta(days=safe_days - 1)
+
+    rows = (
+        await db.execute(
+            select(SecurityEvent.occurred_at, SecurityEvent.severity, SecurityEvent.event_type).where(
+                SecurityEvent.occurred_at >= start_day
+            )
+        )
+    ).all()
+
+    heatmap_index: dict[str, list[int]] = {}
+    heatmap_events: dict[str, list[int]] = {}
+    for day_offset in range(safe_days):
+        current_day = start_day + timedelta(days=day_offset)
+        day_key = current_day.strftime("%Y-%m-%d")
+        heatmap_index[day_key] = [0 for _ in range(24)]
+        heatmap_events[day_key] = [0 for _ in range(24)]
+
+    timeline_scores = [0 for _ in range(24)]
+    timeline_events = [0 for _ in range(24)]
+    timeline_start = now - timedelta(hours=23)
+    timeline_hours = []
+    for i in range(24):
+        marker = timeline_start + timedelta(hours=i)
+        timeline_hours.append(datetime(marker.year, marker.month, marker.day, marker.hour))
+
+    for occurred_at, severity, event_type in rows:
+        ts = occurred_at.replace(tzinfo=None) if getattr(occurred_at, "tzinfo", None) else occurred_at
+        day_key = ts.strftime("%Y-%m-%d")
+        if day_key not in heatmap_index:
+            continue
+        base = 1
+        if severity == "high":
+            base += 2
+        elif severity == "critical":
+            base += 4
+        if str(event_type).startswith("LOGIN_FAILED"):
+            base += 1
+        if "BLOCKED" in str(event_type):
+            base += 2
+        hour_idx = ts.hour
+        heatmap_index[day_key][hour_idx] += base
+        heatmap_events[day_key][hour_idx] += 1
+
+        ts_hour = datetime(ts.year, ts.month, ts.day, ts.hour)
+        if ts_hour >= timeline_hours[0]:
+            timeline_idx = int((ts_hour - timeline_hours[0]).total_seconds() // 3600)
+            if 0 <= timeline_idx < 24:
+                timeline_scores[timeline_idx] += base
+                timeline_events[timeline_idx] += 1
+
+    day_rows: list[AdminRiskHeatmapDayRow] = []
+    for day_offset in range(safe_days):
+        current_day = start_day + timedelta(days=day_offset)
+        day_key = current_day.strftime("%Y-%m-%d")
+        day_rows.append(
+            AdminRiskHeatmapDayRow(
+                day_key=day_key,
+                day_label=current_day.strftime("%d.%m"),
+                hourly_scores=heatmap_index[day_key],
+                hourly_events=heatmap_events[day_key],
+            )
+        )
+
+    timeline: list[AdminRiskTimelinePoint] = []
+    for idx, marker in enumerate(timeline_hours):
+        timeline.append(
+            AdminRiskTimelinePoint(
+                hour_label=marker.strftime("%H:00"),
+                risk_score=timeline_scores[idx],
+                event_count=timeline_events[idx],
+            )
+        )
+
+    return AdminRiskHeatmapResponse(
+        generated_at=now,
+        days=day_rows,
+        timeline=timeline,
+    )
+
 @router.get("/logs", response_model=AdminLogListResponse)
 async def admin_list_logs(
     _admin: Annotated[User, Depends(require_superuser)],
@@ -1241,6 +1389,54 @@ async def update_user(
         raise HTTPException(status_code=404, detail="KullanÄ±cÄ± bulunamadÄ±")
 
     changes_made = False
+    profile_changes: dict = {}
+
+    if update_data.email is not None:
+        new_email = update_data.email.strip().lower()
+        if not new_email:
+            raise HTTPException(status_code=400, detail="Email bos olamaz")
+        if new_email != user.email:
+            old_email = user.email
+            existing = (
+                await db.execute(
+                    select(User.id).where(func.lower(User.email) == new_email, User.id != user.id)
+                )
+            ).scalar_one_or_none()
+            if existing:
+                raise HTTPException(status_code=400, detail="Bu email zaten kullaniliyor")
+            user.email = new_email
+            profile_changes["email"] = {"before": old_email, "after": new_email}
+            changes_made = True
+
+    if update_data.full_name is not None:
+        new_full_name = update_data.full_name.strip()
+        if not new_full_name:
+            raise HTTPException(status_code=400, detail="Ad Soyad bos olamaz")
+        if new_full_name != user.full_name:
+            old_full_name = user.full_name
+            user.full_name = new_full_name
+            profile_changes["full_name"] = {"before": old_full_name, "after": new_full_name}
+            changes_made = True
+
+    if profile_changes:
+        db.add(
+            ActivityLog(
+                user_id=admin.id,
+                action="admin_user_profile_updated",
+                entity_type="user",
+                entity_id=user.id,
+                team_id=_safe_team_id_for_activity(user),
+                metadata_=profile_changes,
+            )
+        )
+        log_admin_action(
+            db,
+            str(admin.id),
+            AdminActionEnum.UPDATE_SETTINGS,
+            "user_profile",
+            str(user.id),
+            {"fields": profile_changes},
+        )
 
     if update_data.is_active is not None and update_data.is_active != user.is_active:
         if str(admin.id) == user_id and not update_data.is_active:
