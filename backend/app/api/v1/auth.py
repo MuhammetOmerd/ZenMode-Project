@@ -21,14 +21,16 @@ from app.models.security_event import SecurityEvent
 from app.models.user import User
 from app.schemas.user import UserCreate, UserResponse, Token, UserUpdate, UserPasswordUpdate
 
+
 class WsTicketOut(BaseModel):
     ticket: str
 
 
-# Lazy import — only needed for the ws-ticket endpoint
+# Lazy import - only needed for ws-ticket endpoint
 def _get_redis():
     import redis.asyncio as aioredis
     return aioredis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
+
 
 router = APIRouter()
 
@@ -84,24 +86,25 @@ async def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    
+
     payload = decode_access_token(token)
     if payload is None:
         raise credentials_exception
-    
+
     user_id: str = payload.get("sub")
     if user_id is None:
         raise credentials_exception
-    
+
     result = await db.execute(select(User).where(User.id == str(user_id)))
     user = result.scalar_one_or_none()
-    
     if user is None:
         raise credentials_exception
 
-    # Kullanıcı adını log middleware cache'ine kaydet
-    register_user_name(str(user.id), user.full_name or user.email)
+    token_session_version = int(payload.get("sv", 1))
+    if token_session_version != int(getattr(user, "session_version", 1)):
+        raise credentials_exception
 
+    register_user_name(str(user.id), user.full_name or user.email)
     return user
 
 
@@ -114,15 +117,13 @@ async def register(
     db: AsyncSession = Depends(get_db)
 ):
     """Register a new user."""
-    # Check if email exists
     result = await db.execute(select(User).where(User.email == user_data.email))
     if result.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered"
         )
-    
-    # Create user
+
     user = User(
         email=user_data.email,
         full_name=user_data.full_name,
@@ -131,9 +132,8 @@ async def register(
     db.add(user)
     await db.commit()
     await db.refresh(user)
-    
+
     invalidate_admin_stats_cache(background_tasks)
-    
     return user
 
 
@@ -145,10 +145,9 @@ async def login(
     db: AsyncSession = Depends(get_db)
 ):
     """Login and get access token."""
-    # Find user
     result = await db.execute(select(User).where(User.email == form_data.username))
     user = result.scalar_one_or_none()
-    
+
     if not user or not verify_password(form_data.password, user.hashed_password):
         await _record_security_event(
             db,
@@ -164,7 +163,7 @@ async def login(
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-        
+
     if not user.is_active:
         await _record_security_event(
             db,
@@ -178,20 +177,34 @@ async def login(
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Hesabınız askıya alınmıştır",
+            detail="Account is suspended",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
-    # Kullanıcı adını hemen cache'e al
+
+    if bool(getattr(user, "two_factor_required", False)):
+        await _record_security_event(
+            db,
+            request=request,
+            event_type="LOGIN_BLOCKED_2FA_REQUIRED",
+            severity="medium",
+            status_value="open",
+            email=user.email,
+            user_id=str(user.id),
+            reason="Account requires 2FA challenge",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="2FA is required for this account",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     register_user_name(str(user.id), user.full_name or user.email)
 
-    # Create token — ensure user.id is serialised as a plain string
     access_token = create_access_token(
-        data={"sub": str(user.id), "is_superuser": user.is_superuser},
+        data={"sub": str(user.id), "is_superuser": user.is_superuser, "sv": int(getattr(user, "session_version", 1))},
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
 
-    # Update last login + store successful login security event.
     user.last_login_at = datetime.utcnow()
     db.add(user)
     db.add(
@@ -217,7 +230,6 @@ async def login(
 async def get_me(
     current_user: Annotated[User, Depends(get_current_user)]
 ):
-    """Get current user info."""
     return current_user
 
 
@@ -227,10 +239,9 @@ async def update_profile(
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db)
 ):
-    """Update current user profile info."""
     if user_data.full_name is not None:
         current_user.full_name = user_data.full_name
-    
+
     if user_data.preferences is not None:
         current_user.preferences = user_data.preferences
 
@@ -247,14 +258,15 @@ async def update_password(
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db)
 ):
-    """Update user password."""
     if not verify_password(password_data.current_password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect current password"
         )
-    
+
     current_user.hashed_password = get_password_hash(password_data.new_password)
+    current_user.force_password_reset = False
+    current_user.session_version = int(getattr(current_user, "session_version", 1)) + 1
     db.add(current_user)
     await db.commit()
 
@@ -265,18 +277,6 @@ async def update_password(
 async def issue_ws_ticket(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
-    """Issue a short-lived opaque ticket for WebSocket authentication.
-
-    The client exchanges this ticket for a WS connection within 30 seconds.
-    This avoids putting the long-lived JWT in the ws:// URL where it would
-    appear in server logs, browser history, and referrer headers.
-
-    Flow:
-        1. Client calls POST /api/auth/ws-ticket (authenticated with Bearer JWT)
-        2. Server stores ticket → user_id mapping in Redis (TTL 30 s)
-        3. Client connects: ws://backend/api/ws/{team_id}?ticket=<ticket>
-        4. WS endpoint redeems ticket (single-use), deletes it from Redis
-    """
     ticket = secrets.token_urlsafe(32)
     redis = _get_redis()
     try:

@@ -19,6 +19,7 @@ type SettingsState = {
     default_theme: string
     system_email_sender: string
     announcement_message: string
+    team_member_limit: number
 }
 
 type HistoryItem = {
@@ -47,6 +48,7 @@ const DEFAULT: SettingsState = {
     default_theme: 'dark',
     system_email_sender: 'noreply@zenmode.app',
     announcement_message: '',
+    team_member_limit: 25,
 }
 
 const TABS = ['Genel', 'Güvenlik', 'Yapay Zeka', 'Görünüm'] as const
@@ -60,6 +62,13 @@ export default function AdminSettingsPage() {
     const [saving, setSaving] = useState(false)
     const [form, setForm] = useState<SettingsState>(DEFAULT)
     const [history, setHistory] = useState<HistoryItem[]>([])
+    const [scheduledAnnouncements, setScheduledAnnouncements] = useState<Array<{ id: string; title: string; target_type: string; target_team_id: string | null; scheduled_for: string; status: string }>>([])
+    const [announcementTitle, setAnnouncementTitle] = useState('')
+    const [announcementMessage, setAnnouncementMessage] = useState('')
+    const [announcementWhen, setAnnouncementWhen] = useState('')
+    const [announcementTargetType, setAnnouncementTargetType] = useState<'all' | 'team'>('all')
+    const [announcementTargetTeamId, setAnnouncementTargetTeamId] = useState('')
+    const [teams, setTeams] = useState<Array<{ id: string; name: string }>>([])
     const [tab, setTab] = useState<Tab>('Genel')
     const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
     const [rollingBackId, setRollingBackId] = useState<string | null>(null)
@@ -98,10 +107,24 @@ export default function AdminSettingsPage() {
                     default_theme: data.default_theme ?? 'dark',
                     system_email_sender: data.system_email_sender ?? 'noreply@zenmode.app',
                     announcement_message: data.announcement_message ?? '',
+                    team_member_limit: data.team_member_limit ?? 25,
                 })
                 try {
-                    const hist = await adminApi.settingsHistory(adminToken!, { size: 10 })
+                    const [hist, anns, teamRes] = await Promise.all([
+                        adminApi.settingsHistory(adminToken!, { size: 10 }),
+                        adminApi.listScheduledAnnouncements(adminToken!),
+                        adminApi.teams(adminToken!, { page: 1, size: 100 }),
+                    ])
                     if (!cancelled) setHistory(hist.items ?? [])
+                    if (!cancelled) setScheduledAnnouncements((anns.items || []).map(a => ({
+                        id: a.id,
+                        title: a.title,
+                        target_type: a.target_type,
+                        target_team_id: a.target_team_id,
+                        scheduled_for: a.scheduled_for,
+                        status: a.status,
+                    })))
+                    if (!cancelled) setTeams((teamRes.items || []).map(t => ({ id: t.id, name: t.name })))
                 } catch {
                     if (!cancelled) setHistory([])
                 }
@@ -143,6 +166,7 @@ export default function AdminSettingsPage() {
                 default_theme: updated.default_theme ?? 'dark',
                 system_email_sender: updated.system_email_sender ?? 'noreply@zenmode.app',
                 announcement_message: updated.announcement_message ?? '',
+                team_member_limit: updated.team_member_limit ?? 25,
             })
             applyTheme(normalizeThemeMode(updated.default_theme ?? 'dark'), true)
             window.dispatchEvent(new CustomEvent('system.settings_updated', { detail: updated }))
@@ -182,6 +206,7 @@ export default function AdminSettingsPage() {
                 default_theme: updated.default_theme ?? 'dark',
                 system_email_sender: updated.system_email_sender ?? 'noreply@zenmode.app',
                 announcement_message: updated.announcement_message ?? '',
+                team_member_limit: updated.team_member_limit ?? 25,
             })
             applyTheme(normalizeThemeMode(updated.default_theme ?? form.default_theme), true)
             window.dispatchEvent(new CustomEvent('system.settings_updated', { detail: updated }))
@@ -204,6 +229,44 @@ export default function AdminSettingsPage() {
     }
     function set(key: keyof SettingsState, val: string | number) {
         setForm(f => ({ ...f, [key]: val }))
+    }
+
+    async function handleScheduleAnnouncement() {
+        if (!adminToken) return
+        if (!announcementTitle.trim() || !announcementMessage.trim() || !announcementWhen) {
+            notify('Duyuru başlık, mesaj ve tarih/saat zorunludur.', false)
+            return
+        }
+        if (announcementTargetType === 'team' && !announcementTargetTeamId) {
+            notify('Takım hedefi için takım seçin.', false)
+            return
+        }
+        try {
+            await adminApi.scheduleAnnouncement(adminToken, {
+                title: announcementTitle.trim(),
+                message: announcementMessage.trim(),
+                scheduled_for: new Date(announcementWhen).toISOString(),
+                target_type: announcementTargetType,
+                target_team_id: announcementTargetType === 'team' ? announcementTargetTeamId : null,
+            })
+            const anns = await adminApi.listScheduledAnnouncements(adminToken)
+            setScheduledAnnouncements((anns.items || []).map(a => ({
+                id: a.id,
+                title: a.title,
+                target_type: a.target_type,
+                target_team_id: a.target_team_id,
+                scheduled_for: a.scheduled_for,
+                status: a.status,
+            })))
+            setAnnouncementTitle('')
+            setAnnouncementMessage('')
+            setAnnouncementWhen('')
+            setAnnouncementTargetType('all')
+            setAnnouncementTargetTeamId('')
+            notify('Duyuru planlandı.', true)
+        } catch (err: any) {
+            notify('Duyuru planlanamadı: ' + (err?.response?.data?.detail ?? err?.message ?? 'Hata'), false)
+        }
     }
 
     // Don't render anything until mounted (avoids hydration mismatch)
@@ -334,6 +397,7 @@ export default function AdminSettingsPage() {
                         <Toggle label="Bakım Modu" desc="Açıkken yalnızca adminler giriş yapabilir" checked={form.maintenance_mode} onChange={() => toggle('maintenance_mode')} />
                         <Toggle label="Yeni Kullanıcı Kaydı" desc="Yeni kullanıcıların sisteme kayıt olmasına izin ver" checked={form.registration_enabled} onChange={() => toggle('registration_enabled')} />
                         <Field label="Kullanıcı Başına Maks. Takım" desc="Bir kullanıcının oluşturabileceği maksimum takım sayısı" type="number" min={1} value={form.max_teams_per_user} onChange={(e: any) => set('max_teams_per_user', parseInt(e.target.value) || 1)} />
+                        <Field label="Takım Üye Limiti" desc="Takım/lisans kapasite hesaplamalarında kullanılacak varsayılan üye limiti" type="number" min={1} value={form.team_member_limit} onChange={(e: any) => set('team_member_limit', parseInt(e.target.value) || 1)} />
                     </>}
 
                     {tab === 'Güvenlik' && <>
@@ -370,6 +434,43 @@ export default function AdminSettingsPage() {
                     </button>
                 </div>
             </form>
+
+            <div style={{ marginTop: 28, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 20 }}>
+                <h2 style={{ color: '#e2e8f0', fontSize: 18, fontWeight: 600, margin: 0 }}>Duyuru ve Bakım Planlayıcı</h2>
+                <p style={{ color: '#64748b', fontSize: 12, marginTop: 6, marginBottom: 14 }}>Duyuruyu ileri bir tarih/saat için planla ve hedef kitle seç.</p>
+                <div style={{ display: 'grid', gap: 8 }}>
+                    <input value={announcementTitle} onChange={(e) => setAnnouncementTitle(e.target.value)} placeholder="Duyuru başlığı" style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '10px 12px', color: '#e2e8f0' }} />
+                    <textarea value={announcementMessage} onChange={(e) => setAnnouncementMessage(e.target.value)} rows={3} placeholder="Duyuru mesajı" style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '10px 12px', color: '#e2e8f0', resize: 'vertical' }} />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                        <input type="datetime-local" value={announcementWhen} onChange={(e) => setAnnouncementWhen(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '10px 12px', color: '#e2e8f0' }} />
+                        <select value={announcementTargetType} onChange={(e) => setAnnouncementTargetType(e.target.value as 'all' | 'team')} style={{ width: '100%', boxSizing: 'border-box', background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '10px 12px', color: '#e2e8f0' }}>
+                            <option value="all">Tüm Kullanıcılar</option>
+                            <option value="team">Belirli Takım</option>
+                        </select>
+                        <select value={announcementTargetTeamId} onChange={(e) => setAnnouncementTargetTeamId(e.target.value)} disabled={announcementTargetType !== 'team'} style={{ width: '100%', boxSizing: 'border-box', background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '10px 12px', color: '#e2e8f0', opacity: announcementTargetType === 'team' ? 1 : 0.6 }}>
+                            <option value="">Takım seç</option>
+                            {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <button type="button" onClick={handleScheduleAnnouncement} style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                            Planla
+                        </button>
+                    </div>
+                </div>
+                {scheduledAnnouncements.length > 0 && (
+                    <div style={{ marginTop: 12, display: 'grid', gap: 6 }}>
+                        {scheduledAnnouncements.map((a) => (
+                            <div key={a.id} style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '8px 10px' }}>
+                                <div style={{ color: '#e2e8f0', fontSize: 13, fontWeight: 600 }}>{a.title}</div>
+                                <div style={{ color: '#94a3b8', fontSize: 11, marginTop: 2 }}>
+                                    {new Date(a.scheduled_for).toLocaleString('tr-TR')} · {a.target_type === 'all' ? 'Tüm Kullanıcılar' : `Takım: ${a.target_team_id}`} · {a.status}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
 
             {/* History */}
             {history.length > 0 && (

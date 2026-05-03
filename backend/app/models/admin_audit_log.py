@@ -16,6 +16,10 @@ class AdminActionEnum(str, enum.Enum):
     FREEZE_TEAM = "admin_team_frozen"
     UNFREEZE_TEAM = "admin_team_unfrozen"
     UPDATE_SETTINGS = "admin_settings_updated"
+    FORCE_2FA = "admin_force_2fa_updated"
+    FORCE_PASSWORD_RESET = "admin_force_password_reset"
+    REVOKE_SESSIONS = "admin_sessions_revoked"
+    SCHEDULE_ANNOUNCEMENT = "admin_announcement_scheduled"
 
 class AdminAuditLog(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "admin_audit_logs"

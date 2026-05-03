@@ -989,6 +989,8 @@ export interface AdminUser {
     full_name: string
     is_active: boolean
     is_superuser: boolean
+    force_password_reset?: boolean
+    two_factor_required?: boolean
     created_at: string | null
     team_count: number
 }
@@ -1039,6 +1041,20 @@ export interface AdminSecurityOverview {
     high_severity_open_events: number
     suspended_users: number
     frozen_teams: number
+}
+
+export interface AdminIpRiskItem {
+    ip_address: string
+    failed_attempts_24h: number
+    blocked_attempts_24h: number
+    successful_logins_24h: number
+    unique_emails_24h: number
+    risk_score: number
+}
+
+export interface AdminIpRiskResponse {
+    generated_at: string
+    items: AdminIpRiskItem[]
 }
 
 export interface AdminSecurityEvent {
@@ -1178,6 +1194,7 @@ export interface AdminSettings {
     default_ai_model: string;
     system_email_sender: string;
     default_theme: string;
+    team_member_limit?: number;
 }
 
 export interface AdminSettingsUpdate {
@@ -1193,6 +1210,37 @@ export interface AdminSettingsUpdate {
     default_ai_model?: string;
     system_email_sender?: string;
     default_theme?: string;
+    team_member_limit?: number;
+}
+
+export interface AdminTeamLicenseItem {
+    team_id: string
+    team_name: string
+    owner_email: string | null
+    member_count: number
+    member_limit: number
+    member_fill_ratio: number
+    modules: string[]
+    active_module_count: number
+    task_count: number
+}
+
+export interface AdminTeamLicenseResponse {
+    generated_at: string
+    items: AdminTeamLicenseItem[]
+}
+
+export interface AdminAnnouncementItem {
+    id: string
+    title: string
+    message: string
+    target_type: string
+    target_team_id: string | null
+    scheduled_for: string
+    status: string
+    created_by_admin_id: string
+    sent_at: string | null
+    created_at: string
 }
 
 export const adminApi = {
@@ -1214,6 +1262,12 @@ export const adminApi = {
         })
         return response.data
     },
+    ipRisk: async (token: string): Promise<AdminIpRiskResponse> => {
+        const response = await api.get<AdminIpRiskResponse>('/admin/security/ip-risk', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
     securityEvents: async (
         token: string,
         params?: { page?: number; size?: number; severity?: string; status_filter?: string; event_type?: string }
@@ -1230,6 +1284,14 @@ export const adminApi = {
         })
         return response.data
     },
+    revokeSessions: async (token: string, userId?: string): Promise<{ message: string; updated: number }> => {
+        const response = await api.post<{ message: string; updated: number }>(
+            '/admin/security/revoke-sessions',
+            userId ? { user_id: userId } : {},
+            { headers: { Authorization: `Bearer ${token}` } }
+        )
+        return response.data
+    },
     users: async (token: string, params?: { page?: number; size?: number; search?: string; status_filter?: string; role_filter?: string }): Promise<AdminUserListResponse> => {
         const response = await api.get<AdminUserListResponse>('/admin/users', {
             headers: { Authorization: `Bearer ${token}` },
@@ -1243,8 +1305,8 @@ export const adminApi = {
         })
         return response.data
     },
-    bulkUserAction: async (token: string, userIds: string[], action: string) => {
-        const response = await api.post<{message: string, updated: number}>(`/admin/users/bulk-action`, { user_ids: userIds, action }, {
+    bulkUserAction: async (token: string, userIds: string[], action: string, role?: 'admin' | 'user') => {
+        const response = await api.post<{message: string, updated: number}>(`/admin/users/bulk-action`, { user_ids: userIds, action, role }, {
             headers: { Authorization: `Bearer ${token}` }
         })
         return response.data
@@ -1255,8 +1317,14 @@ export const adminApi = {
         })
         return response.data
     },
-    updateUser: async (token: string, userId: string, data: { is_active?: boolean, is_superuser?: boolean }): Promise<AdminUser> => {
+    updateUser: async (token: string, userId: string, data: { is_active?: boolean, is_superuser?: boolean, two_factor_required?: boolean, force_password_reset?: boolean }): Promise<AdminUser> => {
         const response = await api.patch<AdminUser>(`/admin/users/${userId}`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    teamLicenseOverview: async (token: string): Promise<AdminTeamLicenseResponse> => {
+        const response = await api.get<AdminTeamLicenseResponse>('/admin/team-license-overview', {
             headers: { Authorization: `Bearer ${token}` },
         })
         return response.data
@@ -1320,6 +1388,21 @@ export const adminApi = {
     },
     rollbackSettings: async (token: string, auditLogId: string): Promise<AdminSettings> => {
         const response = await api.post<AdminSettings>('/admin/settings/rollback', { audit_log_id: auditLogId }, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    scheduleAnnouncement: async (
+        token: string,
+        data: { title: string; message: string; scheduled_for: string; target_type: 'all' | 'team'; target_team_id?: string | null }
+    ): Promise<AdminAnnouncementItem> => {
+        const response = await api.post<AdminAnnouncementItem>('/admin/announcements/schedule', data, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+        return response.data
+    },
+    listScheduledAnnouncements: async (token: string): Promise<{ items: AdminAnnouncementItem[] }> => {
+        const response = await api.get<{ items: AdminAnnouncementItem[] }>('/admin/announcements/schedule', {
             headers: { Authorization: `Bearer ${token}` },
         })
         return response.data

@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAdminStore } from '@/stores/admin-store'
-import { adminApi, type AdminHealth, type AdminLogItem, type AdminSecurityEvent, type AdminSecurityOverview, type AdminStats, type AdminUser } from '@/lib/api'
+import { adminApi, type AdminHealth, type AdminIpRiskItem, type AdminLogItem, type AdminSecurityEvent, type AdminSecurityOverview, type AdminStats, type AdminTeamLicenseItem, type AdminUser } from '@/lib/api'
 import { useToastStore } from '@/stores/toast-store'
 
 export default function AdminDashboardPage() {
@@ -14,6 +14,8 @@ export default function AdminDashboardPage() {
     const [health, setHealth] = useState<AdminHealth | null>(null)
     const [securityOverview, setSecurityOverview] = useState<AdminSecurityOverview | null>(null)
     const [securityEvents, setSecurityEvents] = useState<AdminSecurityEvent[]>([])
+    const [ipRiskItems, setIpRiskItems] = useState<AdminIpRiskItem[]>([])
+    const [teamLicenseItems, setTeamLicenseItems] = useState<AdminTeamLicenseItem[]>([])
     const [users, setUsers] = useState<AdminUser[]>([])
     const [logs, setLogs] = useState<AdminLogItem[]>([])
     const [loading, setLoading] = useState(true)
@@ -32,6 +34,7 @@ export default function AdminDashboardPage() {
     const [selectedUsers, setSelectedUsers] = useState<string[]>([])
     const [bulkAction, setBulkAction] = useState<string | null>(null)
     const [bulkConfirmModalOpen, setBulkConfirmModalOpen] = useState(false)
+    const usersTableScrollRef = useRef<HTMLDivElement | null>(null)
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -45,14 +48,22 @@ export default function AdminDashboardPage() {
         setUserPage(1)
     }, [statusFilter, roleFilter])
 
+    useEffect(() => {
+        if (usersTableScrollRef.current) {
+            usersTableScrollRef.current.scrollLeft = 0
+        }
+    }, [users])
+
     const fetchData = useCallback(async (isInitial = false) => {
         if (!adminToken) return
         try {
-            const [statsData, healthData, securityData, securityEventsData, usersData, logsData] = await Promise.all([
+            const [statsData, healthData, securityData, securityEventsData, ipRiskData, teamLicenseData, usersData, logsData] = await Promise.all([
                 adminApi.stats(adminToken),
                 adminApi.health(adminToken),
                 adminApi.securityOverview(adminToken),
                 adminApi.securityEvents(adminToken, { page: 1, size: 8, status_filter: 'open' }),
+                adminApi.ipRisk(adminToken),
+                adminApi.teamLicenseOverview(adminToken),
                 adminApi.users(adminToken, { 
                     page: userPage, 
                     size: 10,
@@ -66,6 +77,8 @@ export default function AdminDashboardPage() {
             setHealth(healthData)
             setSecurityOverview(securityData)
             setSecurityEvents(securityEventsData.items ?? [])
+            setIpRiskItems(ipRiskData.items ?? [])
+            setTeamLicenseItems(teamLicenseData.items ?? [])
             setUsers(usersData.items)
             setUserTotal(usersData.total)
             setUserTotalPages(Math.ceil(usersData.total / 10) || 1)
@@ -110,7 +123,16 @@ export default function AdminDashboardPage() {
         if (!adminToken || !bulkAction || selectedUsers.length === 0) return;
         setLoading(true);
         try {
-            const res = await adminApi.bulkUserAction(adminToken, selectedUsers, bulkAction);
+            let actionToSend = bulkAction
+            let roleToSend: 'admin' | 'user' | undefined
+            if (bulkAction === 'role_admin') {
+                actionToSend = 'role_change'
+                roleToSend = 'admin'
+            } else if (bulkAction === 'role_user') {
+                actionToSend = 'role_change'
+                roleToSend = 'user'
+            }
+            const res = await adminApi.bulkUserAction(adminToken, selectedUsers, actionToSend, roleToSend);
             useToastStore.getState().showToast(res.message, 'success');
             setSelectedUsers([]);
             fetchData(false);
@@ -166,6 +188,18 @@ export default function AdminDashboardPage() {
             useToastStore.getState().showToast(err?.response?.data?.detail || 'Security event çözülemedi', 'error')
         } finally {
             setResolvingSecurityEventId(null)
+        }
+    }
+
+    const handleRevokeAllSessions = async () => {
+        if (!adminToken) return
+        const confirmed = window.confirm('Tüm kullanıcı oturumlarını sonlandırmak istiyor musunuz?')
+        if (!confirmed) return
+        try {
+            const res = await adminApi.revokeSessions(adminToken)
+            useToastStore.getState().showToast(`${res.updated} oturum sürümü güncellendi`, 'success')
+        } catch (err: any) {
+            useToastStore.getState().showToast(err?.response?.data?.detail || 'Oturumlar sonlandırılamadı', 'error')
         }
     }
 
@@ -325,6 +359,11 @@ export default function AdminDashboardPage() {
                                                     <option value="activate" className="bg-[#09090b]">Aktif Et</option>
                                                     <option value="make_admin" className="bg-[#09090b]">Admin Yap</option>
                                                     <option value="remove_admin" className="bg-[#09090b]">Yetkiyi Al</option>
+                                                    <option value="role_admin" className="bg-[#09090b]">Rol: Admin</option>
+                                                    <option value="role_user" className="bg-[#09090b]">Rol: Kullanıcı</option>
+                                                    <option value="force_2fa" className="bg-[#09090b]">2FA Zorunlu</option>
+                                                    <option value="send_reset_mail" className="bg-[#09090b]">Şifre Reset Maili</option>
+                                                    <option value="force_password_reset" className="bg-[#09090b]">Şifre Değişimi Zorunlu</option>
                                                 </select>
                                                 <button
                                                     onClick={() => setBulkConfirmModalOpen(true)}
@@ -337,8 +376,8 @@ export default function AdminDashboardPage() {
                                         </div>
                                     )}
                                 </div>
-                                <div className="overflow-x-auto flex-1 p-0">
-                                    <table className="w-full">
+                                <div ref={usersTableScrollRef} dir="ltr" className="overflow-x-auto flex-1 p-0">
+                                    <table className="w-full min-w-[820px]">
                                         <thead className="sticky top-0 bg-white/[0.02] backdrop-blur-md z-10 border-b border-white/[0.04]">
                                             <tr>
                                                 <th className="px-6 py-3 text-left w-10">
@@ -568,6 +607,12 @@ export default function AdminDashboardPage() {
                                         <h2 className="text-base font-semibold text-white">Güvenlik Merkezi</h2>
                                         <p className="text-xs text-white/30 mt-0.5">24 saatlik risk sinyalleri ve açık olaylar</p>
                                     </div>
+                                    <button
+                                        onClick={handleRevokeAllSessions}
+                                        className="text-[11px] px-2.5 py-1 rounded-lg bg-red-500/20 text-red-300 hover:bg-red-500/30 transition-colors"
+                                    >
+                                        Tek Tıkla Oturumları Kapat
+                                    </button>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-3 mb-4">
@@ -610,6 +655,44 @@ export default function AdminDashboardPage() {
                                         <div className="text-sm text-white/35 py-4 text-center">Açık security event yok.</div>
                                     )}
                                 </div>
+
+                                <div className="mt-4">
+                                    <p className="text-xs text-white/40 mb-2">IP Risk Skoru (24s)</p>
+                                    <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
+                                        {ipRiskItems.length === 0 ? (
+                                            <div className="text-xs text-white/30">Riskli IP kaydı bulunmuyor.</div>
+                                        ) : (
+                                            ipRiskItems.slice(0, 6).map((ip) => (
+                                                <div key={ip.ip_address} className="flex items-center justify-between text-[11px] border border-white/[0.06] rounded-lg px-2 py-1.5">
+                                                    <span className="text-white/80">{ip.ip_address}</span>
+                                                    <span className="text-amber-300 font-semibold">Risk {ip.risk_score}</span>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-xl p-6 mb-8">
+                            <h2 className="text-base font-semibold text-white mb-1">Takım ve Lisans Kontrolü</h2>
+                            <p className="text-xs text-white/30 mb-4">Takım kapasite ve modül kullanım görünümü</p>
+                            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                                {teamLicenseItems.length === 0 ? (
+                                    <div className="text-sm text-white/35 py-4">Takım verisi bulunamadı.</div>
+                                ) : (
+                                    teamLicenseItems.map((item) => (
+                                        <div key={item.team_id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                                            <div className="flex items-center justify-between">
+                                                <p className="text-sm font-medium text-white">{item.team_name}</p>
+                                                <span className="text-xs text-white/60">{item.member_count}/{item.member_limit} kişi</span>
+                                            </div>
+                                            <p className="text-[11px] text-white/40 mt-1">
+                                                Doluluk: %{item.member_fill_ratio} · Modül: {item.modules.join(', ') || 'yok'}
+                                            </p>
+                                        </div>
+                                    ))
+                                )}
                             </div>
                         </div>
                     </>
@@ -668,6 +751,11 @@ export default function AdminDashboardPage() {
                                 {bulkAction === 'activate' && 'Aktif Etme'}
                                 {bulkAction === 'make_admin' && 'Admin Yapma'}
                                 {bulkAction === 'remove_admin' && 'Admin Yetkisini Alma'}
+                                {bulkAction === 'role_admin' && 'Rolü Admin Yapma'}
+                                {bulkAction === 'role_user' && 'Rolü Kullanıcı Yapma'}
+                                {bulkAction === 'force_2fa' && '2FA Zorunlu Yapma'}
+                                {bulkAction === 'send_reset_mail' && 'Şifre Reset Maili Gönderme'}
+                                {bulkAction === 'force_password_reset' && 'Şifre Değişimini Zorunlu Kılma'}
                             </strong> işlemini uygulamak istediğinize emin misiniz?
                         </p>
                         <div className="flex items-center justify-end gap-3">

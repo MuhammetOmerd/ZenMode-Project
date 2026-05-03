@@ -1,12 +1,12 @@
-"""
-Admin-only endpoints — protected by require_superuser dependency.
+﻿"""
+Admin-only endpoints â€” protected by require_superuser dependency.
 """
 from typing import Annotated, Optional, Union
 from datetime import datetime, timedelta
 from time import perf_counter
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
-from sqlalchemy import select, func
+from sqlalchemy import select, func, cast, String, text, case
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +21,13 @@ from app.models.activity_log import ActivityLog
 from app.models.admin_audit_log import AdminAuditLog, AdminActionEnum
 from app.models.security_event import SecurityEvent
 from app.models.system_settings import SystemSettings
+from app.models.announcement_schedule import AnnouncementSchedule
 from app.models.reward import Reward
+from app.models.workflow_node import WorkflowNode
+from app.models.risk_scenario import RiskScenario
+from app.models.sprint import Sprint
+from app.models.ai_suggestion import AiSuggestion
+from app.models.time_entry import TimeEntry
 from app.schemas.admin import (
     AdminTeamListResponse,
     AdminTeamDetailResponse,
@@ -47,9 +53,18 @@ from app.schemas.admin import (
     AdminSecurityEventListResponse,
     AdminSecurityOverviewResponse,
     AdminSettingsRollbackRequest,
+    AdminIpRiskItem,
+    AdminIpRiskResponse,
+    AdminSessionRevokeRequest,
+    AdminTeamLicenseItem,
+    AdminTeamLicenseResponse,
+    AdminAnnouncementCreate,
+    AdminAnnouncementItem,
+    AdminAnnouncementListResponse,
 )
 from pydantic import BaseModel
 from app.workers.email_tasks import send_account_status_email
+from app.workers.admin_tasks import dispatch_scheduled_announcement
 
 def _normalize_admin_action(action: Union[str, AdminActionEnum]) -> Optional[AdminActionEnum]:
     if isinstance(action, AdminActionEnum):
@@ -95,6 +110,7 @@ SYSTEM_SETTINGS_DEFAULTS = {
     "default_ai_model": "gemini-1.5-pro",
     "system_email_sender": "noreply@zenmode.app",
     "default_theme": "dark",
+    "team_member_limit": 25,
 }
 
 
@@ -114,6 +130,17 @@ def _build_settings_diff(previous_values: dict, new_values: dict) -> dict:
         if before_value != after_value:
             diff[key] = {"before": before_value, "after": after_value}
     return diff
+
+
+def _user_pref_dict(user: User) -> dict:
+    if isinstance(user.preferences, dict):
+        return dict(user.preferences)
+    return {}
+
+
+def _safe_team_id_for_activity(user: User) -> str:
+    # ActivityLog requires team_id; for global admin actions we use a stable pseudo id.
+    return str(user.id)
 
 router = APIRouter()
 
@@ -378,7 +405,7 @@ async def admin_resolve_security_event(
     result = await db.execute(select(SecurityEvent).where(SecurityEvent.id == event_id))
     event = result.scalar_one_or_none()
     if not event:
-        raise HTTPException(status_code=404, detail="Security event bulunamadı")
+        raise HTTPException(status_code=404, detail="Security event bulunamadÄ±")
 
     if event.status != "resolved":
         event.status = "resolved"
@@ -387,9 +414,81 @@ async def admin_resolve_security_event(
         db.add(event)
         await db.commit()
 
-    return {"message": "Security event çözüldü", "id": str(event.id)}
+    return {"message": "Security event Ã§Ã¶zÃ¼ldÃ¼", "id": str(event.id)}
 
 
+
+@router.get("/security/ip-risk", response_model=AdminIpRiskResponse)
+async def admin_security_ip_risk(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Compute per-IP risk score using last 24h security events."""
+    since = datetime.utcnow() - timedelta(hours=24)
+    rows = (
+        await db.execute(
+            select(
+                SecurityEvent.ip_address,
+                func.sum(case((SecurityEvent.event_type == "LOGIN_FAILED_INVALID_CREDENTIALS", 1), else_=0)).label("failed_count"),
+                func.sum(case((SecurityEvent.event_type == "LOGIN_BLOCKED_SUSPENDED", 1), else_=0)).label("blocked_count"),
+                func.sum(case((SecurityEvent.event_type == "LOGIN_SUCCESS", 1), else_=0)).label("success_count"),
+                func.count(func.distinct(SecurityEvent.email)).label("unique_emails"),
+            )
+            .where(SecurityEvent.occurred_at >= since, SecurityEvent.ip_address.isnot(None))
+            .group_by(SecurityEvent.ip_address)
+            .order_by(func.sum(case((SecurityEvent.event_type == "LOGIN_FAILED_INVALID_CREDENTIALS", 1), else_=0)).desc())
+            .limit(20)
+        )
+    ).all()
+
+    items: list[AdminIpRiskItem] = []
+    for ip, failed_count, blocked_count, success_count, unique_emails in rows:
+        failed = int(failed_count or 0)
+        blocked = int(blocked_count or 0)
+        success = int(success_count or 0)
+        unique = int(unique_emails or 0)
+        score = min(100, failed * 8 + blocked * 12 + max(unique - 1, 0) * 6 - min(success, 3) * 3)
+        items.append(
+            AdminIpRiskItem(
+                ip_address=str(ip),
+                failed_attempts_24h=failed,
+                blocked_attempts_24h=blocked,
+                successful_logins_24h=success,
+                unique_emails_24h=unique,
+                risk_score=max(score, 0),
+            )
+        )
+
+    return AdminIpRiskResponse(generated_at=datetime.utcnow(), items=items)
+
+
+@router.post("/security/revoke-sessions")
+async def admin_revoke_sessions(
+    body: AdminSessionRevokeRequest,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    """One-click revoke sessions: all users or a specific user."""
+    updated = 0
+    if body.user_id:
+        result = await db.execute(select(User).where(User.id == body.user_id))
+        target = result.scalar_one_or_none()
+        if not target:
+            raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+        target.session_version = int(getattr(target, "session_version", 1)) + 1
+        db.add(target)
+        updated = 1
+        log_admin_action(db, str(admin.id), "admin_sessions_revoked", "user", str(target.id), {"scope": "user"})
+    else:
+        result = await db.execute(select(User))
+        users = result.scalars().all()
+        for usr in users:
+            usr.session_version = int(getattr(usr, "session_version", 1)) + 1
+            db.add(usr)
+            updated += 1
+        log_admin_action(db, str(admin.id), "admin_sessions_revoked", "system", "all_users", {"scope": "all"})
+    await db.commit()
+    return {"message": "Oturumlar geçersiz kılındı", "updated": updated}
 @router.get("/users", response_model=AdminUserListResponse)
 async def admin_list_users(
     _admin: Annotated[User, Depends(require_superuser)],
@@ -441,6 +540,8 @@ async def admin_list_users(
             "full_name": u.full_name,
             "is_active": u.is_active,
             "is_superuser": u.is_superuser,
+            "force_password_reset": bool(getattr(u, "force_password_reset", False)),
+            "two_factor_required": bool(getattr(u, "two_factor_required", False)),
             "created_at": u.created_at,
             "team_count": team_count,
         }
@@ -464,7 +565,7 @@ async def admin_get_user_detail(
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if not user:
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+        raise HTTPException(status_code=404, detail="KullanÄ±cÄ± bulunamadÄ±")
 
     # Get user's teams
     teams_result = await db.execute(
@@ -549,6 +650,8 @@ async def admin_get_user_detail(
             "full_name": user.full_name,
             "is_active": user.is_active,
             "is_superuser": user.is_superuser,
+            "force_password_reset": bool(getattr(user, "force_password_reset", False)),
+            "two_factor_required": bool(getattr(user, "two_factor_required", False)),
             "created_at": user.created_at,
             "team_count": len(teams),
         },
@@ -578,7 +681,7 @@ async def admin_award_badge(
     # check user exists
     user_result = await db.execute(select(User).where(User.id == user_id))
     if not user_result.scalar_one_or_none():
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+        raise HTTPException(status_code=404, detail="KullanÄ±cÄ± bulunamadÄ±")
         
     from app.api.v1.rewards import BADGE_POINTS
     points = BADGE_POINTS.get(reward_data.badge_type.upper(), reward_data.points or 50)
@@ -588,7 +691,7 @@ async def admin_award_badge(
         team_id=reward_data.team_id,
         badge_type=reward_data.badge_type,
         points=points,
-        reason=reward_data.reason or "Admin tarafından verildi",
+        reason=reward_data.reason or "Admin tarafÄ±ndan verildi",
     )
     db.add(new_reward)
     
@@ -604,7 +707,7 @@ async def admin_award_badge(
     log_admin_action(db, str(admin.id), "admin_awarded_badge", "user", user_id, {"badge_type": reward_data.badge_type, "points": points})
     
     await db.commit()
-    return {"message": "Rozet/Puan başarıyla eklendi", "points": points}
+    return {"message": "Rozet/Puan baÅŸarÄ±yla eklendi", "points": points}
 
 @router.post("/users/bulk-action")
 async def admin_bulk_user_action(
@@ -615,11 +718,14 @@ async def admin_bulk_user_action(
 ):
     """Perform bulk actions on multiple users."""
     if not request.user_ids:
-        return {"message": "İşlem yapılacak kullanıcı seçilmedi", "updated": 0}
+        return {"message": "Ä°ÅŸlem yapÄ±lacak kullanÄ±cÄ± seÃ§ilmedi", "updated": 0}
 
-    valid_actions = ["suspend", "activate", "make_admin", "remove_admin"]
+    valid_actions = [
+        "suspend", "activate", "make_admin", "remove_admin",
+        "role_change", "force_2fa", "send_reset_mail", "force_password_reset",
+    ]
     if request.action not in valid_actions:
-        raise HTTPException(status_code=400, detail="Geçersiz işlem")
+        raise HTTPException(status_code=400, detail="GeÃ§ersiz iÅŸlem")
 
     query = select(User).where(User.id.in_(request.user_ids))
     result = await db.execute(query)
@@ -628,7 +734,7 @@ async def admin_bulk_user_action(
     updated_count = 0
     for user in users:
         # Check self-restrictions
-        if str(admin.id) == str(user.id) and request.action in ["suspend", "make_admin", "remove_admin"]:
+        if str(admin.id) == str(user.id) and request.action in ["suspend", "make_admin", "remove_admin", "role_change"]:
             continue
             
         changes = False
@@ -648,6 +754,31 @@ async def admin_bulk_user_action(
             user.is_superuser = False
             changes = True
             audit_action = "admin_superuser_revoked"
+        elif request.action == "role_change":
+            target_role = (request.role or "").strip().lower()
+            if target_role not in {"admin", "user"}:
+                raise HTTPException(status_code=400, detail="role_change iÃƒÂ§in role=admin|user gÃƒÂ¶nderin")
+            new_is_superuser = target_role == "admin"
+            if user.is_superuser != new_is_superuser:
+                user.is_superuser = new_is_superuser
+                changes = True
+                audit_action = "admin_superuser_granted" if new_is_superuser else "admin_superuser_revoked"
+        elif request.action == "force_2fa":
+            pref = _user_pref_dict(user)
+            pref["two_factor_required"] = True
+            user.preferences = pref
+            user.two_factor_required = True
+            changes = True
+            audit_action = "admin_force_2fa_updated"
+        elif request.action == "force_password_reset":
+            user.force_password_reset = True
+            changes = True
+            audit_action = "admin_force_password_reset"
+        elif request.action == "send_reset_mail":
+            # simulated reset flow: force reset + email notification
+            user.force_password_reset = True
+            changes = True
+            audit_action = "admin_force_password_reset"
             
         if changes:
             updated_count += 1
@@ -657,23 +788,166 @@ async def admin_bulk_user_action(
                 action=audit_action,
                 entity_type="user",
                 entity_id=user.id,
-                team_id=user.id,
-                metadata_={"email": user.email, "bulk": True}
+                team_id=_safe_team_id_for_activity(user),
+                metadata_={"email": user.email, "bulk": True, "action": request.action}
             )
             db.add(audit_log)
-            log_admin_action(db, str(admin.id), audit_action, "user", str(user.id), {"email": user.email, "bulk": True})
+            log_admin_action(db, str(admin.id), audit_action, "user", str(user.id), {
+                "email": user.email, "bulk": True, "action": request.action, "role": request.role
+            })
             
             # Send simulated email asynchronously
             is_active_change = user.is_active if request.action in ["suspend", "activate"] else None
-            is_superuser_change = user.is_superuser if request.action in ["make_admin", "remove_admin"] else None
+            is_superuser_change = user.is_superuser if request.action in ["make_admin", "remove_admin", "role_change"] else None
             send_account_status_email.delay(user.email, is_active_change, is_superuser_change)
 
     if updated_count > 0:
         await db.commit()
         invalidate_admin_stats_cache(background_tasks)
 
-    return {"message": f"{updated_count} kullanıcı başarıyla güncellendi.", "updated": updated_count}
+    return {"message": f"{updated_count} kullanÄ±cÄ± baÅŸarÄ±yla gÃ¼ncellendi.", "updated": updated_count}
 
+
+@router.get("/team-license-overview", response_model=AdminTeamLicenseResponse)
+async def admin_team_license_overview(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    settings_obj, current_settings = await _load_system_settings(db)
+    _ = settings_obj
+    member_limit = int(current_settings.get("team_member_limit", 25) or 25)
+
+    teams = (await db.execute(select(Team).options(selectinload(Team.owner)))).scalars().all()
+    items: list[AdminTeamLicenseItem] = []
+    for team in teams:
+        member_count = (await db.execute(select(func.count(TeamMember.id)).where(TeamMember.team_id == team.id))).scalar() or 0
+        task_count = (await db.execute(select(func.count(Task.id)).where(Task.team_id == team.id))).scalar() or 0
+
+        has_ai = ((await db.execute(select(func.count(AiSuggestion.id)).where(AiSuggestion.team_id == team.id))).scalar() or 0) > 0
+        has_risk = ((await db.execute(select(func.count(RiskScenario.id)).where(RiskScenario.team_id == team.id))).scalar() or 0) > 0
+        has_workflow = ((await db.execute(select(func.count(WorkflowNode.id)).where(WorkflowNode.team_id == team.id))).scalar() or 0) > 0
+        has_sprint = ((await db.execute(select(func.count(Sprint.id)).where(Sprint.team_id == team.id))).scalar() or 0) > 0
+        has_time = ((await db.execute(
+            select(func.count(TimeEntry.id))
+            .join(Task, Task.id == TimeEntry.task_id)
+            .where(Task.team_id == team.id)
+        )).scalar() or 0) > 0
+
+        modules: list[str] = []
+        if has_ai:
+            modules.append("ai")
+        if has_risk:
+            modules.append("risk")
+        if has_workflow:
+            modules.append("workflow")
+        if has_sprint:
+            modules.append("sprint")
+        if has_time:
+            modules.append("time_tracking")
+
+        fill_ratio = round((member_count / member_limit) * 100, 2) if member_limit > 0 else 0.0
+        items.append(
+            AdminTeamLicenseItem(
+                team_id=str(team.id),
+                team_name=team.name,
+                owner_email=team.owner.email if team.owner else None,
+                member_count=int(member_count),
+                member_limit=member_limit,
+                member_fill_ratio=fill_ratio,
+                modules=modules,
+                active_module_count=len(modules),
+                task_count=int(task_count),
+            )
+        )
+
+    return AdminTeamLicenseResponse(generated_at=datetime.utcnow(), items=items)
+
+
+@router.post("/announcements/schedule", response_model=AdminAnnouncementItem)
+async def admin_schedule_announcement(
+    payload: AdminAnnouncementCreate,
+    admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    target_type = (payload.target_type or "").strip().lower()
+    if target_type not in {"all", "team"}:
+        raise HTTPException(status_code=400, detail="target_type all|team olmalı")
+    if target_type == "team" and not payload.target_team_id:
+        raise HTTPException(status_code=400, detail="Takım hedefi için target_team_id zorunlu")
+
+    if target_type == "team":
+        team = (await db.execute(select(Team).where(Team.id == payload.target_team_id))).scalar_one_or_none()
+        if not team:
+            raise HTTPException(status_code=404, detail="Hedef takım bulunamadı")
+
+    if payload.scheduled_for <= datetime.utcnow():
+        raise HTTPException(status_code=400, detail="scheduled_for gelecekte bir tarih olmalı")
+
+    announcement = AnnouncementSchedule(
+        title=payload.title.strip(),
+        message=payload.message.strip(),
+        target_type=target_type,
+        target_team_id=payload.target_team_id if target_type == "team" else None,
+        scheduled_for=payload.scheduled_for,
+        status="scheduled",
+        created_by_admin_id=str(admin.id),
+    )
+    db.add(announcement)
+    await db.commit()
+    await db.refresh(announcement)
+
+    dispatch_scheduled_announcement.apply_async(args=[str(announcement.id)], eta=payload.scheduled_for)
+
+    log_admin_action(db, str(admin.id), "admin_announcement_scheduled", "announcement", str(announcement.id), {
+        "target_type": target_type,
+        "target_team_id": payload.target_team_id,
+        "scheduled_for": payload.scheduled_for.isoformat(),
+    })
+    await db.commit()
+
+    return AdminAnnouncementItem(
+        id=str(announcement.id),
+        title=announcement.title,
+        message=announcement.message,
+        target_type=announcement.target_type,
+        target_team_id=str(announcement.target_team_id) if announcement.target_team_id else None,
+        scheduled_for=announcement.scheduled_for,
+        status=announcement.status,
+        created_by_admin_id=str(announcement.created_by_admin_id),
+        sent_at=announcement.sent_at,
+        created_at=announcement.created_at,
+    )
+
+
+@router.get("/announcements/schedule", response_model=AdminAnnouncementListResponse)
+async def admin_list_scheduled_announcements(
+    _admin: Annotated[User, Depends(require_superuser)],
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await db.execute(
+            select(AnnouncementSchedule)
+            .order_by(AnnouncementSchedule.scheduled_for.desc())
+            .limit(30)
+        )
+    ).scalars().all()
+
+    items = [
+        AdminAnnouncementItem(
+            id=str(row.id),
+            title=row.title,
+            message=row.message,
+            target_type=row.target_type,
+            target_team_id=str(row.target_team_id) if row.target_team_id else None,
+            scheduled_for=row.scheduled_for,
+            status=row.status,
+            created_by_admin_id=str(row.created_by_admin_id),
+            sent_at=row.sent_at,
+            created_at=row.created_at,
+        )
+        for row in rows
+    ]
+    return AdminAnnouncementListResponse(items=items)
 @router.get("/logs", response_model=AdminLogListResponse)
 async def admin_list_logs(
     _admin: Annotated[User, Depends(require_superuser)],
@@ -734,12 +1008,12 @@ async def update_user(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
-    """Update a user's is_active and is_superuser status."""
+    """Update a user's security/admin related state."""
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
     if user is None:
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+        raise HTTPException(status_code=404, detail="KullanÄ±cÄ± bulunamadÄ±")
 
     changes_made = False
 
@@ -747,7 +1021,7 @@ async def update_user(
         if str(admin.id) == user_id and not update_data.is_active:
             raise HTTPException(
                 status_code=400,
-                detail="Kendi hesabınızı pasif yapamazsınız",
+                detail="Kendi hesabÄ±nÄ±zÄ± pasif yapamazsÄ±nÄ±z",
             )
         user.is_active = update_data.is_active
         changes_made = True
@@ -759,7 +1033,7 @@ async def update_user(
             action=action_name,
             entity_type="user",
             entity_id=user.id,
-            team_id=user.id, # team_id is required by DB, using user.id as fallback or creating a dummy. Wait, let's look at ActivityLog model.
+            team_id=_safe_team_id_for_activity(user),
             metadata_={"email": user.email}
         )
         db.add(audit_log)
@@ -769,7 +1043,7 @@ async def update_user(
         if str(admin.id) == user_id:
             raise HTTPException(
                 status_code=400,
-                detail="Kendi superuser durumunuzu değiştiremezsiniz",
+                detail="Kendi superuser durumunuzu deÄŸiÅŸtiremezsiniz",
             )
         user.is_superuser = update_data.is_superuser
         changes_made = True
@@ -781,11 +1055,46 @@ async def update_user(
             action=action_name,
             entity_type="user",
             entity_id=user.id,
-            team_id=user.id, # team_id is required by DB. Wait, is team_id required?
+            team_id=_safe_team_id_for_activity(user),
             metadata_={"email": user.email}
         )
         db.add(audit_log)
         log_admin_action(db, str(admin.id), action_name, "user", str(user.id), {"email": user.email})
+
+    if update_data.two_factor_required is not None and update_data.two_factor_required != bool(getattr(user, "two_factor_required", False)):
+        pref = _user_pref_dict(user)
+        pref["two_factor_required"] = update_data.two_factor_required
+        user.preferences = pref
+        user.two_factor_required = update_data.two_factor_required
+        changes_made = True
+        action_name = "admin_force_2fa_updated"
+        db.add(ActivityLog(
+            user_id=admin.id,
+            action=action_name,
+            entity_type="user",
+            entity_id=user.id,
+            team_id=_safe_team_id_for_activity(user),
+            metadata_={"email": user.email, "two_factor_required": update_data.two_factor_required}
+        ))
+        log_admin_action(db, str(admin.id), action_name, "user", str(user.id), {
+            "email": user.email, "two_factor_required": update_data.two_factor_required
+        })
+
+    if update_data.force_password_reset is not None and update_data.force_password_reset != bool(getattr(user, "force_password_reset", False)):
+        user.force_password_reset = update_data.force_password_reset
+        changes_made = True
+        action_name = "admin_force_password_reset"
+        db.add(ActivityLog(
+            user_id=admin.id,
+            action=action_name,
+            entity_type="user",
+            entity_id=user.id,
+            team_id=_safe_team_id_for_activity(user),
+            metadata_={"email": user.email, "force_password_reset": update_data.force_password_reset}
+        ))
+        log_admin_action(db, str(admin.id), action_name, "user", str(user.id), {
+            "email": user.email, "force_password_reset": update_data.force_password_reset
+        })
 
     if changes_made:
         db.add(user)
@@ -804,6 +1113,8 @@ async def update_user(
         "full_name": user.full_name,
         "is_active": user.is_active,
         "is_superuser": user.is_superuser,
+        "force_password_reset": bool(getattr(user, "force_password_reset", False)),
+        "two_factor_required": bool(getattr(user, "two_factor_required", False)),
     }
 
 
@@ -884,7 +1195,7 @@ async def admin_get_team_detail(
     team = result.scalar_one_or_none()
     
     if not team:
-        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+        raise HTTPException(status_code=404, detail="TakÄ±m bulunamadÄ±")
         
     # Team members
     member_result = await db.execute(select(TeamMember).where(TeamMember.team_id == team_id).options(selectinload(TeamMember.user)))
@@ -895,7 +1206,7 @@ async def admin_get_team_detail(
         members.append(AdminTeamMemberInfo(
             id=str(m.id),
             user_id=str(m.user_id),
-            full_name=m.user.full_name if m.user else "Bilinmeyen Kullanıcı",
+            full_name=m.user.full_name if m.user else "Bilinmeyen KullanÄ±cÄ±",
             email=m.user.email if m.user else "",
             role=str(m.role.value if hasattr(m.role, 'value') else m.role),
             created_at=m.created_at
@@ -971,10 +1282,10 @@ async def admin_delete_team(
     team = result.scalar_one_or_none()
     
     if not team:
-        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+        raise HTTPException(status_code=404, detail="TakÄ±m bulunamadÄ±")
     
     if team.status == "deleted":
-        raise HTTPException(status_code=400, detail="Bu takım zaten silinmiş durumda")
+        raise HTTPException(status_code=400, detail="Bu takÄ±m zaten silinmiÅŸ durumda")
         
     now = datetime.utcnow()
     
@@ -1025,7 +1336,7 @@ async def admin_delete_team(
     invalidate_admin_stats_cache(background_tasks)
     
     return {
-        "message": f"Takım başarıyla silindi. {len(tasks)} görev, {len(columns)} kolon etkilendi.",
+        "message": f"TakÄ±m baÅŸarÄ±yla silindi. {len(tasks)} gÃ¶rev, {len(columns)} kolon etkilendi.",
         "status": team.status,
         "tasks_affected": len(tasks),
         "columns_affected": len(columns),
@@ -1045,10 +1356,10 @@ async def admin_restore_team(
     team = result.scalar_one_or_none()
     
     if not team:
-        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+        raise HTTPException(status_code=404, detail="TakÄ±m bulunamadÄ±")
     
     if team.status != "deleted":
-        raise HTTPException(status_code=400, detail="Bu takım silinmiş durumda değil")
+        raise HTTPException(status_code=400, detail="Bu takÄ±m silinmiÅŸ durumda deÄŸil")
     
     deleted_at_threshold = team.deleted_at
     
@@ -1111,7 +1422,7 @@ async def admin_restore_team(
     invalidate_admin_stats_cache(background_tasks)
     
     return {
-        "message": f"Takım başarıyla kurtarıldı. {tasks_restored} görev, {columns_restored} kolon geri yüklendi.",
+        "message": f"TakÄ±m baÅŸarÄ±yla kurtarÄ±ldÄ±. {tasks_restored} gÃ¶rev, {columns_restored} kolon geri yÃ¼klendi.",
         "status": team.status,
         "tasks_restored": tasks_restored,
         "columns_restored": columns_restored,
@@ -1132,10 +1443,10 @@ async def admin_freeze_team(
     team = result.scalar_one_or_none()
     
     if not team:
-        raise HTTPException(status_code=404, detail="Takım bulunamadı")
+        raise HTTPException(status_code=404, detail="TakÄ±m bulunamadÄ±")
     
     if team.status == "deleted":
-        raise HTTPException(status_code=400, detail="Silinmiş takımlar dondurulup çözülemez. Önce kurtarma işlemi yapın.")
+        raise HTTPException(status_code=400, detail="SilinmiÅŸ takÄ±mlar dondurulup Ã§Ã¶zÃ¼lemez. Ã–nce kurtarma iÅŸlemi yapÄ±n.")
         
     team.status = "frozen" if freeze_update.is_frozen else "active"
     
@@ -1171,9 +1482,9 @@ async def admin_freeze_team(
             member_emails=member_emails,
         )
     
-    action_label = "donduruldu" if freeze_update.is_frozen else "çözüldü"
+    action_label = "donduruldu" if freeze_update.is_frozen else "Ã§Ã¶zÃ¼ldÃ¼"
     return {
-        "message": f"Takım başarıyla {action_label}. {len(member_emails)} üyeye bildirim gönderildi.",
+        "message": f"TakÄ±m baÅŸarÄ±yla {action_label}. {len(member_emails)} Ã¼yeye bildirim gÃ¶nderildi.",
         "status": team.status,
     }
 
@@ -1186,7 +1497,7 @@ async def admin_purge_deleted_teams(
     from app.workers.team_tasks import auto_purge_deleted_teams
     task = auto_purge_deleted_teams.delay()
     return {
-        "message": "Otomatik temizleme görevi başlatıldı. Sonuçlar sistem kayıtlarında görünecektir.",
+        "message": "Otomatik temizleme gÃ¶revi baÅŸlatÄ±ldÄ±. SonuÃ§lar sistem kayÄ±tlarÄ±nda gÃ¶rÃ¼necektir.",
         "task_id": task.id,
     }
 
@@ -1329,14 +1640,14 @@ async def admin_rollback_settings(
     )
     audit_log = audit_result.scalar_one_or_none()
     if not audit_log:
-        raise HTTPException(status_code=404, detail="Rollback kaydı bulunamadı")
+        raise HTTPException(status_code=404, detail="Rollback kaydÄ± bulunamadÄ±")
 
     detail = audit_log.detail or {}
     before_values = detail.get("before")
     if not isinstance(before_values, dict):
         raise HTTPException(
             status_code=400,
-            detail="Seçilen kayıt rollback için yeterli veri içermiyor",
+            detail="SeÃ§ilen kayÄ±t rollback iÃ§in yeterli veri iÃ§ermiyor",
         )
 
     settings_obj, current_values = await _load_system_settings(db)
@@ -1425,3 +1736,6 @@ async def admin_settings_history(
         page=page,
         size=size
     )
+
+
+

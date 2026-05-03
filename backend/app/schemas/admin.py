@@ -9,6 +9,8 @@ class AdminUser(BaseModel):
     full_name: Optional[str] = None
     is_active: bool
     is_superuser: bool
+    force_password_reset: bool = False
+    two_factor_required: bool = False
     created_at: Optional[datetime] = None
     team_count: int = 0
 
@@ -113,10 +115,13 @@ class AdminLogListResponse(BaseModel):
 class AdminUserUpdate(BaseModel):
     is_active: Optional[bool] = None
     is_superuser: Optional[bool] = None
+    two_factor_required: Optional[bool] = None
+    force_password_reset: Optional[bool] = None
 
 class BulkActionRequest(BaseModel):
     user_ids: List[str]
     action: str
+    role: Optional[str] = None
 
 class AdminUserBadge(BaseModel):
     id: str
@@ -184,6 +189,67 @@ class AdminSettingsResponse(BaseModel):
     default_ai_model: str
     system_email_sender: str
     default_theme: str
+    team_member_limit: int = 25
+
+
+class AdminIpRiskItem(BaseModel):
+    ip_address: str
+    failed_attempts_24h: int
+    blocked_attempts_24h: int
+    successful_logins_24h: int
+    unique_emails_24h: int
+    risk_score: int
+
+
+class AdminIpRiskResponse(BaseModel):
+    generated_at: datetime
+    items: List[AdminIpRiskItem]
+
+
+class AdminSessionRevokeRequest(BaseModel):
+    user_id: Optional[str] = None
+
+
+class AdminTeamLicenseItem(BaseModel):
+    team_id: str
+    team_name: str
+    owner_email: Optional[str] = None
+    member_count: int
+    member_limit: int
+    member_fill_ratio: float
+    modules: List[str]
+    active_module_count: int
+    task_count: int
+
+
+class AdminTeamLicenseResponse(BaseModel):
+    generated_at: datetime
+    items: List[AdminTeamLicenseItem]
+
+
+class AdminAnnouncementCreate(BaseModel):
+    title: str
+    message: str
+    scheduled_for: datetime
+    target_type: str  # all | team
+    target_team_id: Optional[str] = None
+
+
+class AdminAnnouncementItem(BaseModel):
+    id: str
+    title: str
+    message: str
+    target_type: str
+    target_team_id: Optional[str] = None
+    scheduled_for: datetime
+    status: str
+    created_by_admin_id: str
+    sent_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class AdminAnnouncementListResponse(BaseModel):
+    items: List[AdminAnnouncementItem]
 
 
 class AdminHealthDependency(BaseModel):

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAdminStore } from '@/stores/admin-store'
 import { adminApi, AdminUserListResponse } from '@/lib/api'
@@ -21,6 +21,7 @@ export default function AdminUsersPage() {
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'passive'>('all')
     const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'user'>('all')
+    const usersTableScrollRef = useRef<HTMLDivElement | null>(null)
 
     const fetchUsers = useCallback(async () => {
         if (!adminToken) return
@@ -64,6 +65,12 @@ export default function AdminUsersPage() {
         }, 500)
         return () => clearTimeout(timer)
     }, [search])
+
+    useEffect(() => {
+        if (usersTableScrollRef.current) {
+            usersTableScrollRef.current.scrollLeft = 0
+        }
+    }, [data?.items])
 
     const handleFilterChange = (type: 'status' | 'role', val: string) => {
         if (type === 'status') setStatusFilter(val as any)
@@ -141,8 +148,8 @@ export default function AdminUsersPage() {
                     </div>
                 )}
 
-                <div className="overflow-x-auto flex-1">
-                    <table className="w-full text-left text-sm whitespace-nowrap">
+                <div ref={usersTableScrollRef} dir="ltr" className="overflow-x-auto flex-1">
+                    <table className="w-full min-w-[920px] text-left text-sm whitespace-nowrap">
                         <thead className="bg-[#1e293b] sticky top-0 z-0">
                             <tr>
                                 <th scope="col" className="px-6 py-4 font-semibold text-slate-300">Kullanıcı</th>
