@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from time import perf_counter
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
-from sqlalchemy import select, func, cast, String, text
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1293,29 +1293,10 @@ async def admin_update_settings(
     settings_obj.value = current_values
     db.add(settings_obj)
     
-    # Persist settings first so an audit-log issue never blocks saving.
+    # Log the action (AdminAuditLog is handled by log_admin_action)
+    log_admin_action(db, str(admin.id), AdminActionEnum.UPDATE_SETTINGS, "system_settings", "global_settings", update_data)
+    
     await db.commit()
-
-    # Best-effort audit log write in a separate transaction.
-    try:
-        log_admin_action(
-            db,
-            str(admin.id),
-            AdminActionEnum.UPDATE_SETTINGS,
-            "system_settings",
-            "global_settings",
-            {
-                "changed_fields": _build_settings_diff(previous_values, current_values),
-                "before": previous_values,
-                "after": current_values,
-                "request_payload": update_data,
-                "is_rollback": False,
-            },
-        )
-        await db.commit()
-    except Exception as audit_error:
-        await db.rollback()
-        print(f"Admin settings audit log error: {audit_error}")
     
     # Update cache and broadcast
     cache_key = "system:settings"
