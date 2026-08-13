@@ -64,7 +64,8 @@ ZenTeam, takım iş birliğini oyunlaştırma, yapay zeka destekli görev öneri
 
 ```bash
 # Projeyi klonla
-git clone https://github.com/Esforper/ZenMode-Project.git
+git clone <repo-url>
+# veya ZIP olarak indirip açabilirsiniz
 cd ZenMode-Project
 
 # Ortam değişkenlerini ayarla
