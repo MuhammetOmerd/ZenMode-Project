@@ -27,7 +27,7 @@ export function CreateWorkspaceModal({ isOpen, onClose, data }: { isOpen: boolea
         name,
         color: 'bg-violet-500',
         members: 1,
-        lastActive: 'Just now',
+        lastActive: new Date().toISOString(),
         tasks: 0,
         health: 100,
         healthStatus: 'Good',

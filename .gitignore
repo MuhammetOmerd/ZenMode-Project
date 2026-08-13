@@ -73,3 +73,20 @@ chroma_data/
 .playwright-mcp/
 .claude/
 
+# Build artifacts
+*.tsbuildinfo
+tsc*.txt
+
+# Scratch/debug files
+*.diff
+error*.txt
+dump_error.py
+status*.txt
+full_status.txt
+
+# Tool directories
+.superpowers/
+.tmp/
+
+# Legacy mock server
+frontend/teamai-server/

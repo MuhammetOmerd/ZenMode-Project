@@ -19,56 +19,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const tabs = ['Overview', 'Tasks', 'Members', 'Reports', 'Chat'];
-  const lastScrollTimeRef = useRef(0);
 
-  useEffect(() => {
-    const handleWheel = (e: WheelEvent) => {
-      if (activeTab === 'Chat') {
-        return; // Disable tab switching via scroll completely when in Chat tab
-      }
-
-      // Check if the target is scrollable or an input element
-      const target = e.target as HTMLElement;
-
-      if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || (target.closest && target.closest('.no-tab-scroll'))) {
-        return; // Don't switch tabs when scrolling inside inputs or specific areas
-      }
-
-      const isScrollable = (el: HTMLElement | null): boolean => {
-        if (!el || el === document.body || el === document.documentElement) return false;
-        if (el.scrollHeight > el.clientHeight) {
-          const overflowY = window.getComputedStyle(el).overflowY;
-          if (overflowY === 'auto' || overflowY === 'scroll') {
-            // If it's a scrollable container, trap the scroll so it doesn't switch tabs
-            // even if we are at the top/bottom boundary.
-            return true;
-          }
-        }
-        return isScrollable(el.parentElement);
-      };
-
-      if (isScrollable(target)) {
-        return; // Let the native scroll happen, don't switch tabs
-      }
-
-      const now = Date.now();
-      if (now - lastScrollTimeRef.current < 500) return; // Debounce 500ms
-
-      if (Math.abs(e.deltaY) > 30) {
-        const currentIndex = tabs.indexOf(activeTab);
-        if (e.deltaY > 0 && currentIndex < tabs.length - 1) {
-          setActiveTab(tabs[currentIndex + 1]);
-          lastScrollTimeRef.current = now;
-        } else if (e.deltaY < 0 && currentIndex > 0) {
-          setActiveTab(tabs[currentIndex - 1]);
-          lastScrollTimeRef.current = now;
-        }
-      }
-    };
-
-    window.addEventListener('wheel', handleWheel, { passive: true });
-    return () => window.removeEventListener('wheel', handleWheel);
-  }, [activeTab, tabs]);
 
   // Mock data for the workspace
   const workspaceMembers = teamMembers.slice(0, workspace.members);
@@ -171,7 +122,7 @@ export function WorkspaceDetailView({ workspace, onBack, initialTab = 'Overview'
 
   const getMemberById = (id: string) => {
     if (id === user.id) return user;
-    return teamMembers.find(m => m.id === id) || { id: 'unknown', name: 'Unknown', avatar: 'https://picsum.photos/seed/unknown/100/100' };
+    return teamMembers.find(m => m.id === id) || { id, name: 'Unknown', avatar: '' };
   };
 
   const handleEditImage = (imageUrl: string) => {

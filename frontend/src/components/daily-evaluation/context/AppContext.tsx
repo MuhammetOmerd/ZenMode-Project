@@ -176,7 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Fetch tasks from API on mount
   useEffect(() => {
-    fetch('http://localhost:8000/api/tasks', {
+    fetch('/api/tasks', {
       headers: {
         'Authorization': `Bearer temp_token_${user.id}` // Temporary fake auth token for user ID
       }
@@ -201,7 +201,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Fetch workspaces (teams) from API when auth or admin state changes
   useEffect(() => {
-    fetch(`http://localhost:8000/api/teams?is_admin=${isAdmin}`, {
+    fetch(`/api/teams?is_admin=${isAdmin}`, {
       headers: {
         'Authorization': `Bearer temp_token_${user.id}` // Temporary fake auth token for user ID
       }
@@ -217,7 +217,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Fetch daily logs from API on mount
   useEffect(() => {
-    fetch('http://localhost:8000/api/daily-logs', {
+    fetch('/api/daily-logs', {
       headers: {
         'Authorization': `Bearer temp_token_${user.id}`
       }
@@ -233,7 +233,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Fetch team members from API on mount
   useEffect(() => {
-    fetch('http://localhost:8000/api/profiles', {
+    fetch('/api/profiles', {
       headers: { 'Authorization': `Bearer temp_token_${user.id}` }
     })
       .then(res => res.json())
@@ -243,7 +243,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Fetch notifications from API on mount
   useEffect(() => {
-    fetch('http://localhost:8000/api/notifications', {
+    fetch('/api/notifications', {
       headers: { 'Authorization': `Bearer temp_token_${user.id}` }
     })
       .then(res => res.json())
@@ -253,7 +253,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Fetch workspace messages from API on mount
   useEffect(() => {
-    fetch('http://localhost:8000/api/messages', {
+    fetch('/api/messages', {
       headers: { 'Authorization': `Bearer temp_token_${user.id}` }
     })
       .then(res => res.json())
@@ -270,7 +270,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const markAllNotificationsRead = async () => {
     try {
-      await fetch('http://localhost:8000/api/notifications/read-all', {
+      await fetch('/api/notifications/read-all', {
         method: 'PUT',
         headers: { 'Authorization': `Bearer temp_token_${user.id}` }
       });
@@ -280,7 +280,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const markNotificationRead = async (id: number) => {
     try {
-      await fetch(`http://localhost:8000/api/notifications/${id}/read`, {
+      await fetch(`/api/notifications/${id}/read`, {
         method: 'PUT',
         headers: { 'Authorization': `Bearer temp_token_${user.id}` }
       });
@@ -290,7 +290,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addLog = async (log: Omit<Log, 'id'>) => {
     try {
-      const response = await fetch('http://localhost:8000/api/daily-logs', {
+      const response = await fetch('/api/daily-logs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(log)
@@ -306,7 +306,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const updateLog = async (id: number, updatedLog: Partial<Log>) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/daily-logs/${id}`, {
+      const response = await fetch(`/api/daily-logs/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedLog)
@@ -321,7 +321,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteLog = async (id: number) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/daily-logs/${id}`, {
+      const response = await fetch(`/api/daily-logs/${id}`, {
         method: 'DELETE'
       });
       if (response.ok) {
@@ -334,7 +334,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addWorkspace = async (ws: Omit<Workspace, 'id'>) => {
     try {
-      const response = await fetch('http://localhost:8000/api/teams', {
+      const response = await fetch('/api/teams', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(ws)
@@ -350,7 +350,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const updateWorkspace = async (id: number, updatedWs: Partial<Workspace>) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/teams/${id}`, {
+      const response = await fetch(`/api/teams/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedWs)
@@ -365,7 +365,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteWorkspace = async (id: number) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/teams/${id}`, {
+      const response = await fetch(`/api/teams/${id}`, {
         method: 'DELETE',
       });
       if (response.ok) {
@@ -388,7 +388,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         team_id: "default_team"
       };
 
-      const response = await fetch('http://localhost:8000/api/tasks', {
+      const response = await fetch('/api/tasks', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -426,7 +426,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (updatedTask.status === 'Completed') payload.status = 'completed';
       else if (updatedTask.status) payload.status = 'in_progress';
 
-      const response = await fetch(`http://localhost:8000/api/tasks/${id}`, {
+      const response = await fetch(`/api/tasks/${id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -445,7 +445,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteTask = async (id: number) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/tasks/${id}`, {
+      const response = await fetch(`/api/tasks/${id}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer temp_token_${user.id}`
@@ -462,7 +462,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addWorkspaceMessage = async (workspaceId: number, message: Omit<ChatMessage, 'id'>) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/messages/${workspaceId}`, {
+      const response = await fetch(`/api/messages/${workspaceId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(message)

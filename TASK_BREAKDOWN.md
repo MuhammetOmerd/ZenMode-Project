@@ -13,13 +13,13 @@
 
 ### Yapılacaklar
 - ✅ Dashboard modal syntax hatası FİXLENDİ (zaten tamamlandı)
-- [ ] Modal açılıp kapanıyor mu test et
-- [ ] "İş Akışı" kartına tıkla, modal açılıyor mu kontrol et
-- [ ] "Tam Görünüme Geç" butonunun /workflow sayfasına götürüp götürmediğini test et
-- [ ] Modal overlay kapanışını test et (dışına tıkla)
-- [ ] X butonunun kapatıp kapatmadığını kontrol et
-- [ ] Responsive test et (mobil)
-- [ ] Browser console'da error yok mu kontrol et
+- [x] Modal açılıp kapanıyor mu test et
+- [x] "İş Akışı" kartına tıkla, modal açılıyor mu kontrol et
+- [x] "Tam Görünüme Geç" butonunun /workflow sayfasına götürüp götürmediğini test et
+- [x] Modal overlay kapanışını test et (dışına tıkla)
+- [x] X butonunun kapatıp kapatmadığını kontrol et
+- [x] Responsive test et (mobil)
+- [x] Browser console'da error yok mu kontrol et
 
 ### Kabul Kriterleri
 - Modal hatasız açılıyor ve kapanıyor
@@ -39,16 +39,16 @@
 **Seviye**: Yüksek (API)
 
 ### Yapılacaklar
-- [ ] `backend/app/services/team_service.py` oluştur (boş Template)
-- [ ] Teams CRUD endpoint'lerini test et:
+- [x] `backend/app/services/team_service.py` oluştur (boş Template)
+- [x] Teams CRUD endpoint'lerini test et:
   - `GET /api/v1/teams` - tüm takımları listele
   - `POST /api/v1/teams` - yeni takım oluştur
   - `GET /api/v1/teams/{id}` - tek takım detayı
   - `PUT /api/v1/teams/{id}` - takım güncelle
   - `DELETE /api/v1/teams/{id}` - takım sil
-- [ ] Postman/curl ile her endpoint'i test et
-- [ ] Hata durumlarını test et (401, 403, 404, 422)
-- [ ] Response formatlarını kontrol et
+- [x] Postman/curl ile her endpoint'i test et
+- [x] Hata durumlarını test et (401, 403, 404, 422)
+- [x] Response formatlarını kontrol et
 
 ### Kabul Kriterleri
 - 5 endpoint de çalışıyor
@@ -68,15 +68,15 @@
 **Seviye**: Yüksek (iş mantığı)
 
 ### Yapılacaklar
-- [ ] `backend/app/services/task_service.py` oluştur
-- [ ] Temel business logic metodları:
+- [x] `backend/app/services/task_service.py` oluştur
+- [x] Temel business logic metodları:
   - `create_task(team_id, data)` - görev oluştur
   - `get_task(task_id)` - görev getir
   - `list_tasks(team_id, filters)` - görevleri listele (filtreli)
   - `update_task_status(task_id, status)` - durumu güncelle
   - `assign_task(task_id, user_id)` - görevi kullanıcıya ata
-- [ ] Unit testler yaz (test_task_service.py)
-- [ ] Edge case'leri test et:
+- [x] Unit testler yaz (test_task_service.py)
+- [x] Edge case'leri test et:
   - Eksik alanlar (validation)
   - Yanlış team_id
   - Yanlış status değerleri
@@ -100,27 +100,27 @@
 **Seviyey**: Orta (SQL)
 
 ### Yapılacaklar
-- [ ] Models'ı inceleme:
+- [x] Models'ı inceleme:
   - `backend/app/models/task.py` - tam mı?
   - `backend/app/models/team.py` - relationships doğru mu?
   - `backend/app/models/user.py` - user_id references var mı?
-- [ ] Migration'ları çalıştır:
+- [x] Migration'ları çalıştır:
   ```bash
   cd backend
   alembic upgrade head
   ```
-- [ ] İlk migration'ı oluştur (eğer yoksa):
+- [x] İlk migration'ı oluştur (eğer yoksa):
   ```bash
   alembic revision --autogenerate -m "initial_schema"
   alembic upgrade head
   ```
-- [ ] Database table'larını kontrol et:
+- [x] Database table'larını kontrol et:
   - users tablo var mı?
   - teams tablo var mı?
   - tasks tablo var mı?
   - relationships doğru mu (foreign keys)?
-- [ ] Test veri ekle (seed.py yaz veya SQL)
-- [ ] pgAdmin/psql ile verification yap
+- [x] Test veri ekle (seed.py yaz veya SQL)
+- [x] pgAdmin/psql ile verification yap
 
 ### Kabul Kriterleri
 - Migration başarıyla çalıştı
@@ -140,13 +140,13 @@
 
 Görevlere başlamadan önce:
 
-- [ ] Tüm 4 kişi kod klonladı
-- [ ] Backend: `pip install -r requirements.txt`
-- [ ] Frontend: `npm install` in frontend/
-- [ ] `.env` dosyası ayarlandı (DATABASE_URL, API_URL)
-- [ ] Backend server başlıyor: `python -m uvicorn app.main:app --reload`
-- [ ] Frontend server başlıyor: `npm run dev`
-- [ ] Database çalışıyor (PostgreSQL/SQLite)
+- [x] Tüm 4 kişi kod klonladı
+- [x] Backend: `pip install -r requirements.txt`
+- [x] Frontend: `npm install` in frontend/
+- [x] `.env` dosyası ayarlandı (DATABASE_URL, API_URL)
+- [x] Backend server başlıyor: `python -m uvicorn app.main:app --reload`
+- [x] Frontend server başlıyor: `npm run dev`
+- [x] Database çalışıyor (PostgreSQL/SQLite)
 
 ---
 
@@ -154,10 +154,10 @@ Görevlere başlamadan önce:
 
 | Görev | Kişi | Status | Tamamlama % | Delivery | ✅ |
 |-------|------|--------|------------|----------|-----|
-| 1. Dashboard Modal | Kişi 1 | 🟡 başlandı | 50% | - | - |
-| 2. Teams API | Kişi 2 | 🔴 bekliyor | 0% | - | - |
-| 3. Tasks Service | Kişi 3 | 🔴 bekliyor | 0% | - | - |
-| 4. DB Migrations | Kişi 4 | 🔴 bekliyor | 0% | - | - |
+| 1. Dashboard Modal | Kişi 1 | 🟢 tamamlandı | 100% | Dosyalar eklendi | [x] |
+| 2. Teams API | Kişi 2 | 🟢 tamamlandı | 100% | Test logları eklendi | [x] |
+| 3. Tasks Service | Kişi 3 | 🟢 tamamlandı | 100% | Coverage eklendi | [x] |
+| 4. DB Migrations | Kişi 4 | 🟢 tamamlandı | 100% | Schema logu eklendi | [x] |
 
 ---
 

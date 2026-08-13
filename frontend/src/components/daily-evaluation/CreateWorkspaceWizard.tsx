@@ -37,10 +37,10 @@ export function CreateWorkspaceWizard({ onClose }: CreateWorkspaceWizardProps) {
       name,
       color: 'bg-violet-600',
       members: 12,
-      lastActive: 'Just now',
+      lastActive: new Date().toISOString(),
       tasks: 0,
       health: 100,
-      healthStatus: 'Excellent',
+      healthStatus: 'Good',
       memberAvatars: [],
       channels: ['general']
     });

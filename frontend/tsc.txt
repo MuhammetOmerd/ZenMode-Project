@@ -1,7 +1,0 @@
-src/components/daily-evaluation/CreateWorkspaceWizard.tsx(35,18): error TS2345: Argument of type '{ name: string; color: string; members: number; lastActive: string; tasks: number; health: number; }' is not assignable to parameter of type 'Omit<Workspace, "id">'.
-  Type '{ name: string; color: string; members: number; lastActive: string; tasks: number; health: number; }' is missing the following properties from type 'Omit<Workspace, "id">': healthStatus, memberAvatars, channels
-src/components/daily-evaluation/modals/CreateWorkspaceModal.tsx(26,20): error TS2345: Argument of type '{ name: string; color: string; members: number; lastActive: string; tasks: number; health: number; }' is not assignable to parameter of type 'Omit<Workspace, "id">'.
-  Type '{ name: string; color: string; members: number; lastActive: string; tasks: number; health: number; }' is missing the following properties from type 'Omit<Workspace, "id">': healthStatus, memberAvatars, channels
-src/components/daily-evaluation/TeamPerformanceView.tsx(14,8): error TS2307: Cannot find module 'recharts' or its corresponding type declarations.
-src/components/daily-evaluation/WorkspaceDetailView.tsx(363,46): error TS2339: Property 'id' does not exist on type 'User | TeamMember | { name: string; avatar: string; }'.
-  Property 'id' does not exist on type '{ name: string; avatar: string; }'.
